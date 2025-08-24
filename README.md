@@ -19,7 +19,8 @@ A new folder called "Meeting Minutes" is created within it, as well as a subfold
 
 All meeting minutes of meetings held during Sprint 0 are added to it.
 
-We also have a separate folder for Sprint Planning notes called "SprintPlanning".
+We also have a separate folder for Sprint Planning notes called "SprintPlanning". At the moment it only contains sprint planning notes for sprint 1.
+We also have a separate folder for Sprint Retro notes called "SprintRetro". At the moment it only contains sprint retro notes for sprint 0.
 
 In addition to that, the docs folder contains the Definition of Done we have adopted for all stories on the board, as well as the SRS document.
 
