@@ -61,6 +61,17 @@
 
 	</dependencies>
 
+	<dependency>
+            <groupId>com.h2database</groupId>
+            <artifactId>h2</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-jdbc</artifactId>
+		</dependency>
+
 	<build>
 		<plugins>
 			<plugin>
@@ -69,5 +80,11 @@
 			</plugin>
 		</plugins>
 	</build>
+
+	<dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-maven-plugin</artifactId>
+            <version>10.7.1</version>
+        </dependency>
 
 </project>
