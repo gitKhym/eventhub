@@ -1,4 +1,23 @@
 package au.edu.rmit.sept.webapp.services;
 
-public class EventServiceImpl {
+import java.util.Collection;
+import au.edu.rmit.sept.webapp.models.Event;
+import au.edu.rmit.sept.webapp.repositories.EventRepository;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+
+
+@Service
+public class EventServiceImpl implements EventService {
+    private EventRepository repository;
+
+    @Autowired
+    public EventServiceImpl(EventRepository repository) {
+       this.repository = repository;
+    }
+
+    @Override
+    public Collection<Event> getEvents() {
+        return repository.findAll();
+    }
 }

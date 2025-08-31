@@ -1,7 +1,9 @@
 package au.edu.rmit.sept.webapp.services;
+import org.junit.jupiter.api.Test;
 
-import java.util.Collection;
-
-public interface EventService {
-    public Collection<Event> getEvents();
+public class EventServiceTest {
+    @Test
+    void blah() {
+//        test here
+    }
 }

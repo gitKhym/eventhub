@@ -1,4 +1,5 @@
 package au.edu.rmit.sept.webapp.models;
 
-public class EventModel {
+public class Event {
+    public int eventId;
 }

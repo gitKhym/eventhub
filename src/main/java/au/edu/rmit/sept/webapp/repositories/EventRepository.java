@@ -1,4 +1,7 @@
 package au.edu.rmit.sept.webapp.repositories;
+import java.util.List;
+import au.edu.rmit.sept.webapp.models.Event;
 
-public class EventRepo {
+public interface EventRepository {
+    public List<Event> findAll();
 }
