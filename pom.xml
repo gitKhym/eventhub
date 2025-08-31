@@ -73,8 +73,11 @@
 			<artifactId>spring-boot-starter-jdbc</artifactId>
 		</dependency>
 	</dependencies>
-
-
+	<dependency>
+		<groupId>org.flywaydb</groupId>
+		<artifactId>flyway-maven-plugin</artifactId>
+		<version>10.7.1</version>
+	</dependency>
 	<build>
 		<plugins>
 			<plugin>
@@ -84,10 +87,5 @@
 		</plugins>
 	</build>
 
-	<dependency>
-            <groupId>org.flywaydb</groupId>
-            <artifactId>flyway-maven-plugin</artifactId>
-            <version>10.7.1</version>
-        </dependency>
 
 </project>
