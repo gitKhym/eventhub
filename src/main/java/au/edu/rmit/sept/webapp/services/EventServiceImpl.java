@@ -20,4 +20,9 @@ public class EventServiceImpl implements EventService {
     public Collection<Event> getEvents() {
         return repository.findAll();
     }
+
+    @Override
+    public Event getEventById(int id) {
+        return repository.findById(id);
+    }
 }

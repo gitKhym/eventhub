@@ -4,4 +4,5 @@ import au.edu.rmit.sept.webapp.models.Event;
 
 public interface EventRepository {
     public List<Event> findAll();
+    public Event findById(int id);
 }
