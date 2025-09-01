@@ -1,4 +1,4 @@
-package au.edu.rmit.sept.webapp.repositories;
+/* package au.edu.rmit.sept.webapp.repositories;
 import au.edu.rmit.sept.webapp.models.Event;
 
 import org.springframework.stereotype.Repository;
@@ -18,4 +18,4 @@ public class EventRepositoryImpl implements EventRepository{
     public List<Event> findAll() {
         return List.of(new Event());
     }
-}
+} */

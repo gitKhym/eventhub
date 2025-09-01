@@ -1,23 +1,38 @@
 package au.edu.rmit.sept.webapp.services;
 
-import java.util.Collection;
 import au.edu.rmit.sept.webapp.models.Event;
 import au.edu.rmit.sept.webapp.repositories.EventRepository;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import java.util.List;
 
 @Service
 public class EventServiceImpl implements EventService {
-    private EventRepository repository;
 
-    @Autowired
-    public EventServiceImpl(EventRepository repository) {
-       this.repository = repository;
+    private final EventRepository eventRepository;
+
+    public EventServiceImpl(EventRepository eventRepository) {
+        this.eventRepository = eventRepository;
     }
 
     @Override
-    public Collection<Event> getEvents() {
-        return repository.findAll();
+    public List<Event> getAllEvents() {
+        return eventRepository.findAll();
+    }
+
+    @Override
+    public List<Event> searchEvents(String keyword) {
+        return eventRepository.findByNameContainingIgnoreCase(keyword);
+    }
+
+    @Override
+    public List<Event> getEventsByCategory(String category) {
+        return eventRepository.findByCategoryIgnoreCase(category);
+    }
+
+    @Override
+    public List<Event> searchEventsByCategory(String keyword, String category) {
+        return eventRepository.findByNameContainingIgnoreCaseAndCategoryIgnoreCase(keyword, category);
     }
 }
+
