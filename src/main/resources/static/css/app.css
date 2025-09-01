@@ -1,0 +1,9 @@
+.content{
+    --bs-gutter-x: 34rem;
+    width: 100%;
+    padding-right: calc(var(--bs-gutter-x) * .5);
+    padding-left: calc(var(--bs-gutter-x) * .5);
+    margin-top: 1.5rem;
+    margin-right: auto;
+    margin-left: auto;
+}
