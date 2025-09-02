@@ -31,7 +31,7 @@ public class EventController {
     public String eventDetails(@PathVariable("id") Long id, Model model) {
         Event event = eventService.getEventById(id);
         model.addAttribute("event", event);
-        return "events/eventDetails/eventDetails.html";
+        return "events/eventDetails/event-details.html";
     }
 
     @GetMapping("/events/create")
