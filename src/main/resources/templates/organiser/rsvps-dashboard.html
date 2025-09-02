@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+
+<head>
+    <title>RSVP Dashboard</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- Tailwind (same version as your events page) -->
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+</head>
+
+<body class="bg-white min-h-screen flex flex-col">
+
+    <!-- Top Black Bar -->
+    <header class="bg-black text-white px-6 py-6 flex items-center">
+        <h1 class="text-xl font-bold">
+            <span class="text-white">Event</span><span class="text-yellow-500">Hub</span>
+        </h1>
+    </header>
+
+    <!-- Main Content Area -->
+    <div class="flex flex-1">
+
+        <!-- Left Divider -->
+        <div class="w-96 border-r-4 border-black"></div>
+
+        <!-- Center Content -->
+        <main class="flex-1 flex justify-center">
+            <div class="w-full max-w-5xl px-10 py-8">
+
+                <!-- Page Title -->
+                <h2 class="text-2xl font-bold mb-4">RSVPs</h2>
+
+                <!-- (Optional) quick filter bar -->
+                <form method="get" class="flex space-x-4 mb-6">
+                    <input type="text" name="q" placeholder="Search name/email…"
+                        class="border rounded-lg px-4 py-2 w-1/3 focus:ring focus:ring-yellow-400"
+                        th:value="${param.q}" />
+                    <select name="status" class="border rounded-lg px-4 py-2">
+                        <option value="" th:selected="${param.status == null or param.status == ''}">All Statuses
+                        </option>
+                        <option th:selected="${param.status == 'Going'}">Going</option>
+                        <option th:selected="${param.status == 'Interested'}">Interested</option>
+                        <option th:selected="${param.status == 'Cancelled'}">Cancelled</option>
+                    </select>
+                    <button type="submit"
+                        class="border rounded-lg px-4 py-2 bg-gray-100 hover:bg-gray-200">Filter</button>
+                </form>
+
+                <!-- Card wrapper for table -->
+                <div class="bg-gray-100 rounded-lg shadow p-4">
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full divide-y divide-gray-200">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th
+                                        class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                        Event</th>
+                                    <th
+                                        class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                        Attendee</th>
+                                    <th
+                                        class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                        Email</th>
+                                    <th
+                                        class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                        Status</th>
+                                    <th
+                                        class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                        RSVP Time</th>
+                                    <th class="px-4 py-3"></th>
+                                </tr>
+                            </thead>
+
+                            <tbody class="bg-white divide-y divide-gray-200">
+                                <!-- Use th:with to compute the badge class once -->
+                                <tr th:each="r : ${rows}" th:with="badgeClass=${r.status} == 'Going' ? ' bg-yellow-500 text-black'
+                               : (${r.status} == 'Interested' ? ' bg-yellow-200 text-black'
+                               :                                 ' bg-gray-300 text-gray-900')">
+
+                                    <!-- Event -->
+                                    <td class="px-4 py-3">
+                                        <a th:href="@{'/events/' + ${r.eventId}}"
+                                            class="text-gray-900 font-semibold hover:underline"
+                                            th:text="${r.eventTitle}">Event title</a>
+                                    </td>
+
+                                    <!-- Attendee -->
+                                    <td class="px-4 py-3">
+                                        <span class="text-gray-900" th:text="${r.attendeeName}">Name</span>
+                                    </td>
+
+                                    <!-- Email -->
+                                    <td class="px-4 py-3">
+                                        <span class="text-gray-700"
+                                            th:text="${r.attendeeEmail}">email@example.com</span>
+                                    </td>
+
+                                    <!-- Status badge (fixed expression) -->
+                                    <td class="px-4 py-3">
+                                        <span class="inline-flex items-center px-2.5 py-0.5 rounded text-sm font-medium"
+                                            th:classappend="${badgeClass}" th:text="${r.status}">Going</span>
+                                    </td>
+
+                                    <!-- Time -->
+                                    <td class="px-4 py-3 text-gray-700"
+                                        th:text="${#temporals.format(r.rsvpAt, 'dd MMM yyyy, HH:mm')}">
+                                        05 Jan 2026, 14:20
+                                    </td>
+
+                                    <!-- View button -->
+                                    <td class="px-4 py-3 text-right">
+                                        <a th:href="@{'/events/' + ${r.eventId}}"
+                                            class="bg-yellow-500 hover:bg-yellow-600 text-white px-3 py-2 rounded font-semibold">
+                                            View Event
+                                        </a>
+                                    </td>
+                                </tr>
+
+                                <!-- Empty state -->
+                                <tr th:if="${rows == null or rows.empty}">
+                                    <td class="px-4 py-6 text-gray-600" colspan="6">No RSVPs yet.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+            </div>
+        </main>
+
+        <!-- Right Divider -->
+        <div class="w-96 border-l-4 border-black"></div>
+
+    </div>
+</body>
+
+</html>
