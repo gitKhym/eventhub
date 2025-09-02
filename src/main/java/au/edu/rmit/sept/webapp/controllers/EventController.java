@@ -30,6 +30,10 @@ public class EventController {
     @GetMapping("/events/{id}")
     public String eventDetails(@PathVariable("id") Long id, Model model) {
         Event event = eventService.getEventById(id);
+        if (event == null) {
+            model.addAttribute("id", id);
+            return "error/event-not-found";
+        }
         model.addAttribute("event", event);
         return "events/eventDetails/event-details.html";
     }

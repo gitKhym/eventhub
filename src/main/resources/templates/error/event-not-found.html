@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html
+  xmlns:th="http://www.thymeleaf.org"
+  xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+  layout:decorate="~{layout}"
+>
+  <head>
+    <title>Event Not Found</title>
+  </head>
+  <body>
+    <main layout:fragment="content" class="container mt-5 text-center">
+      <h2 class="card-subtitle mb-2 text-muted">Event Not Found</h2>
+      <p class="text-muted">
+        This event does not exist. ID: <span th:text="${id}" />
+      </p>
+      <a th:href="@{/events}" class="btn btn-primary mt-3">Back to Events</a>
+    </main>
+  </body>
+</html>

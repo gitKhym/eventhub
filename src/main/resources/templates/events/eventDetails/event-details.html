@@ -23,7 +23,7 @@
         </span>
         <span>
           <i class="bi bi-calendar-event"></i>
-          <span th:text="${#dates.format(event.date, 'MMMM dd, yyyy')}"
+          <span th:text="${#temporals.format(event.date, 'MMMM dd, yyyy')}"
             >Date</span
           >
         </span>

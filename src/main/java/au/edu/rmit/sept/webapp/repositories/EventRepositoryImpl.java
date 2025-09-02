@@ -10,7 +10,6 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
-import java.time.LocalDateTime;
 import java.util.List;
 
 import org.springframework.jdbc.datasource.init.UncategorizedScriptException;
@@ -32,17 +31,30 @@ public class EventRepositoryImpl implements EventRepository {
 
     @Override
     public Event findById(Long id) {
-        // TODO: Implement
-        Event event = new Event();
-        event.setId(id);
-        event.setTitle("Glizzy eating contest");
-        event.setDescription(
-                "Watch the best glizzy gobblers compete in the biggest national glizzy gobblin' eating contest in Australia! RSVP Now!");
-        event.setClub("RMIT");
-        event.setLocation("Glizzy Spot");
-        event.setCategory("Eating");
-        event.setDate(LocalDateTime.now());
-        return event;
+        String sql = "SELECT * FROM events WHERE event_id = ?";
+        try (Connection connection = this.source.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+
+            statement.setLong(1, id);
+            try (ResultSet res = statement.executeQuery()) {
+                if (res.next()) {
+                    Event event = new Event();
+                    event.setId(res.getLong("event_id"));
+                    event.setTitle(res.getString("title"));
+                    event.setDescription(res.getString("event_description"));
+                    event.setClub(res.getString("club"));
+                    event.setLocation(res.getString("event_location"));
+                    event.setCategory(res.getString("category"));
+                    event.setDate(res.getTimestamp("event_date").toLocalDateTime());
+                    event.setPublished(res.getBoolean("published"));
+                    return event;
+                } else {
+                    return null;
+                }
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException("Error finding event with id " + id, e);
+        }
     }
 
     @Override
