@@ -7,3 +7,23 @@
     margin-right: auto;
     margin-left: auto;
 }
+
+:root {
+  --bs-primary: #F8A300;
+  --bs-primary-rgb: 248, 163, 0;
+  --bs-link-color-rgb: 248, 163, 0;
+}
+
+.btn-primary {
+  --bs-btn-color: #000;
+  --bs-btn-bg: var(--bs-primary);
+  --bs-btn-border-color: var(--bs-primary);
+  --bs-btn-hover-color: #000;
+  --bs-btn-hover-bg: #ffbe2e;
+  --bs-btn-hover-border-color: #ffb700;
+  --bs-btn-active-color: #000;
+  --bs-btn-active-bg: #e09300;
+  --bs-btn-active-border-color: #d68d00;
+  --bs-btn-disabled-bg: var(--bs-primary);
+  --bs-btn-disabled-border-color: var(--bs-primary);
+}
