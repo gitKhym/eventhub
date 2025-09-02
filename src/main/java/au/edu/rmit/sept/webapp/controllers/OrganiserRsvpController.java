@@ -14,7 +14,7 @@ import au.edu.rmit.sept.webapp.models.Rsvp;
 import au.edu.rmit.sept.webapp.services.EventService;
 import au.edu.rmit.sept.webapp.services.RsvpService;
 
-// simple view-model for the table
+// Modified by Saumya once database for RSVP is ready
 class RsvpRow {
     public final Long id;
     public final Integer eventId;

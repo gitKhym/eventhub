@@ -1,5 +1,7 @@
 package au.edu.rmit.sept.webapp.models;
 
+// TODO: Modify by William to match the database 
+
 import java.time.LocalDateTime;
 
 public class Rsvp {
