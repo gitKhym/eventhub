@@ -15,16 +15,11 @@ public class Event {
     private String location; // could be a location object eg. Location(suburb, streetNumber, ...). Might
                              // need to implement for google maps
     private String category;
-    private List<String> feedbacks = new ArrayList<>(); // TODO: change to List<Feedback> in Sprint 2
-    private List<String> users = new ArrayList<>(); // TODO: change to List<User>
     private LocalDateTime date;
     private boolean published;
 
-    // Default constructor for form binding
     public Event() {
-        this.feedbacks = new ArrayList<>();
-        this.users = new ArrayList<>();
-    }
+    };
 
     public Event(Long id, String title, String description) {
         this.eventId = id;

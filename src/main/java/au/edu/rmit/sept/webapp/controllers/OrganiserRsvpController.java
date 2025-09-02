@@ -17,7 +17,7 @@ import au.edu.rmit.sept.webapp.services.RsvpService;
 // Modified by Saumya once database for RSVP is ready
 class RsvpRow {
     public final Long id;
-    public final Integer eventId;
+    public final Long eventId;
     public final String eventTitle;
     public final String attendeeName;
     public final String attendeeEmail;
@@ -25,12 +25,12 @@ class RsvpRow {
     public final java.time.LocalDateTime rsvpAt;
 
     RsvpRow(Rsvp r, String eventTitle) {
-        this.id = r.id; 
-        this.eventId = r.eventId; 
+        this.id = r.id;
+        this.eventId = r.eventId;
         this.eventTitle = eventTitle;
-        this.attendeeName = r.attendeeName; 
+        this.attendeeName = r.attendeeName;
         this.attendeeEmail = r.attendeeEmail;
-        this.status = r.status; 
+        this.status = r.status;
         this.rsvpAt = r.rsvpAt;
     }
 }
@@ -54,7 +54,7 @@ public class OrganiserRsvpController {
         List<RsvpRow> rows = new ArrayList<>();
         for (Rsvp r : all) {
             Event e = eventService.getEventById(r.eventId);
-            String title = (e != null && e.title != null) ? e.title : ("Event #" + r.eventId);
+            String title = (e != null && e.getTitle() != null) ? e.getTitle() : ("Event #" + r.eventId);
             rows.add(new RsvpRow(r, title));
         }
         model.addAttribute("rows", rows);

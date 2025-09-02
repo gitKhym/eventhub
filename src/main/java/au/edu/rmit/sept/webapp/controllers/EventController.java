@@ -1,8 +1,5 @@
 package au.edu.rmit.sept.webapp.controllers;
 
-import java.util.Date;
-import java.util.List;
-
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -18,8 +15,7 @@ import au.edu.rmit.sept.webapp.models.Event;
 @Controller
 public class EventController {
 
-    @Autowired
-    private EventService eventService;
+    private final EventService eventService;
 
     @Autowired
     public EventController(EventService service) {
