@@ -1,0 +1,58 @@
+package au.edu.rmit.sept.webapp.controllers;
+
+import java.util.List;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+
+import au.edu.rmit.sept.webapp.models.Event;
+import au.edu.rmit.sept.webapp.models.Rsvp;
+import au.edu.rmit.sept.webapp.services.EventService;
+import au.edu.rmit.sept.webapp.services.RsvpService;
+
+// simple view-model for the table
+class RsvpRow {
+    public final Long id;
+    public final Integer eventId;
+    public final String eventTitle;
+    public final String attendeeName;
+    public final String attendeeEmail;
+    public final String status;
+    public final java.time.LocalDateTime rsvpAt;
+
+    RsvpRow(Rsvp r, String eventTitle) {
+        this.id = r.id; this.eventId = r.eventId; this.eventTitle = eventTitle;
+        this.attendeeName = r.attendeeName; this.attendeeEmail = r.attendeeEmail;
+        this.status = r.status; this.rsvpAt = r.rsvpAt;
+    }
+}
+
+@Controller
+@RequestMapping("/organiser")
+public class OrganiserRsvpController {
+
+    private final RsvpService rsvpService;
+    private final EventService eventService;
+
+    @Autowired
+    public OrganiserRsvpController(RsvpService rsvpService, EventService eventService) {
+        this.rsvpService = rsvpService;
+        this.eventService = eventService;
+    }
+
+    @GetMapping("/rsvps")
+    public String rsvpDashboard(Model model) {
+        List<Rsvp> all = rsvpService.getAll();
+        List<RsvpRow> rows = all.stream().map(r -> {
+            Event e = eventService.getEventById(r.eventId); // uses your existing service
+            String title = (e != null && e.title != null) ? e.title : ("Event #" + r.eventId);
+            return new RsvpRow(r, title);
+        }).toList();
+
+        model.addAttribute("rows", rows);
+        return "organiser/rsvps-dashboard";
+    }
+}
