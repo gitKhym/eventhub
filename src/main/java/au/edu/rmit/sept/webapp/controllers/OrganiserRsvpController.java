@@ -1,5 +1,6 @@
 package au.edu.rmit.sept.webapp.controllers;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,9 +25,13 @@ class RsvpRow {
     public final java.time.LocalDateTime rsvpAt;
 
     RsvpRow(Rsvp r, String eventTitle) {
-        this.id = r.id; this.eventId = r.eventId; this.eventTitle = eventTitle;
-        this.attendeeName = r.attendeeName; this.attendeeEmail = r.attendeeEmail;
-        this.status = r.status; this.rsvpAt = r.rsvpAt;
+        this.id = r.id; 
+        this.eventId = r.eventId; 
+        this.eventTitle = eventTitle;
+        this.attendeeName = r.attendeeName; 
+        this.attendeeEmail = r.attendeeEmail;
+        this.status = r.status; 
+        this.rsvpAt = r.rsvpAt;
     }
 }
 
@@ -46,12 +51,12 @@ public class OrganiserRsvpController {
     @GetMapping("/rsvps")
     public String rsvpDashboard(Model model) {
         List<Rsvp> all = rsvpService.getAll();
-        List<RsvpRow> rows = all.stream().map(r -> {
-            Event e = eventService.getEventById(r.eventId); // uses your existing service
+        List<RsvpRow> rows = new ArrayList<>();
+        for (Rsvp r : all) {
+            Event e = eventService.getEventById(r.eventId);
             String title = (e != null && e.title != null) ? e.title : ("Event #" + r.eventId);
-            return new RsvpRow(r, title);
-        }).toList();
-
+            rows.add(new RsvpRow(r, title));
+        }
         model.addAttribute("rows", rows);
         return "organiser/rsvps-dashboard";
     }
