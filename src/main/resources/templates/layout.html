@@ -15,7 +15,7 @@
 
 <body>
 <main>
-    <div th:replace="fragments/global/navbar :: navbar"/>
+    <div th:replace="~{fragments/global/navbar :: navbar}"/>
     <div layout:fragment="content" class="content"/>
 </main>
 </body>
