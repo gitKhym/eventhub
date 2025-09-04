@@ -27,6 +27,8 @@
 				</div>
 				<button type="submit" class="w-full bg-yellow-500 hover:bg-yellow-600 text-white px-4 py-2 rounded font-semibold">Login</button>
 			</form>
+			<!-- Error message display -->
+			<div th:if="${error}" class="mt-4 text-red-600 text-center font-semibold" th:text="${error}"></div>
 			<div class="mt-6 flex flex-col items-center space-y-2">
 				<a th:href="@{/register}" class="inline-block w-48 bg-gray-200 hover:bg-gray-300 text-black px-4 py-2 rounded font-semibold text-center">Register</a>
 				<a th:href="@{/}" class="inline-block w-48 bg-gray-200 hover:bg-gray-300 text-black px-4 py-2 rounded font-semibold text-center">Homepage</a>
@@ -35,4 +37,3 @@
 	</div>
 </body>
 </html>
-<html></html>
