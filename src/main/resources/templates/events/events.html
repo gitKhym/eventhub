@@ -54,29 +54,35 @@
 
     <!-- Event Cards -->
     <div class="row row-cols-1 row-cols-md-3 g-4">
-        <div class="col" th:each="event : ${events}">
-            <div class="card h-100 shadow-sm">
-                <div class="card-body">
-                    <h5 class="card-title" th:text="${event.title}">Event Title</h5>
-                    <p class="card-text" th:text="${event.description}">
-                        Short description of the event.
-                    </p>
-                    <ul class="list-unstyled small text-muted">
-                        <li><i class="bi bi-building"></i> <span th:text="${event.club}">Club</span></li>
-                        <li><i class="bi bi-geo-alt"></i> <span th:text="${event.location}">Location</span></li>
-                        <li><i class="bi bi-calendar-event"></i>
-                            <span th:text="${#temporals.format(event.date, 'dd MMM yyyy HH:mm')}">Date</span>
-                        </li>
-                    </ul>
-                </div>
-                <div class="card-footer bg-transparent border-top-0">
-                    <a th:href="@{'/events/' + ${event.id}}" class="btn btn-warning w-100">
-                        View Details
-                    </a>
-                </div>
+
+    <!-- If no events -->
+    <div th:if="${#lists.isEmpty(events)}" class="col-12 text-center">
+        <p class="text-muted mt-4">No results found. Please adjust your search or filters.</p>
+    </div>
+
+    <!-- If there are events -->
+    <div class="col" th:each="event : ${events}">
+        <div class="card h-100 shadow-sm">
+            <div class="card-body">
+                <h5 class="card-title" th:text="${event.title}">Event Title</h5>
+                <p class="card-text" th:text="${event.description}">
+                    Short description of the event.
+                </p>
+                <ul class="list-unstyled small text-muted">
+                    <li><i class="bi bi-building"></i> <span th:text="${event.club}">Club</span></li>
+                    <li><i class="bi bi-geo-alt"></i> <span th:text="${event.location}">Location</span></li>
+                    <li><i class="bi bi-calendar-event"></i> <span th:text="${#temporals.format(event.date, 'dd MMM yyyy HH:mm')}">Date</span></li>
+                </ul>
+            </div>
+            <div class="card-footer bg-transparent border-top-0">
+                <a th:href="@{'/events/' + ${event.id}}" class="btn btn-warning w-100">
+                    RSVP
+                </a>
             </div>
         </div>
     </div>
+
+</div>
 
 </div>
 </body>
