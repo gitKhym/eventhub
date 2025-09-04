@@ -1,96 +1,96 @@
 package au.edu.rmit.sept.webapp.models;
 
-import jakarta.persistence.*;
-import java.time.LocalDate;
+import java.sql.Date;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
-@Entity
-@Table(name = "events")
+import org.springframework.cglib.core.Local;
+
 public class Event {
-
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
-
-    private String name;
-
-    @Column(length = 1000)
+    private Long eventId;
+    private String title;
     private String description;
-
-    private String clubName;
-
-    private String location;
-
-    private LocalDate date;
-
+    private String club;
+    private String location; // could be a location object eg. Location(suburb, streetNumber, ...). Might
+                             // need to implement for google maps
     private String category;
+    private LocalDateTime date;
+    private boolean published;
 
-    // --- Constructors ---
-    public Event() {}
+    public Event() {
+    };
 
-    public Event(String name, String description, String clubName, String location, LocalDate date, String category) {
-        this.name = name;
+    public Event(Long id, String title, String description) {
+        this.eventId = id;
+        this.title = title;
         this.description = description;
-        this.clubName = clubName;
-        this.location = location;
-        this.date = date;
-        this.category = category;
     }
 
-    // --- Getters & Setters ---
+    // Getters
     public Long getId() {
-        return id;
+        return eventId;
     }
 
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    public String getName() {
-        return name;
-    }
-
-    public void setName(String name) {
-        this.name = name;
+    public String getTitle() {
+        return title;
     }
 
     public String getDescription() {
         return description;
     }
 
-    public void setDescription(String description) {
-        this.description = description;
+    public String getClub() {
+        return club;
     }
 
-    public String getClubName() {
-        return clubName;
+    public boolean isPublished() {
+        return published;
     }
 
-    public void setClubName(String clubName) {
-        this.clubName = clubName;
-    }
-
-    public String getLocation() {
-        return location;
-    }
-
-    public void setLocation(String location) {
-        this.location = location;
-    }
-
-    public LocalDate getDate() {
+    public LocalDateTime getDate() {
         return date;
-    }
-
-    public void setDate(LocalDate date) {
-        this.date = date;
     }
 
     public String getCategory() {
         return category;
     }
 
+    public String getLocation() {
+        return location;
+    }
+
+    // Setters
+    public void setId(Long id) {
+        this.eventId = id;
+    }
+
+    public void setTitle(String title) {
+        this.title = title;
+    }
+
+    public void setDescription(String description) {
+        this.description = description;
+    }
+
+    public void setClub(String club) {
+        this.club = club;
+    }
+
+    public void setPublished(boolean published) {
+        this.published = published;
+    }
+
+    public void setDate(LocalDateTime date) {
+        this.date = date;
+    }
+
     public void setCategory(String category) {
         this.category = category;
     }
-}
 
+    public void setLocation(String location) {
+        this.location = location;
+    }
+
+}

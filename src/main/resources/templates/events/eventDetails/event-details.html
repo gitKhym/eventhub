@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html
+  xmlns:th="http://www.thymeleaf.org"
+  xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+  layout:decorate="~{layout}"
+>
+  <head>
+    <title th:text="${event.title}">Event</title>
+    <link th:href="@{/css/eventDetails.css}" rel="stylesheet" />
+  </head>
+  <body>
+    <div layout:fragment="content">
+      <div th:replace="fragments/global/back-button :: back-button" />
+      <h2 class="fw-bold mb-3" th:text="${event.title}">Event Title</h2>
+      <div class="event-meta">
+        <span>
+          <i class="bi bi-people"></i>
+          <span th:text="${event.club}">Title</span>
+        </span>
+        <span>
+          <i class="bi bi-geo-alt"></i>
+          <span th:text="${event.location}">Location</span>
+        </span>
+        <span>
+          <i class="bi bi-calendar-event"></i>
+          <span th:text="${#temporals.format(event.date, 'MMMM dd, yyyy')}"
+            >Date</span
+          >
+        </span>
+      </div>
+      <p th:text="${event.description}">Description</p>
+      <!-- TODO: Add implementation for extra buttons -->
+      <button class="rsvp-btn" onclick="">RSVP</button>
+      <div class="map-container">
+        <h6 th:text="${event.location}">Address</h6>
+        <iframe
+          th:src="'https://www.google.com/maps?q=' + ${#strings.replace(event.location,' ','+')} + '&output=embed'"
+        >
+        </iframe>
+      </div>
+    </div>
+  </body>
+</html>

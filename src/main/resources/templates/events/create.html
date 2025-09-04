@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout}">
+<head>
+    <title th:text="${event.title}">Create New Event</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+</head>
+<body>
+<div layout:fragment="content" class="flex justify-center py-8">
+
+    <div class="w-full max-w-3xl px-8 py-6 bg-gray-100 rounded-lg shadow">
+
+        <!-- Back Button -->
+        <div th:replace="fragments/global/back-button :: back-button" class="mb-4"/>
+
+        <h2 class="text-2xl font-bold mb-6 text-center">Create New Event</h2>
+
+        <!-- Form -->
+        <form th:action="@{/events/create}" th:object="${event}" method="post" class="space-y-4">
+
+            <!-- Title -->
+            <div>
+                <label for="title" class="block font-semibold mb-1">Event Title *</label>
+                <input type="text" id="title" th:field="*{title}" placeholder="Enter event title"
+                       class="w-full px-4 py-2 border rounded-lg focus:ring focus:ring-yellow-400"
+                       required>
+            </div>
+
+            <!-- Description -->
+            <div>
+                <label for="description" class="block font-semibold mb-1">Description *</label>
+                <textarea id="description" th:field="*{description}" rows="4"
+                          placeholder="Enter event description"
+                          class="w-full px-4 py-2 border rounded-lg focus:ring focus:ring-yellow-400"
+                          required></textarea>
+            </div>
+
+            <!-- Club -->
+            <div>
+                <label for="club" class="block font-semibold mb-1">Club/Organization *</label>
+                <input type="text" id="club" th:field="*{club}" placeholder="Enter club name"
+                       class="w-full px-4 py-2 border rounded-lg focus:ring focus:ring-yellow-400"
+                       required>
+            </div>
+
+            <!-- Location -->
+            <div>
+                <label for="location" class="block font-semibold mb-1">Location *</label>
+                <input type="text" id="location" th:field="*{location}" placeholder="Enter event location"
+                       class="w-full px-4 py-2 border rounded-lg focus:ring focus:ring-yellow-400"
+                       required>
+            </div>
+
+            <!-- Date -->
+            <div>
+                <label for="date" class="block font-semibold mb-1">Date and Time *</label>
+                <input type="datetime-local" id="date" th:field="*{date}"
+                       class="w-full px-4 py-2 border rounded-lg focus:ring focus:ring-yellow-400"
+                       required>
+            </div>
+
+            <!-- Category -->
+            <div>
+                <label for="category" class="block font-semibold mb-1">Category *</label>
+                <select id="category" th:field="*{category}" class="w-full px-4 py-2 border rounded-lg focus:ring focus:ring-yellow-400" required>
+                    <option value="">Select a category</option>
+                    <option value="Academic">Academic</option>
+                    <option value="Social">Social</option>
+                    <option value="Sports">Sports</option>
+                    <option value="Cultural">Cultural</option>
+                    <option value="Competition">Competition</option>
+                    <option value="Workshop">Workshop</option>
+                    <option value="Other">Other</option>
+                </select>
+            </div>
+
+            <!-- Published Checkbox -->
+            <div class="flex items-center space-x-2">
+                <input type="checkbox" id="published" th:field="*{published}" class="h-4 w-4">
+                <label for="published" class="font-semibold">Publish now</label>
+            </div>
+
+            <!-- Buttons -->
+            <div class="flex space-x-4 justify-end mt-4">
+                <button type="submit" class="bg-yellow-500 hover:bg-yellow-600 text-white px-6 py-2 rounded font-semibold">
+                    Create Event
+                </button>
+                <a th:href="@{/events}" class="bg-gray-300 hover:bg-gray-400 px-6 py-2 rounded font-semibold">
+                    Cancel
+                </a>
+            </div>
+
+            <p class="text-sm text-gray-600 mt-2">* Required fields</p>
+        </form>
+
+    </div>
+</div>
+</body>
+</html>
