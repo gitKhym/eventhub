@@ -1,6 +1,10 @@
 package au.edu.rmit.sept.webapp.controllers;
 
+import java.time.LocalDate;
+import java.util.List;
+
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
@@ -8,6 +12,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 
 import au.edu.rmit.sept.webapp.services.EventService;
 import au.edu.rmit.sept.webapp.models.Event;
@@ -23,8 +28,24 @@ public class EventController {
     }
 
     @GetMapping("/events")
-    public String index(Model model) {
-        return "events/events.html";
+    public String index(
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) String category,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            Model model) {
+
+        List<Event> events = eventService.searchEvents(search, category, date);
+
+        model.addAttribute("events", events);
+        model.addAttribute("paramSearch", search);
+        model.addAttribute("paramCategory", category);
+        model.addAttribute("paramDate", date);
+
+        if (search != null && !search.isBlank() && search.trim().length() < 3) {
+            model.addAttribute("shortKeywordWarning", true);
+    }
+
+        return "events/events";
     }
 
     @GetMapping("/events/{id}")
@@ -35,7 +56,7 @@ public class EventController {
             return "error/event-not-found";
         }
         model.addAttribute("event", event);
-        return "events/eventDetails/event-details.html";
+        return "events/eventDetails/event-details";  // template path
     }
 
     @GetMapping("/events/create")
