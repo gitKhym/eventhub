@@ -1,0 +1,9 @@
+DROP TABLE IF EXISTS rsvps;
+CREATE TABLE rsvps(
+    rsvp_id INT PRIMARY KEY AUTO_INCREMENT,
+    event_id INT NOT NULL,
+    attendee_name VARCHAR(255) NOT NULL,
+    attendee_email VARCHAR(255) NOT NULL,
+    rsvp_status VARCHAR(255) NOT NULL,
+    rsvp_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);

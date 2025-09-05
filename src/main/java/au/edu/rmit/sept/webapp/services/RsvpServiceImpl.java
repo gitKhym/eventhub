@@ -1,25 +1,36 @@
 package au.edu.rmit.sept.webapp.services;
 
-// TODO: Modify by William to implement the actual methods
-import java.util.List;
+import au.edu.rmit.sept.webapp.models.Rsvp;
+import au.edu.rmit.sept.webapp.repositories.RsvpRepository;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
-import au.edu.rmit.sept.webapp.models.Rsvp;
-import au.edu.rmit.sept.webapp.repositories.RsvpRepository;
+import java.util.List;
 
 @Service
 public class RsvpServiceImpl implements RsvpService {
-    private final RsvpRepository repo;
+
+    private final RsvpRepository rsvpRepository;
 
     @Autowired
-    public RsvpServiceImpl(RsvpRepository repo) {
-        this.repo = repo;
+    public RsvpServiceImpl(RsvpRepository rsvpRepository) {
+        this.rsvpRepository = rsvpRepository;
     }
 
     @Override
     public List<Rsvp> getAll() {
-        return repo.findAll();
+        return rsvpRepository.findAll();
     }
+
+    @Override
+    public List<Rsvp> getRsvpsByEventId(Long id) {
+        return rsvpRepository.findByEventId(id);
+    }
+
+    @Override
+    public Rsvp saveRsvp(Rsvp rsvp) {
+        return rsvpRepository.saveRsvp(rsvp);
+    }
+
 }
