@@ -26,8 +26,21 @@ public class RsvpRepositoryImpl implements RsvpRepository {
 
     @Override
     public List<Rsvp> findAll() {
-        // TODO: Implement
-        return List.of(new Rsvp());
+        List<Rsvp> rsvps = new ArrayList<>();
+        String sql = "SELECT * FROM rsvps ORDER BY rsvp_at DESC";
+        try (Connection connection = this.source.getConnection();
+            PreparedStatement statement = connection.prepareStatement(sql);
+            ResultSet res = statement.executeQuery()) {
+            
+            while (res.next()) {
+                Rsvp rsvp = mapResultSetToRsvp(res);
+                rsvps.add(rsvp);
+            }
+            return rsvps;
+            
+        } catch (SQLException e) {
+            throw new RuntimeException("Error finding all rsvps", e);
+        }
     }
 
     @Override
@@ -59,7 +72,7 @@ public class RsvpRepositoryImpl implements RsvpRepository {
             statement.setLong(1, rsvp.getEventId());
             statement.setString(2, rsvp.getAttendeeName());
             statement.setString(3, rsvp.getAttendeeEmail());
-            statement.setString(4, rsvp.getStatus());
+            statement.setString(4, rsvp.getRsvpStatus());
             statement.setTimestamp(5, Timestamp.valueOf(rsvp.getRsvpAt()));
 
             int rowsInserted = statement.executeUpdate();
@@ -69,7 +82,7 @@ public class RsvpRepositoryImpl implements RsvpRepository {
 
             ResultSet generatedKeys = statement.getGeneratedKeys();
             if (generatedKeys.next()) {
-                rsvp.setId(generatedKeys.getLong(1));
+                rsvp.setRsvpId(generatedKeys.getLong(1));
             }
 
             connection.close();
@@ -100,11 +113,11 @@ public class RsvpRepositoryImpl implements RsvpRepository {
 
     private Rsvp mapResultSetToRsvp(ResultSet res) throws SQLException {
         Rsvp rsvp = new Rsvp();
-        rsvp.setId(res.getLong("rsvp_id"));
+        rsvp.setRsvpId(res.getLong("rsvp_id"));
         rsvp.setEventId(res.getLong("event_id"));
         rsvp.setAttendeeName(res.getString("attendee_name"));
         rsvp.setAttendeeEmail(res.getString("attendee_email"));
-        rsvp.setStatus(res.getString("rsvp_status"));
+        rsvp.setRsvpStatus(res.getString("rsvp_status"));
         
         Timestamp timestamp = res.getTimestamp("rsvp_at");
         rsvp.setRsvpAt(timestamp != null ? timestamp.toLocalDateTime() : null);

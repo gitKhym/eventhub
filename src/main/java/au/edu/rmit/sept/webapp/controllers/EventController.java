@@ -70,7 +70,7 @@ public class EventController {
         rsvp.setEventId(id);
         rsvp.setAttendeeName("Mickey Mouse");
         rsvp.setAttendeeEmail("clubhouse@disney.com");
-        rsvp.setStatus(status);
+        rsvp.setRsvpStatus(status);
         rsvp.setRsvpAt(LocalDateTime.now());
 
         Rsvp savedRsvp = rsvpService.saveRsvp(rsvp);

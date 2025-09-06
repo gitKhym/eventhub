@@ -25,14 +25,14 @@ class RsvpRow {
     public final java.time.LocalDateTime rsvpAt;
 
     RsvpRow(Rsvp r, String eventTitle) {
-        this.id = r.id;
-        this.eventId = r.eventId;
-        this.eventTitle = eventTitle;
-        this.attendeeName = r.attendeeName;
-        this.attendeeEmail = r.attendeeEmail;
-        this.status = r.status;
-        this.rsvpAt = r.rsvpAt;
-    }
+    this.id = r.getRsvpId();
+    this.eventId = r.getEventId();
+    this.eventTitle = eventTitle;
+    this.attendeeName = r.getAttendeeName();
+    this.attendeeEmail = r.getAttendeeEmail();
+    this.status = r.getRsvpStatus();
+    this.rsvpAt = r.getRsvpAt();
+}
 }
 
 @Controller
@@ -53,8 +53,8 @@ public class OrganiserRsvpController {
         List<Rsvp> all = rsvpService.getAll();
         List<RsvpRow> rows = new ArrayList<>();
         for (Rsvp r : all) {
-            Event e = eventService.getEventById(r.eventId);
-            String title = (e != null && e.getTitle() != null) ? e.getTitle() : ("Event #" + r.eventId);
+            Event e = eventService.getEventById(r.getEventId());
+            String title = (e != null && e.getTitle() != null) ? e.getTitle() : ("Event #" + r.getEventId());
             rows.add(new RsvpRow(r, title));
         }
         model.addAttribute("rows", rows);
