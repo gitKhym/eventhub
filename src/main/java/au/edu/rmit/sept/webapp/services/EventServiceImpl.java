@@ -6,6 +6,7 @@ import au.edu.rmit.sept.webapp.repositories.EventRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDate;
 import java.util.List;
 
 @Service
@@ -32,4 +33,9 @@ public class EventServiceImpl implements EventService {
     public Event createEvent(Event event) {
         return eventRepository.saveEvent(event);
     }
+
+    @Override
+    public List<Event> searchEvents(String keyword, String category, LocalDate date) {
+            return eventRepository.searchEvents(keyword, category, date);
+}
 }
