@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout}">
+<head>
+    <title th:text="${event.title}">Create New Event</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+</head>
+<body>
+<div layout:fragment="content" class="flex justify-center py-8">
+
+    <div class="w-full max-w-3xl px-8 py-6 bg-gray-100 rounded-lg shadow">
+
+        <!-- Back Button -->
+        <div th:replace="fragments/global/back-button :: back-button" class="mb-4"/>
+
+        <h2 class="text-2xl font-bold mb-6 text-center">Edit Event</h2>
+
+    </div>
+</div>
+</body>
+</html>
