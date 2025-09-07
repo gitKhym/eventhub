@@ -34,6 +34,7 @@ public class EventController {
             @RequestParam(required = false) String search,
             @RequestParam(required = false) String category,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            @RequestParam(required = false) String deleted,
             Model model) {
 
         List<Event> events = eventService.searchEvents(search, category, date);
@@ -45,6 +46,11 @@ public class EventController {
 
         if (search != null && !search.isBlank() && search.trim().length() < 3) {
             model.addAttribute("shortKeywordWarning", true);
+        }
+
+        // Add success message if coming from delete
+        if ("true".equals(deleted)) {
+            model.addAttribute("deleteSuccess", "Event successfully deleted");
         }
 
         return "events/events";
@@ -86,13 +92,22 @@ public class EventController {
     }
 
     @GetMapping("/events/{id}/edit")
-    public String editEvent(@PathVariable("id") Long id, Model model) {
+    public String editEvent(@PathVariable("id") Long id,
+            @RequestParam(required = false) String showDeleteConfirm,
+            Model model) {
         Event event = eventService.getEventById(id);
         if (event == null) {
             model.addAttribute("id", id);
             return "error/event-not-found";
         }
+
         model.addAttribute("event", event);
+
+        // Show delete confirmation "popup" if requested
+        if ("true".equals(showDeleteConfirm)) {
+            model.addAttribute("showDeleteConfirmation", true);
+        }
+
         return "events/editEvent.html";
     }
 
@@ -109,6 +124,43 @@ public class EventController {
 
         // Add success message for the redirect
         return "redirect:/events/" + updatedEvent.getId() + "?edited=true";
+    }
+
+    @PostMapping("/events/{id}/delete")
+    public String deleteEvent(@PathVariable("id") Long id, Model model) {
+        try {
+            // Check if event exists before trying to delete
+            Event event = eventService.getEventById(id);
+            if (event == null) {
+                model.addAttribute("id", id);
+                return "error/event-not-found";
+            }
+
+            // Attempt to delete the event
+            boolean deleted = eventService.deleteEvent(id);
+
+            if (deleted) {
+                // Redirect to events list with success message
+                return "redirect:/events?deleted=true";
+            } else {
+                // If delete returned false, show error
+                model.addAttribute("error", "Failed to delete event");
+                model.addAttribute("event", event);
+                return "events/editEvent";
+            }
+
+        } catch (RuntimeException e) {
+            // Handle any exceptions during deletion
+            Event event = eventService.getEventById(id);
+            if (event == null) {
+                model.addAttribute("id", id);
+                return "error/event-not-found";
+            }
+
+            model.addAttribute("error", "Failed to delete event: " + e.getMessage());
+            model.addAttribute("event", event);
+            return "events/editEvent";
+        }
     }
 
 }
