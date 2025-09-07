@@ -111,6 +111,43 @@ public class RsvpRepositoryImpl implements RsvpRepository {
         }
     }
 
+    @Override
+    public List<Rsvp> findByFilters(String q, String status) {
+        StringBuilder sql = new StringBuilder(
+                "SELECT * FROM rsvps WHERE 1=1 ");
+        List<Object> params = new ArrayList<>();
+
+        if (q != null && !q.isBlank()) {
+            sql.append("AND (LOWER(attendee_name) LIKE ? OR LOWER(attendee_email) LIKE ?) ");
+            String like = "%" + q.toLowerCase().trim() + "%";
+            params.add(like);
+            params.add(like);
+        }
+        if (status != null && !status.isBlank()) {
+            sql.append("AND rsvp_status = ? ");
+            params.add(status);
+        }
+        sql.append("ORDER BY rsvp_at DESC");
+
+        try (Connection connection = this.source.getConnection();
+                PreparedStatement statement = connection.prepareStatement(sql.toString())) {
+
+            for (int i = 0; i < params.size(); i++) {
+                statement.setObject(i + 1, params.get(i));
+            }
+
+            try (ResultSet res = statement.executeQuery()) {
+                List<Rsvp> rsvps = new ArrayList<>();
+                while (res.next())
+                    rsvps.add(mapResultSetToRsvp(res));
+                return rsvps;
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException("Error filtering rsvps", e);
+        }
+    }
+
+
     private Rsvp mapResultSetToRsvp(ResultSet res) throws SQLException {
         Rsvp rsvp = new Rsvp();
         rsvp.setRsvpId(res.getLong("rsvp_id"));
