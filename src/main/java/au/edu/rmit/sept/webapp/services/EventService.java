@@ -1,6 +1,8 @@
 package au.edu.rmit.sept.webapp.services;
 
 import au.edu.rmit.sept.webapp.models.Event;
+
+import java.time.LocalDate;
 import java.util.List;
 
 public interface EventService {
@@ -11,9 +13,9 @@ public interface EventService {
 
     public List<Event> getAllEvents();
 
-    // List<Event> searchEvents(String keyword);
+    List<Event> searchEvents(String keyword, String category, LocalDate date);
 
-    // List<Event> getEventsByCategory(String category);
+    public Event editEvent(Event event);
 
-    // List<Event> searchEventsByCategory(String keyword, String category);
+    public boolean deleteEvent(Long id);
 }

@@ -1,32 +1,39 @@
 package au.edu.rmit.sept.webapp.repositories;
 
 import au.edu.rmit.sept.webapp.models.Event;
-
 import org.springframework.stereotype.Repository;
 
 import javax.sql.DataSource;
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Timestamp;
+import java.sql.*;
+import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
-
-import org.springframework.jdbc.datasource.init.UncategorizedScriptException;
 
 @Repository
 public class EventRepositoryImpl implements EventRepository {
-    private final DataSource source;
-    private static int nextId = 1;
 
-    public EventRepositoryImpl(DataSource source) {
-        this.source = source;
+    private final DataSource dataSource;
+
+    public EventRepositoryImpl(DataSource dataSource) {
+        this.dataSource = dataSource;
     }
 
     @Override
     public List<Event> findAll() {
-        // TODO: Implement
-        return List.of(new Event());
+        String sql = "SELECT * FROM events ORDER BY event_date ASC";
+        try (Connection connection = dataSource.getConnection();
+                PreparedStatement statement = connection.prepareStatement(sql);
+                ResultSet rs = statement.executeQuery()) {
+
+            List<Event> events = new ArrayList<>();
+            while (rs.next()) {
+                events.add(mapRow(rs));
+            }
+            return events;
+
+        } catch (SQLException e) {
+            throw new RuntimeException("Error fetching all events", e);
+        }
     }
 
     @Override
@@ -35,37 +42,32 @@ public class EventRepositoryImpl implements EventRepository {
             return null;
         }
         String sql = "SELECT * FROM events WHERE event_id = ?";
-        try (Connection connection = this.source.getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
+        try (Connection connection = dataSource.getConnection();
+                PreparedStatement statement = connection.prepareStatement(sql)) {
 
             statement.setLong(1, id);
-            try (ResultSet res = statement.executeQuery()) {
-                if (res.next()) {
-                    Event event = new Event();
-                    event.setId(res.getLong("event_id"));
-                    event.setTitle(res.getString("title"));
-                    event.setDescription(res.getString("event_description"));
-                    event.setClub(res.getString("club"));
-                    event.setLocation(res.getString("event_location"));
-                    event.setCategory(res.getString("category"));
-                    event.setDate(res.getTimestamp("event_date").toLocalDateTime());
-                    event.setPublished(res.getBoolean("published"));
-                    return event;
-                } else {
-                    return null;
+            try (ResultSet rs = statement.executeQuery()) {
+                if (rs.next()) {
+                    return mapRow(rs);
                 }
             }
+
         } catch (SQLException e) {
             throw new RuntimeException("Error finding event with id " + id, e);
         }
+        return null;
     }
 
     @Override
     public Event saveEvent(Event event) {
-        String sql = "INSERT INTO events (title, event_description, club, category, event_location, event_date, published) VALUES (?, ?, ?, ?, ?, ?, ?)";
-        try {
-            Connection connection = this.source.getConnection();
-            PreparedStatement statement = connection.prepareStatement(sql, PreparedStatement.RETURN_GENERATED_KEYS);
+        String sql = """
+                INSERT INTO events
+                (title, event_description, club, category, event_location, event_date, published)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                """;
+
+        try (Connection connection = dataSource.getConnection();
+                PreparedStatement statement = connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
 
             statement.setString(1, event.getTitle());
             statement.setString(2, event.getDescription());
@@ -73,23 +75,142 @@ public class EventRepositoryImpl implements EventRepository {
             statement.setString(4, event.getCategory());
             statement.setString(5, event.getLocation());
             statement.setTimestamp(6, Timestamp.valueOf(event.getDate()));
-            statement.setBoolean(7, Boolean.TRUE.equals(event.isPublished()));
+            statement.setBoolean(7, event.isPublished());
 
             int rowsInserted = statement.executeUpdate();
             if (rowsInserted == 0) {
-                throw new SQLException("Failed to create Event: " + event);
+                throw new SQLException("Failed to create event: " + event);
             }
 
-            ResultSet generatedKeys = statement.getGeneratedKeys();
-            if (generatedKeys.next()) {
-                event.setId(generatedKeys.getLong(1));
+            try (ResultSet generatedKeys = statement.getGeneratedKeys()) {
+                if (generatedKeys.next()) {
+                    event.setId(generatedKeys.getLong(1));
+                }
             }
 
-            connection.close();
             return event;
 
         } catch (SQLException e) {
-            throw new UncategorizedScriptException("Error saving event", e);
+            throw new RuntimeException("Error saving event", e);
+        }
+    }
+
+    @Override
+    public List<Event> searchEvents(String keyword, String category, LocalDate date) {
+        StringBuilder sql = new StringBuilder("SELECT * FROM events WHERE 1=1");
+        List<Object> params = new ArrayList<>();
+
+        if (keyword != null && keyword.trim().length() >= 3) {
+            sql.append(" AND (LOWER(title) LIKE ? OR LOWER(event_description) LIKE ? OR LOWER(club) LIKE ?)");
+            String pattern = "%" + keyword.toLowerCase() + "%";
+            params.add(pattern);
+            params.add(pattern);
+            params.add(pattern);
+        }
+
+        if (category != null && !category.isBlank()) {
+            sql.append(" AND LOWER(category) = ?");
+            params.add(category.toLowerCase());
+        }
+
+        if (date != null) {
+            sql.append(" AND CAST(event_date AS DATE) = ?");
+            params.add(Date.valueOf(date));
+        }
+
+        sql.append(" ORDER BY event_date ASC");
+
+        try (Connection connection = dataSource.getConnection();
+                PreparedStatement statement = connection.prepareStatement(sql.toString())) {
+
+            for (int i = 0; i < params.size(); i++) {
+                statement.setObject(i + 1, params.get(i));
+            }
+
+            try (ResultSet rs = statement.executeQuery()) {
+                List<Event> events = new ArrayList<>();
+                while (rs.next()) {
+                    events.add(mapRow(rs));
+                }
+                return events;
+            }
+
+        } catch (SQLException e) {
+            throw new RuntimeException("Error searching events", e);
+        }
+    }
+
+    private Event mapRow(ResultSet rs) throws SQLException {
+        Event event = new Event();
+        event.setId(rs.getLong("event_id"));
+        event.setTitle(rs.getString("title"));
+        event.setDescription(rs.getString("event_description"));
+        event.setClub(rs.getString("club"));
+        event.setCategory(rs.getString("category"));
+        event.setLocation(rs.getString("event_location"));
+        event.setDate(rs.getTimestamp("event_date").toLocalDateTime());
+        event.setPublished(rs.getBoolean("published"));
+        return event;
+    }
+
+    @Override
+    public Event updateEvent(Event event) {
+        String sql = """
+                UPDATE events SET
+                    title = ?,
+                    event_description = ?,
+                    club = ?,
+                    category = ?,
+                    event_location = ?,
+                    event_date = ?,
+                    published = ?
+                WHERE event_id = ?
+                """;
+
+        try (Connection connection = dataSource.getConnection();
+                PreparedStatement statement = connection.prepareStatement(sql)) {
+
+            statement.setString(1, event.getTitle());
+            statement.setString(2, event.getDescription());
+            statement.setString(3, event.getClub());
+            statement.setString(4, event.getCategory());
+            statement.setString(5, event.getLocation());
+            statement.setTimestamp(6, Timestamp.valueOf(event.getDate()));
+            statement.setBoolean(7, event.isPublished());
+            statement.setLong(8, event.getId());
+
+            int rowsUpdated = statement.executeUpdate();
+            if (rowsUpdated == 0) {
+                throw new SQLException("Failed to update event: " + event);
+            }
+
+            return event;
+
+        } catch (SQLException e) {
+            throw new RuntimeException("Error updating event", e);
+        }
+    }
+
+    @Override
+    public boolean deleteEvent(Long id) {
+        String sql = """
+                DELETE FROM events WHERE event_id = ?
+                """;
+
+        try (Connection connection = dataSource.getConnection();
+                PreparedStatement statement = connection.prepareStatement(sql)) {
+
+            statement.setLong(1, id);
+
+            int rowsDeleted = statement.executeUpdate();
+            if (rowsDeleted == 0) {
+                throw new SQLException("Failed to delete event: " + id);
+            }
+
+            return true;
+
+        } catch (SQLException e) {
+            throw new RuntimeException("Error deleting event", e);
         }
     }
 
