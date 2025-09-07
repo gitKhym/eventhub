@@ -11,4 +11,6 @@ public interface RsvpRepository {
     public Rsvp saveRsvp(Rsvp rsvp);
 
     public List<Rsvp> findByEventId(Long eventId);
+
+    public List<Rsvp> findByFilters(String q, String status);
 }
