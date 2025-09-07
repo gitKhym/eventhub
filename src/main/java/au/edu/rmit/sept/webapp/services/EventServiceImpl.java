@@ -36,6 +36,11 @@ public class EventServiceImpl implements EventService {
 
     @Override
     public List<Event> searchEvents(String keyword, String category, LocalDate date) {
-            return eventRepository.searchEvents(keyword, category, date);
-}
+        return eventRepository.searchEvents(keyword, category, date);
+    }
+
+    @Override
+    public Event editEvent(Event event) {
+        return eventRepository.updateEvent(event);
+    }
 }

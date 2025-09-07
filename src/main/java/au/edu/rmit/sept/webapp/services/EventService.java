@@ -14,4 +14,6 @@ public interface EventService {
     public List<Event> getAllEvents();
 
     List<Event> searchEvents(String keyword, String category, LocalDate date);
+
+    public Event editEvent(Event event);
 }
