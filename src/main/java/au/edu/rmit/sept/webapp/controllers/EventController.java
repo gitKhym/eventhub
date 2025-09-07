@@ -51,14 +51,23 @@ public class EventController {
     }
 
     @GetMapping("/events/{id}")
-    public String eventDetails(@PathVariable("id") Long id, Model model) {
+    public String eventDetails(@PathVariable("id") Long id,
+            @RequestParam(required = false) String edited,
+            Model model) {
         Event event = eventService.getEventById(id);
         if (event == null) {
             model.addAttribute("id", id);
             return "error/event-not-found";
         }
+
         model.addAttribute("event", event);
-        return "events/eventDetails/event-details"; // template path
+
+        // Add success message if coming from edit
+        if ("true".equals(edited)) {
+            model.addAttribute("successMessage", "Event successfully edited");
+        }
+
+        return "events/eventDetails/event-details";
     }
 
     @GetMapping("/events/create")
@@ -85,6 +94,21 @@ public class EventController {
         }
         model.addAttribute("event", event);
         return "events/editEvent.html";
+    }
+
+    @PostMapping("/events/{id}/edit")
+    public String submitEditEvent(@PathVariable("id") Long id, @ModelAttribute("event") Event event,
+            BindingResult bindingResult, Model model) {
+
+        if (bindingResult.hasErrors()) {
+            return "events/editEvent";
+        }
+
+        event.setId(id);
+        Event updatedEvent = eventService.editEvent(event);
+
+        // Add success message for the redirect
+        return "redirect:/events/" + updatedEvent.getId() + "?edited=true";
     }
 
 }
