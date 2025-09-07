@@ -18,6 +18,13 @@
         ⚠️ Please enter at least 3 letters to search.
     </div>
 
+    <!-- Delete Success Message -->
+    <div th:if="${deleteSuccess}" class="alert alert-success alert-dismissible fade show mb-3" role="alert">
+        <i class="bi bi-check-circle me-2"></i>
+        <span th:text="${deleteSuccess}">Delete success message</span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+
     <!-- Search + Filter -->
     <form th:action="@{/events}" method="get" class="row g-3 mb-4">
         <!-- Keyword search -->
