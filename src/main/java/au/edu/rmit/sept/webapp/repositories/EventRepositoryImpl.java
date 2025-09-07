@@ -22,8 +22,8 @@ public class EventRepositoryImpl implements EventRepository {
     public List<Event> findAll() {
         String sql = "SELECT * FROM events ORDER BY event_date ASC";
         try (Connection connection = dataSource.getConnection();
-            PreparedStatement statement = connection.prepareStatement(sql);
-            ResultSet rs = statement.executeQuery()) {
+                PreparedStatement statement = connection.prepareStatement(sql);
+                ResultSet rs = statement.executeQuery()) {
 
             List<Event> events = new ArrayList<>();
             while (rs.next()) {
@@ -40,7 +40,7 @@ public class EventRepositoryImpl implements EventRepository {
     public Event findById(Long id) {
         String sql = "SELECT * FROM events WHERE event_id = ?";
         try (Connection connection = dataSource.getConnection();
-            PreparedStatement statement = connection.prepareStatement(sql)) {
+                PreparedStatement statement = connection.prepareStatement(sql)) {
 
             statement.setLong(1, id);
             try (ResultSet rs = statement.executeQuery()) {
@@ -58,13 +58,13 @@ public class EventRepositoryImpl implements EventRepository {
     @Override
     public Event saveEvent(Event event) {
         String sql = """
-            INSERT INTO events 
-            (title, event_description, club, category, event_location, event_date, published) 
-            VALUES (?, ?, ?, ?, ?, ?, ?)
-            """;
+                INSERT INTO events
+                (title, event_description, club, category, event_location, event_date, published)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                """;
 
         try (Connection connection = dataSource.getConnection();
-            PreparedStatement statement = connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+                PreparedStatement statement = connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
 
             statement.setString(1, event.getTitle());
             statement.setString(2, event.getDescription());
@@ -118,7 +118,7 @@ public class EventRepositoryImpl implements EventRepository {
         sql.append(" ORDER BY event_date ASC");
 
         try (Connection connection = dataSource.getConnection();
-            PreparedStatement statement = connection.prepareStatement(sql.toString())) {
+                PreparedStatement statement = connection.prepareStatement(sql.toString())) {
 
             for (int i = 0; i < params.size(); i++) {
                 statement.setObject(i + 1, params.get(i));
@@ -136,6 +136,7 @@ public class EventRepositoryImpl implements EventRepository {
             throw new RuntimeException("Error searching events", e);
         }
     }
+
     private Event mapRow(ResultSet rs) throws SQLException {
         Event event = new Event();
         event.setId(rs.getLong("event_id"));
@@ -148,4 +149,43 @@ public class EventRepositoryImpl implements EventRepository {
         event.setPublished(rs.getBoolean("published"));
         return event;
     }
+
+    @Override
+    public Event updateEvent(Event event) {
+        String sql = """
+                UPDATE events SET
+                    title = ?,
+                    event_description = ?,
+                    club = ?,
+                    category = ?,
+                    event_location = ?,
+                    event_date = ?,
+                    published = ?
+                WHERE event_id = ?
+                """;
+
+        try (Connection connection = dataSource.getConnection();
+                PreparedStatement statement = connection.prepareStatement(sql)) {
+
+            statement.setString(1, event.getTitle());
+            statement.setString(2, event.getDescription());
+            statement.setString(3, event.getClub());
+            statement.setString(4, event.getCategory());
+            statement.setString(5, event.getLocation());
+            statement.setTimestamp(6, Timestamp.valueOf(event.getDate()));
+            statement.setBoolean(7, event.isPublished());
+            statement.setLong(8, event.getId());
+
+            int rowsUpdated = statement.executeUpdate();
+            if (rowsUpdated == 0) {
+                throw new SQLException("Failed to update event: " + event);
+            }
+
+            return event;
+
+        } catch (SQLException e) {
+            throw new RuntimeException("Error updating event", e);
+        }
+    }
+
 }
