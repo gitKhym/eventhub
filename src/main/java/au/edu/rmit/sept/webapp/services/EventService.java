@@ -18,4 +18,6 @@ public interface EventService {
     public Event editEvent(Event event);
 
     public boolean deleteEvent(Long id);
+
+    List<Event> getUpcomingEvents(int limit);
 }

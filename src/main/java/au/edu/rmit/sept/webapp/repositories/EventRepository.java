@@ -16,4 +16,6 @@ public interface EventRepository {
     public Event updateEvent(Event event);
 
     public boolean deleteEvent(Long id);
+
+    List<Event> findUpcomingEvents(int limit);
 }

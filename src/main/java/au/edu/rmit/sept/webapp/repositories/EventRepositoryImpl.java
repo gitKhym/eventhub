@@ -214,4 +214,33 @@ public class EventRepositoryImpl implements EventRepository {
         }
     }
 
+    @Override
+public List<Event> findUpcomingEvents(int limit) {
+    String sql = """
+        SELECT * 
+        FROM events
+        WHERE event_date >= CURRENT_TIMESTAMP
+        ORDER BY event_date ASC
+        LIMIT ?
+    """;
+
+    List<Event> events = new ArrayList<>();
+
+    try (Connection connection = dataSource.getConnection();
+         PreparedStatement statement = connection.prepareStatement(sql)) {
+
+        statement.setInt(1, limit);
+
+        try (ResultSet rs = statement.executeQuery()) {
+            while (rs.next()) {
+                events.add(mapRow(rs));
+            }
+        }
+
+    } catch (SQLException e) {
+        throw new RuntimeException("Error fetching upcoming events (limit=" + limit + ")", e);
+    }
+
+    return events;
+    }
 }

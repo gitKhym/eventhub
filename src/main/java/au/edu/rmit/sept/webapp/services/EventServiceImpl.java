@@ -48,4 +48,9 @@ public class EventServiceImpl implements EventService {
     public boolean deleteEvent(Long id) {
         return eventRepository.deleteEvent(id);
     }
+
+    @Override
+    public List<Event> getUpcomingEvents(int limit) {
+        return eventRepository.findUpcomingEvents(limit);
+    }
 }
