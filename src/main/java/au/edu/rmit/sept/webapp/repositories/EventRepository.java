@@ -14,4 +14,6 @@ public interface EventRepository {
     List<Event> searchEvents(String keyword, String category, LocalDate date);
 
     public Event updateEvent(Event event);
+
+    public boolean deleteEvent(Long id);
 }

@@ -188,4 +188,27 @@ public class EventRepositoryImpl implements EventRepository {
         }
     }
 
+    @Override
+    public boolean deleteEvent(Long id) {
+        String sql = """
+                DELETE FROM events WHERE event_id = ?
+                """;
+
+        try (Connection connection = dataSource.getConnection();
+                PreparedStatement statement = connection.prepareStatement(sql)) {
+
+            statement.setLong(1, id);
+
+            int rowsDeleted = statement.executeUpdate();
+            if (rowsDeleted == 0) {
+                throw new SQLException("Failed to delete event: " + id);
+            }
+
+            return true;
+
+        } catch (SQLException e) {
+            throw new RuntimeException("Error deleting event", e);
+        }
+    }
+
 }
