@@ -43,4 +43,9 @@ public class EventServiceImpl implements EventService {
     public Event editEvent(Event event) {
         return eventRepository.updateEvent(event);
     }
+
+    @Override
+    public boolean deleteEvent(Long id) {
+        return eventRepository.deleteEvent(id);
+    }
 }

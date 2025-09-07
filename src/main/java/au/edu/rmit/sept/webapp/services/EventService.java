@@ -16,4 +16,6 @@ public interface EventService {
     List<Event> searchEvents(String keyword, String category, LocalDate date);
 
     public Event editEvent(Event event);
+
+    public boolean deleteEvent(Long id);
 }
