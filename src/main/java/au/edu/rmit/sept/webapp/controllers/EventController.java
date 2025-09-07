@@ -1,6 +1,7 @@
 package au.edu.rmit.sept.webapp.controllers;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 
 import au.edu.rmit.sept.webapp.services.EventService;
 import au.edu.rmit.sept.webapp.models.Event;
+import au.edu.rmit.sept.webapp.models.Rsvp;
 
 @Controller
 public class EventController {
@@ -43,7 +45,7 @@ public class EventController {
 
         if (search != null && !search.isBlank() && search.trim().length() < 3) {
             model.addAttribute("shortKeywordWarning", true);
-    }
+        }
 
         return "events/events";
     }
@@ -56,7 +58,7 @@ public class EventController {
             return "error/event-not-found";
         }
         model.addAttribute("event", event);
-        return "events/eventDetails/event-details";  // template path
+        return "events/eventDetails/event-details"; // template path
     }
 
     @GetMapping("/events/create")
@@ -73,4 +75,16 @@ public class EventController {
         Event saved = eventService.createEvent(event);
         return "redirect:/events/" + saved.getId();
     }
+
+    @GetMapping("/events/{id}/edit")
+    public String editEvent(@PathVariable("id") Long id, Model model) {
+        Event event = eventService.getEventById(id);
+        if (event == null) {
+            model.addAttribute("id", id);
+            return "error/event-not-found";
+        }
+        model.addAttribute("event", event);
+        return "events/editEvent.html";
+    }
+
 }
