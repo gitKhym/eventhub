@@ -32,5 +32,10 @@ public class RsvpServiceImpl implements RsvpService {
     public Rsvp saveRsvp(Rsvp rsvp) {
         return rsvpRepository.saveRsvp(rsvp);
     }
+    
+    @Override
+    public List<Rsvp> getByFilters(String q, String status) {
+        return rsvpRepository.findByFilters(q, status);
+    }
 
 }
