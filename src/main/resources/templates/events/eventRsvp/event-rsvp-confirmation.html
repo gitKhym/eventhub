@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+    layout:decorate="~{layout}">
+
+<head>
+    <title>RSVP Confirmation</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+</head>
+
+<body>
+    <div layout:fragment="content" class="flex justify-center py-8">
+
+        <div class="w-full max-w-2xl px-8 py-6 bg-gray-100 rounded-lg shadow text-center">
+
+            <!-- Success Message -->
+            <h2 class="text-2xl font-bold mb-4">RSVP Confirmed</h2>
+            <p class="text-gray-700 mb-6">
+                Your RSVP status has been successfully logged.
+            </p>
+
+            <!-- Confirm Button -->
+            <form th:action="@{'/events/' + ${event.id}}" method="get">
+                <button type="submit"
+                    class="bg-yellow-500 hover:bg-yellow-600 text-white px-6 py-2 rounded font-semibold">
+                    Confirm
+                </button>
+            </form>
+        </div>
+    </div>
+</body>
+
+</html>

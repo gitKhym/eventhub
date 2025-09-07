@@ -1,39 +1,20 @@
 package au.edu.rmit.sept.webapp.controllers;
 
-import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 
 import au.edu.rmit.sept.webapp.models.Event;
 import au.edu.rmit.sept.webapp.models.Rsvp;
 import au.edu.rmit.sept.webapp.services.EventService;
 import au.edu.rmit.sept.webapp.services.RsvpService;
-
-// Modified by Saumya once database for RSVP is ready
-class RsvpRow {
-    public final Long id;
-    public final Long eventId;
-    public final String eventTitle;
-    public final String attendeeName;
-    public final String attendeeEmail;
-    public final String status;
-    public final java.time.LocalDateTime rsvpAt;
-
-    RsvpRow(Rsvp r, String eventTitle) {
-        this.id = r.id;
-        this.eventId = r.eventId;
-        this.eventTitle = eventTitle;
-        this.attendeeName = r.attendeeName;
-        this.attendeeEmail = r.attendeeEmail;
-        this.status = r.status;
-        this.rsvpAt = r.rsvpAt;
-    }
-}
 
 @Controller
 @RequestMapping("/organiser")
@@ -49,15 +30,31 @@ public class OrganiserRsvpController {
     }
 
     @GetMapping("/rsvps")
-    public String rsvpDashboard(Model model) {
-        List<Rsvp> all = rsvpService.getAll();
-        List<RsvpRow> rows = new ArrayList<>();
-        for (Rsvp r : all) {
-            Event e = eventService.getEventById(r.eventId);
-            String title = (e != null && e.getTitle() != null) ? e.getTitle() : ("Event #" + r.eventId);
-            rows.add(new RsvpRow(r, title));
+        public String rsvpDashboard(
+        @RequestParam(value = "q", required = false) String q,
+        @RequestParam(value = "status", required = false) String status,
+        Model model) {
+
+        // ask service for filtered RSVPs (status may be "Going", "Interested", "Cancelled", or null/"")
+        List<Rsvp> rsvps = rsvpService.getByFilters(q, (status == null || status.isBlank()) ? null : status);
+
+        // event titles map (unchanged)
+        Map<Long, String> eventTitles = new HashMap<>();
+        for (Rsvp r : rsvps) {
+            Long eid = r.getEventId();
+            if (!eventTitles.containsKey(eid)) {
+                Event e = eventService.getEventById(eid);
+                String title = (e != null && e.getTitle() != null) ? e.getTitle() : ("Event #" + eid);
+                eventTitles.put(eid, title);
+            }
         }
-        model.addAttribute("rows", rows);
+
+        // echo inputs back
+        model.addAttribute("rsvps", rsvps);
+        model.addAttribute("eventTitles", eventTitles);
+        model.addAttribute("q", (q == null) ? "" : q);
+        model.addAttribute("status", (status == null) ? "" : status);
+
         return "organiser/rsvps-dashboard";
     }
 }

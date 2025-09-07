@@ -7,7 +7,8 @@
     <title>Events</title>
 </head>
 
-<body>
+
+<body class="bg-white min-h-screen flex flex-col">
 <div layout:fragment="content" class="container mt-4">
 
     <!-- Page Title -->
@@ -17,6 +18,16 @@
     <div th:if="${shortKeywordWarning}" class="alert alert-warning">
         ⚠️ Please enter at least 3 letters to search.
     </div>
+
+
+    <!-- Center Content -->
+    <main class="flex-1 flex justify-center">
+      <div class="w-full max-w-5xl px-10 py-8">
+
+        <!-- Page Title -->
+        <h2 class="text-2xl font-bold mb-4">Events</h2>
+
+     
 
     <!-- Delete Success Message -->
     <div th:if="${deleteSuccess}" class="alert alert-success alert-dismissible fade show mb-3" role="alert">
@@ -33,6 +44,7 @@
                 placeholder="Search by keyword..."
                 th:value="${paramSearch}">
         </div>
+
 
         <!-- Category filter -->
         <div class="col-md-3">
@@ -93,4 +105,5 @@
 
 </div>
 </body>
+
 </html>

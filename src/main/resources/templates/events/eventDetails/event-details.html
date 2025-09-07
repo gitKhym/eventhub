@@ -36,7 +36,7 @@
       </div>
       <p th:text="${event.description}">Description</p>
       <!-- TODO: Add implementation for extra buttons -->
-      <button class="rsvp-btn" onclick="">RSVP</button>
+      <button class="rsvp-btn" th:onclick="'window.location.href=\'/events/' + ${event.id} + '/rsvp\''">RSVP</button>
       <button class="edit-btn" th:onclick="'window.location.href=\'/events/' + ${event.id} + '/edit\''">Edit</button>
       <div class="map-container">
         <h6 th:text="${event.location}">Address</h6>
@@ -46,5 +46,7 @@
         </iframe>
       </div>
     </div>
-  </body>
+  </div>
+</body>
+
 </html>

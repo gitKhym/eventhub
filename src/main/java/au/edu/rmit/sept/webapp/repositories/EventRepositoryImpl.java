@@ -38,6 +38,9 @@ public class EventRepositoryImpl implements EventRepository {
 
     @Override
     public Event findById(Long id) {
+        if (id == null) {
+            return null;
+        }
         String sql = "SELECT * FROM events WHERE event_id = ?";
         try (Connection connection = dataSource.getConnection();
                 PreparedStatement statement = connection.prepareStatement(sql)) {
