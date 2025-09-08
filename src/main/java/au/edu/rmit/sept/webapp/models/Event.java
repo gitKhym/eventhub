@@ -1,11 +1,6 @@
 package au.edu.rmit.sept.webapp.models;
 
-import java.sql.Date;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
-
-import org.springframework.cglib.core.Local;
 
 public class Event {
     private Long eventId;

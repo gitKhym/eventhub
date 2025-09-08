@@ -1,11 +1,12 @@
 package au.edu.rmit.sept.webapp.repositories;
 
-import au.edu.rmit.sept.webapp.models.User;
-import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.stereotype.Repository;
+import java.util.List;
 
-@Repository
-public interface UserRepository extends JpaRepository<User, Long> {
-    // You can add custom query methods here, e.g.:
+import au.edu.rmit.sept.webapp.models.User;
+
+public interface UserRepository {
     User findByUsername(String username);
+    User findByEmail(String email);
+    User save(User user);
+    List<User> findAll();
 }
