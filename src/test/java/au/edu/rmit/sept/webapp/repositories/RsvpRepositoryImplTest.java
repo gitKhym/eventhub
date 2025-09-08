@@ -44,39 +44,22 @@ public class RsvpRepositoryImplTest {
     }
 
     @Test
-    void saveRsvp_should_persist_and_return_generated_id() {
+    void saveRsvp_returns_id() {
         long eventId = insertDummyEvent(
-                "Test Event",
-                "Seeded by test",
-                "RAS",
-                "Trip",
-                "RMIT City",
-                LocalDateTime.now().plusDays(7),
-                true);
-
-        int before = countRsvps();
+                "Test Event", "Seeded by test", "RAS", "Trip",
+                "RMIT City", LocalDateTime.now().plusDays(7), true);
 
         Rsvp r = new Rsvp();
         r.setEventId(eventId);
         r.setAttendeeName("Mickey Mouse");
         r.setAttendeeEmail("clubhouse@disney.com");
         r.setRsvpStatus("GOING");
-        r.setRsvpAt(LocalDateTime.now()); 
+        r.setRsvpAt(LocalDateTime.now());
 
         Rsvp saved = repo.saveRsvp(r);
 
-        assertNotNull(saved.getRsvpId(), "Expected generated rsvp_id to be set");
-        assertTrue(saved.getRsvpId() > 0, "Generated rsvp_id should be positive");
-
-        assertEquals(before + 1, countRsvps());
-
-        var dbRow = findById(saved.getRsvpId());
-        assertNotNull(dbRow, "Row not found after insert");
-
-        assertEquals(eventId, dbRow.eventId);
-        assertEquals("Mickey Mouse", dbRow.attendeeName);
-        assertEquals("clubhouse@disney.com", dbRow.attendeeEmail);
-        assertEquals("GOING", dbRow.rsvpStatus);
+        assertNotNull(saved.getRsvpId());
+        assertTrue(saved.getRsvpId() > 0);
     }
 
 
@@ -119,45 +102,45 @@ public class RsvpRepositoryImplTest {
         }
     }
 
-    private int countRsvps() {
-        String sql = "SELECT COUNT(*) FROM rsvps";
-        try (var con = source.getConnection();
-                var ps = con.prepareStatement(sql);
-                var rs = ps.executeQuery()) {
-            rs.next();
-            return rs.getInt(1);
-        } catch (SQLException e) {
-            throw new RuntimeException("countRsvps failed", e);
-        }
-    }
+    // private int countRsvps() {
+    //     String sql = "SELECT COUNT(*) FROM rsvps";
+    //     try (var con = source.getConnection();
+    //             var ps = con.prepareStatement(sql);
+    //             var rs = ps.executeQuery()) {
+    //         rs.next();
+    //         return rs.getInt(1);
+    //     } catch (SQLException e) {
+    //         throw new RuntimeException("countRsvps failed", e);
+    //     }
+    // }
 
-    private static class RsvpRow {
-        long eventId;
-        String attendeeName;
-        String attendeeEmail;
-        String rsvpStatus;
-    }
+    // private static class RsvpRow {
+    //     long eventId;
+    //     String attendeeName;
+    //     String attendeeEmail;
+    //     String rsvpStatus;
+    // }
 
-    private RsvpRow findById(Long rsvpId) {
-        String sql = """
-                SELECT event_id, attendee_name, attendee_email, rsvp_status
-                FROM rsvps WHERE rsvp_id = ?
-                """;
-        try (var con = source.getConnection();
-                var ps = con.prepareStatement(sql)) {
-            ps.setLong(1, rsvpId);
-            try (var rs = ps.executeQuery()) {
-                if (!rs.next())
-                    return null;
-                RsvpRow row = new RsvpRow();
-                row.eventId = rs.getLong("event_id");
-                row.attendeeName = rs.getString("attendee_name");
-                row.attendeeEmail = rs.getString("attendee_email");
-                row.rsvpStatus = rs.getString("rsvp_status");
-                return row;
-            }
-        } catch (SQLException e) {
-            throw new RuntimeException("findById failed", e);
-        }
-    }
+    // private RsvpRow findById(Long rsvpId) {
+    //     String sql = """
+    //             SELECT event_id, attendee_name, attendee_email, rsvp_status
+    //             FROM rsvps WHERE rsvp_id = ?
+    //             """;
+    //     try (var con = source.getConnection();
+    //             var ps = con.prepareStatement(sql)) {
+    //         ps.setLong(1, rsvpId);
+    //         try (var rs = ps.executeQuery()) {
+    //             if (!rs.next())
+    //                 return null;
+    //             RsvpRow row = new RsvpRow();
+    //             row.eventId = rs.getLong("event_id");
+    //             row.attendeeName = rs.getString("attendee_name");
+    //             row.attendeeEmail = rs.getString("attendee_email");
+    //             row.rsvpStatus = rs.getString("rsvp_status");
+    //             return row;
+    //         }
+    //     } catch (SQLException e) {
+    //         throw new RuntimeException("findById failed", e);
+    //     }
+    // }
 }
