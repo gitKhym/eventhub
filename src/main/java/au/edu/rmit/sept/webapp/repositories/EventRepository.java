@@ -12,4 +12,10 @@ public interface EventRepository {
     public Event saveEvent(Event event);
 
     List<Event> searchEvents(String keyword, String category, LocalDate date);
+
+    public Event updateEvent(Event event);
+
+    public boolean deleteEvent(Long id);
+
+    List<Event> findUpcomingEvents(int limit);
 }

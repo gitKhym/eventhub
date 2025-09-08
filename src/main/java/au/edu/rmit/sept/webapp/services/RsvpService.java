@@ -1,10 +1,12 @@
 package au.edu.rmit.sept.webapp.services;
 
-// TODO: Modify by William to add relevant services
-
-import java.util.List;
 import au.edu.rmit.sept.webapp.models.Rsvp;
+import java.util.List;
 
 public interface RsvpService {
-    List<Rsvp> getAll();
+    
+    public List<Rsvp> getRsvpsByEventId(Long id);
+    public List<Rsvp> getAll();
+    public Rsvp saveRsvp(Rsvp rsvp);
+    public List<Rsvp> getByFilters(String q, String status);
 }

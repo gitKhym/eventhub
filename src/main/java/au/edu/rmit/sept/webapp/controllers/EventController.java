@@ -1,6 +1,7 @@
 package au.edu.rmit.sept.webapp.controllers;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -15,16 +16,23 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
 import au.edu.rmit.sept.webapp.services.EventService;
+import au.edu.rmit.sept.webapp.services.RsvpService;
 import au.edu.rmit.sept.webapp.models.Event;
+import au.edu.rmit.sept.webapp.models.Rsvp;
+import java.time.LocalDateTime;
+
+
 
 @Controller
 public class EventController {
 
     private final EventService eventService;
+    private final RsvpService rsvpService;
 
     @Autowired
-    public EventController(EventService service) {
+    public EventController(EventService service, RsvpService rsvpService) {
         this.eventService = service;
+        this.rsvpService = rsvpService;
     }
 
     @GetMapping("/events")
@@ -32,6 +40,7 @@ public class EventController {
             @RequestParam(required = false) String search,
             @RequestParam(required = false) String category,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            @RequestParam(required = false) String deleted,
             Model model) {
 
         List<Event> events = eventService.searchEvents(search, category, date);
@@ -43,20 +52,69 @@ public class EventController {
 
         if (search != null && !search.isBlank() && search.trim().length() < 3) {
             model.addAttribute("shortKeywordWarning", true);
-    }
+        }
+
+        // Add success message if coming from delete
+        if ("true".equals(deleted)) {
+            model.addAttribute("deleteSuccess", "Event successfully deleted");
+        }
 
         return "events/events";
     }
 
     @GetMapping("/events/{id}")
-    public String eventDetails(@PathVariable("id") Long id, Model model) {
+    public String eventDetails(@PathVariable("id") Long id,
+            @RequestParam(required = false) String edited,
+            Model model) {
+        Event event = eventService.getEventById(id);
+        if (event == null) {
+            model.addAttribute("id", id);
+            return "error/event-not-found";
+        }
+
+        model.addAttribute("event", event);
+
+        // Add success message if coming from edit
+        if ("true".equals(edited)) {
+            model.addAttribute("successMessage", "Event successfully edited");
+        }
+
+        return "events/eventDetails/event-details";
+    }
+
+    @GetMapping("/events/{id}/rsvp")
+    public String eventRsvp(@PathVariable("id") Long id, Model model) {
         Event event = eventService.getEventById(id);
         if (event == null) {
             model.addAttribute("id", id);
             return "error/event-not-found";
         }
         model.addAttribute("event", event);
-        return "events/eventDetails/event-details";  // template path
+        return "events/eventRsvp/event-rsvp.html";
+    }
+
+    @PostMapping("/events/{id}/rsvp/submit")
+    public String submitRsvp(@PathVariable("id") Long id,
+                            @RequestParam("status") String status,
+                            @RequestParam("tickets") int tickets,
+                            Model model) {
+        Event event = eventService.getEventById(id);
+        if (event == null) {
+            model.addAttribute("id", id);
+            return "error/event-not-found";
+        }
+
+        Rsvp rsvp = new Rsvp();
+        rsvp.setEventId(id);
+        rsvp.setAttendeeName("Mickey Mouse");
+        rsvp.setAttendeeEmail("clubhouse@disney.com");
+        rsvp.setRsvpStatus(status);
+        rsvp.setRsvpAt(LocalDateTime.now());
+
+        Rsvp savedRsvp = rsvpService.saveRsvp(rsvp);
+
+        model.addAttribute("event", event);
+        return "events/eventRsvp/event-rsvp-confirmation.html";
     }
 
     @GetMapping("/events/create")
@@ -73,4 +131,77 @@ public class EventController {
         Event saved = eventService.createEvent(event);
         return "redirect:/events/" + saved.getId();
     }
+
+    @GetMapping("/events/{id}/edit")
+    public String editEvent(@PathVariable("id") Long id,
+            @RequestParam(required = false) String showDeleteConfirm,
+            Model model) {
+        Event event = eventService.getEventById(id);
+        if (event == null) {
+            model.addAttribute("id", id);
+            return "error/event-not-found";
+        }
+
+        model.addAttribute("event", event);
+
+        // Show delete confirmation "popup" if requested
+        if ("true".equals(showDeleteConfirm)) {
+            model.addAttribute("showDeleteConfirmation", true);
+        }
+
+        return "events/editEvent.html";
+    }
+
+    @PostMapping("/events/{id}/edit")
+    public String submitEditEvent(@PathVariable("id") Long id, @ModelAttribute("event") Event event,
+            BindingResult bindingResult, Model model) {
+
+        if (bindingResult.hasErrors()) {
+            return "events/editEvent";
+        }
+
+        event.setId(id);
+        Event updatedEvent = eventService.editEvent(event);
+
+        // Add success message for the redirect
+        return "redirect:/events/" + updatedEvent.getId() + "?edited=true";
+    }
+
+    @PostMapping("/events/{id}/delete")
+    public String deleteEvent(@PathVariable("id") Long id, Model model) {
+        try {
+            // Check if event exists before trying to delete
+            Event event = eventService.getEventById(id);
+            if (event == null) {
+                model.addAttribute("id", id);
+                return "error/event-not-found";
+            }
+
+            // Attempt to delete the event
+            boolean deleted = eventService.deleteEvent(id);
+
+            if (deleted) {
+                // Redirect to events list with success message
+                return "redirect:/events?deleted=true";
+            } else {
+                // If delete returned false, show error
+                model.addAttribute("error", "Failed to delete event");
+                model.addAttribute("event", event);
+                return "events/editEvent";
+            }
+
+        } catch (RuntimeException e) {
+            // Handle any exceptions during deletion
+            Event event = eventService.getEventById(id);
+            if (event == null) {
+                model.addAttribute("id", id);
+                return "error/event-not-found";
+            }
+
+            model.addAttribute("error", "Failed to delete event: " + e.getMessage());
+            model.addAttribute("event", event);
+            return "events/editEvent";
+        }
+    }
+
 }
