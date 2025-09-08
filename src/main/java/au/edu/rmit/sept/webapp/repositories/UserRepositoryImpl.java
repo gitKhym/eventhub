@@ -11,6 +11,7 @@ import javax.sql.DataSource;
 
 import org.springframework.stereotype.Repository;
 
+import au.edu.rmit.sept.webapp.models.Role;
 import au.edu.rmit.sept.webapp.models.User;
 
 @Repository
@@ -53,12 +54,14 @@ public class UserRepositoryImpl implements UserRepository {
 
     @Override
     public User save(User user) {
-        String sql = "INSERT INTO users (username, email, password) VALUES (?, ?, ?)";
+        String sql = "INSERT INTO users (username, email, password, role) VALUES (?, ?, ?, ?)";
         try (Connection conn = dataSource.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
             stmt.setString(1, user.getUsername());
             stmt.setString(2, user.getEmail());
             stmt.setString(3, user.getPassword());
+            // Saving a user
+            stmt.setString(4, user.getRole().name());
             stmt.executeUpdate();
             return user;
         } catch (SQLException e) {
@@ -87,6 +90,8 @@ public class UserRepositoryImpl implements UserRepository {
         user.setUsername(rs.getString("username"));
         user.setEmail(rs.getString("email"));
         user.setPassword(rs.getString("password"));
+        // Reading a user
+        user.setRole(Role.valueOf(rs.getString("role")));
         return user;
     }
 }

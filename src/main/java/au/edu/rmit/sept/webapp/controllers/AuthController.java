@@ -22,7 +22,7 @@ public class AuthController {
     // Show registration page
     @GetMapping("/register")
     public String showRegisterPage() {
-        return "register/register"; // This will look for templates/register.html
+        return "register/register"; 
     }
 
     // Handle registration logic (only insert user into database)
@@ -33,27 +33,26 @@ public class AuthController {
             @RequestParam String password,
             Model model) {
         try (Connection conn = DriverManager.getConnection(JDBC_URL, JDBC_USER, JDBC_PASS)) {
-            // Insert the new user into the 'users' table
-            String insertSQL = "INSERT INTO users (username, email, password) VALUES (?, ?, ?)";
+            // Always register as USER by default
+            String insertSQL = "INSERT INTO users (username, email, password, role) VALUES (?, ?, ?, ?)";
             try (PreparedStatement pstmt = conn.prepareStatement(insertSQL)) {
                 pstmt.setString(1, username);
                 pstmt.setString(2, email);
                 pstmt.setString(3, password);
+                pstmt.setString(4, "USER"); // Or "ADMIN" if you want to register admins
                 pstmt.executeUpdate();
             }
-
-            // Success message
             model.addAttribute("registrationSuccess", "Registration successful!");
         } catch (SQLException e) {
             model.addAttribute("registrationError", "Registration failed: " + e.getMessage());
         }
-        return "register/register"; // Return to the registration page
+        return "register/register"; 
     }
 
     // Show login page
     @GetMapping("/login")
     public String showLoginPage() {
-        return "login/login"; // This will look for templates/login.html
+        return "login/login"; 
     }
 
     // Handle login logic (authenticate user based on credentials)
