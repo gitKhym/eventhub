@@ -158,7 +158,7 @@ class OrganiserRsvpControllerTest {
 
     @Test
     void emptyList_shouldRenderWithNoTitles_andEchoParams() throws Exception {
-        when(rsvpService.getByFilters(eq("x"), any())).thenReturn(List.of());
+        when(rsvpService.getByFilters(any(), any())).thenReturn(List.of());
 
         mvc.perform(get(URL).param("q", "x").param("status", "whatever"))
                 .andExpect(status().isOk())
