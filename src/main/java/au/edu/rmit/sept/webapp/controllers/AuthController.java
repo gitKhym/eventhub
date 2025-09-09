@@ -60,31 +60,36 @@ public class AuthController {
     public String handleLogin(
             @RequestParam String username,
             @RequestParam String password,
-            Model model) {
-        boolean success = false;
-        try (Connection conn = DriverManager.getConnection(JDBC_URL, JDBC_USER, JDBC_PASS)) {
-            // Query the 'users' table to check if the username and password match
-            String sql = "SELECT * FROM users WHERE username = ? AND password = ?";
-            try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
-                pstmt.setString(1, username);
-                pstmt.setString(2, password);
-                try (ResultSet rs = pstmt.executeQuery()) {
-                    success = rs.next(); // If any result is found, login is successful
+            Model model,
+            jakarta.servlet.http.HttpSession session) {
+
+        String sql = "SELECT * FROM users WHERE username = ? AND password = ?";
+        try (Connection conn = DriverManager.getConnection(JDBC_URL, JDBC_USER, JDBC_PASS);
+             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            pstmt.setString(1, username);
+            pstmt.setString(2, password);
+            try (ResultSet rs = pstmt.executeQuery()) {
+                if (rs.next()) {
+                    String roleStr = rs.getString("role");
+                    session.setAttribute("username", username);
+                    session.setAttribute("role", roleStr);
+
+                    // Redirect based on role
+                    if ("SUPERADMIN".equalsIgnoreCase(roleStr)) {
+                        return "redirect:/superadmin/dashboard";
+                    } else if ("ADMIN".equalsIgnoreCase(roleStr)) {
+                        return "redirect:/admin/dashboard";
+                    } else {
+                        return "redirect:/";
+                    }
+                } else {
+                    model.addAttribute("loginError", "Invalid username or password.");
+                    return "login/login";
                 }
             }
-
         } catch (SQLException e) {
             model.addAttribute("loginError", "Login failed: " + e.getMessage());
-            return "login/login"; // Return to the login page with error message
-        }
-
-        if (success) {
-            model.addAttribute("loginSuccess", "Login successful!");
-            // Redirect to the home page or main application page
-            return "redirect:/"; // Or your main page
-        } else {
-            model.addAttribute("loginError", "Invalid username or password.");
-            return "login/login"; // Return to the login page with error message
+            return "login/login";
         }
     }
 }
