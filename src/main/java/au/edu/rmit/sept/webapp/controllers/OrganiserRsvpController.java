@@ -36,7 +36,7 @@ public class OrganiserRsvpController {
         Model model) {
 
         // ask service for filtered RSVPs (status may be "Going", "Interested", "Cancelled", or null/"")
-        List<Rsvp> rsvps = rsvpService.getByFilters(q, (status == null || status.isBlank()) ? null : status);
+        List<Rsvp> rsvps = rsvpService.getByFilters(q, (status == null || status.isBlank()) ? null : status.trim());
 
         // event titles map (unchanged)
         Map<Long, String> eventTitles = new HashMap<>();
@@ -53,7 +53,7 @@ public class OrganiserRsvpController {
         model.addAttribute("rsvps", rsvps);
         model.addAttribute("eventTitles", eventTitles);
         model.addAttribute("q", (q == null) ? "" : q);
-        model.addAttribute("status", (status == null) ? "" : status);
+        model.addAttribute("status", (status == null) ? "" : status.trim());
 
         return "organiser/rsvps-dashboard";
     }
