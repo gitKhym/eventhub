@@ -20,7 +20,7 @@ public class EventRepositoryImpl implements EventRepository {
 
     @Override
     public List<Event> findAll() {
-        String sql = "SELECT * FROM events ORDER BY event_date ASC";
+        String sql = "SELECT * FROM events WHERE published = TRUE ORDER BY event_date ASC";
         try (Connection connection = dataSource.getConnection();
                 PreparedStatement statement = connection.prepareStatement(sql);
                 ResultSet rs = statement.executeQuery()) {
@@ -75,7 +75,7 @@ public class EventRepositoryImpl implements EventRepository {
             statement.setString(4, event.getCategory());
             statement.setString(5, event.getLocation());
             statement.setTimestamp(6, Timestamp.valueOf(event.getDate()));
-            statement.setBoolean(7, event.isPublished());
+            statement.setBoolean(7, Boolean.TRUE.equals(event.getPublished()));
 
             int rowsInserted = statement.executeUpdate();
             if (rowsInserted == 0) {
@@ -97,7 +97,7 @@ public class EventRepositoryImpl implements EventRepository {
 
     @Override
     public List<Event> searchEvents(String keyword, String category, LocalDate date) {
-        StringBuilder sql = new StringBuilder("SELECT * FROM events WHERE 1=1");
+        StringBuilder sql = new StringBuilder("SELECT * FROM events WHERE published = TRUE");
         List<Object> params = new ArrayList<>();
 
         if (keyword != null && keyword.trim().length() >= 3) {
@@ -176,7 +176,7 @@ public class EventRepositoryImpl implements EventRepository {
             statement.setString(4, event.getCategory());
             statement.setString(5, event.getLocation());
             statement.setTimestamp(6, Timestamp.valueOf(event.getDate()));
-            statement.setBoolean(7, event.isPublished());
+            statement.setBoolean(7, Boolean.TRUE.equals(event.getPublished()));
             statement.setLong(8, event.getId());
 
             int rowsUpdated = statement.executeUpdate();
@@ -219,7 +219,7 @@ public List<Event> findUpcomingEvents(int limit) {
     String sql = """
         SELECT * 
         FROM events
-        WHERE event_date >= CURRENT_TIMESTAMP
+        WHERE event_date >= CURRENT_TIMESTAMP AND published = TRUE
         ORDER BY event_date ASC
         LIMIT ?
     """;

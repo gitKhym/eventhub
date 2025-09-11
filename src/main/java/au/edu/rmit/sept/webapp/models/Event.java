@@ -1,20 +1,18 @@
 package au.edu.rmit.sept.webapp.models;
 
 import java.time.LocalDateTime;
-
 public class Event {
     private Long eventId;
     private String title;
     private String description;
     private String club;
-    private String location; // could be a location object eg. Location(suburb, streetNumber, ...). Might
-                             // need to implement for google maps
+    private String location; 
     private String category;
     private LocalDateTime date;
-    private boolean published;
+    private Boolean published = false;
 
     public Event() {
-    };
+    }
 
     public Event(Long id, String title, String description) {
         this.eventId = id;
@@ -39,7 +37,7 @@ public class Event {
         return club;
     }
 
-    public boolean isPublished() {
+    public Boolean getPublished() {
         return published;
     }
 
@@ -72,7 +70,7 @@ public class Event {
         this.club = club;
     }
 
-    public void setPublished(boolean published) {
+    public void setPublished(Boolean published) {
         this.published = published;
     }
 
@@ -87,5 +85,4 @@ public class Event {
     public void setLocation(String location) {
         this.location = location;
     }
-
 }
