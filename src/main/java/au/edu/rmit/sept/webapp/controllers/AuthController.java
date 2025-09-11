@@ -39,7 +39,7 @@ public class AuthController {
                 pstmt.setString(1, username);
                 pstmt.setString(2, email);
                 pstmt.setString(3, password);
-                pstmt.setString(4, "USER"); // Or "ADMIN" if you want to register admins
+                pstmt.setString(4, "USER"); 
                 pstmt.executeUpdate();
             }
             model.addAttribute("registrationSuccess", "Registration successful!");
@@ -55,23 +55,25 @@ public class AuthController {
         return "login/login"; 
     }
 
-    // Handle login logic (authenticate user based on credentials)
+    // Handle login logic (authenticate user based on email and password)
     @PostMapping("/login")
     public String handleLogin(
-            @RequestParam String username,
+            @RequestParam String email,
             @RequestParam String password,
             Model model,
             jakarta.servlet.http.HttpSession session) {
 
-        String sql = "SELECT * FROM users WHERE username = ? AND password = ?";
+        String sql = "SELECT * FROM users WHERE email = ? AND password = ?";
         try (Connection conn = DriverManager.getConnection(JDBC_URL, JDBC_USER, JDBC_PASS);
              PreparedStatement pstmt = conn.prepareStatement(sql)) {
-            pstmt.setString(1, username);
+            pstmt.setString(1, email);
             pstmt.setString(2, password);
             try (ResultSet rs = pstmt.executeQuery()) {
                 if (rs.next()) {
                     String roleStr = rs.getString("role");
+                    String username = rs.getString("username");
                     session.setAttribute("username", username);
+                    session.setAttribute("email", email);
                     session.setAttribute("role", roleStr);
 
                     // Redirect based on role
@@ -83,7 +85,7 @@ public class AuthController {
                         return "redirect:/";
                     }
                 } else {
-                    model.addAttribute("loginError", "Invalid username or password.");
+                    model.addAttribute("loginError", "Invalid email or password.");
                     return "login/login";
                 }
             }
@@ -91,5 +93,12 @@ public class AuthController {
             model.addAttribute("loginError", "Login failed: " + e.getMessage());
             return "login/login";
         }
+    }
+
+    // Handle logout logic
+    @GetMapping("/logout")
+    public String logout(jakarta.servlet.http.HttpSession session) {
+        session.invalidate();
+        return "redirect:/login?logout";
     }
 }
