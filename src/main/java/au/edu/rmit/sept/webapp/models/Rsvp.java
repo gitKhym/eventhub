@@ -9,6 +9,7 @@ public class Rsvp {
     private String attendeeEmail; // matches attendee_email
     private String rsvpStatus;    // matches rsvp_status
     private LocalDateTime rsvpAt; // matches rsvp_at
+    private String eventTitle;
 
     public Rsvp() {
     }
@@ -42,6 +43,10 @@ public class Rsvp {
         return rsvpAt; 
     }
 
+    public String getEventTitle() {
+        return eventTitle;
+    }
+
     // Setters
     public void setRsvpId(Long rsvpId) { 
         this.rsvpId = rsvpId; 
@@ -62,4 +67,7 @@ public class Rsvp {
         this.rsvpAt = rsvpAt; 
     }
 
+    public void setEventTitle(String eventTitle) {
+        this.eventTitle = eventTitle;
+    }
 }

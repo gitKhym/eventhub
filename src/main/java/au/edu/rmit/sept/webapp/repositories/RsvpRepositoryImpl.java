@@ -18,7 +18,7 @@ import org.springframework.jdbc.datasource.init.UncategorizedScriptException;
 @Repository
 public class RsvpRepositoryImpl implements RsvpRepository {
     private final DataSource source;
-    private static int nextId = 1;
+    
 
     public RsvpRepositoryImpl(DataSource source) {
         this.source = source;
@@ -27,17 +27,20 @@ public class RsvpRepositoryImpl implements RsvpRepository {
     @Override
     public List<Rsvp> findAll() {
         List<Rsvp> rsvps = new ArrayList<>();
-        String sql = "SELECT * FROM rsvps ORDER BY rsvp_at DESC";
+        String sql = """
+                    SELECT r.*, e.title AS event_title
+                    FROM rsvps r
+                    JOIN events e ON e.event_id = r.event_id
+                    ORDER BY r.rsvp_at DESC
+                """;
         try (Connection connection = this.source.getConnection();
-            PreparedStatement statement = connection.prepareStatement(sql);
-            ResultSet res = statement.executeQuery()) {
-            
-            while (res.next()) {
-                Rsvp rsvp = mapResultSetToRsvp(res);
-                rsvps.add(rsvp);
-            }
+                PreparedStatement statement = connection.prepareStatement(sql);
+                ResultSet res = statement.executeQuery()) {
+
+            while (res.next())
+                rsvps.add(mapResultSetToRsvp(res));
             return rsvps;
-            
+
         } catch (SQLException e) {
             throw new RuntimeException("Error finding all rsvps", e);
         }
@@ -45,17 +48,17 @@ public class RsvpRepositoryImpl implements RsvpRepository {
 
     @Override
     public Rsvp findById(Long id) {
-        String sql = "SELECT * FROM rsvps WHERE rsvp_id = ?";
-        try (Connection connection = this.source.getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
-
-            statement.setLong(1, id);
-            try (ResultSet res = statement.executeQuery()) {
-                if (res.next()) {
-                    return mapResultSetToRsvp(res);
-                } else {
-                    return null;
-                }
+        String sql = """
+                    SELECT r.*, e.title AS event_title
+                    FROM rsvps r
+                    JOIN events e ON e.event_id = r.event_id
+                    WHERE r.rsvp_id = ?
+                """;
+        try (Connection c = source.getConnection();
+                PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setLong(1, id);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? mapResultSetToRsvp(rs) : null;
             }
         } catch (SQLException e) {
             throw new RuntimeException("Error finding rsvp with id " + id, e);
@@ -92,18 +95,23 @@ public class RsvpRepositoryImpl implements RsvpRepository {
             throw new UncategorizedScriptException("Error saving rsvp", e);
         }
     }
+    
     public List<Rsvp> findByEventId(Long eventId) {
         List<Rsvp> rsvps = new ArrayList<>();
-        String sql = "SELECT * FROM rsvps WHERE event_id = ?";
+        String sql = """
+                    SELECT r.*, e.title AS event_title
+                    FROM rsvps r
+                    JOIN events e ON e.event_id = r.event_id
+                    WHERE r.event_id = ?
+                    ORDER BY r.rsvp_at DESC
+                """;
         try (Connection connection = this.source.getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
+                PreparedStatement statement = connection.prepareStatement(sql)) {
 
             statement.setLong(1, eventId);
             try (ResultSet res = statement.executeQuery()) {
-                while (res.next()) {
-                    Rsvp rsvp = mapResultSetToRsvp(res);
-                    rsvps.add(rsvp);
-                }
+                while (res.next())
+                    rsvps.add(mapResultSetToRsvp(res));
                 return rsvps;
             }
         } catch (SQLException e) {
@@ -113,33 +121,37 @@ public class RsvpRepositoryImpl implements RsvpRepository {
 
     @Override
     public List<Rsvp> findByFilters(String q, String status) {
-        StringBuilder sql = new StringBuilder(
-                "SELECT * FROM rsvps WHERE 1=1 ");
+        StringBuilder sql = new StringBuilder("""
+                    SELECT r.*, e.title AS event_title
+                    FROM rsvps r
+                    JOIN events e ON e.event_id = r.event_id
+                    WHERE 1=1
+                """);
         List<Object> params = new ArrayList<>();
 
         if (q != null && !q.isBlank()) {
-            sql.append("AND (LOWER(attendee_name) LIKE ? OR LOWER(attendee_email) LIKE ?) ");
+            sql.append(" AND (LOWER(r.attendee_name) LIKE ? OR LOWER(r.attendee_email) LIKE ?) ");
             String like = "%" + q.toLowerCase().trim() + "%";
             params.add(like);
             params.add(like);
         }
         if (status != null && !status.isBlank()) {
-            sql.append("AND rsvp_status = ? ");
-            params.add(status);
+            sql.append(" AND r.rsvp_status = ? ");
+            params.add(status.trim());
         }
-        sql.append("ORDER BY rsvp_at DESC");
+        sql.append(" ORDER BY r.rsvp_at DESC");
 
-        try (Connection connection = this.source.getConnection();
-                PreparedStatement statement = connection.prepareStatement(sql.toString())) {
+        try (Connection c = this.source.getConnection();
+                PreparedStatement ps = c.prepareStatement(sql.toString())) {
 
             for (int i = 0; i < params.size(); i++) {
-                statement.setObject(i + 1, params.get(i));
+                ps.setObject(i + 1, params.get(i));
             }
 
-            try (ResultSet res = statement.executeQuery()) {
+            try (ResultSet rs = ps.executeQuery()) {
                 List<Rsvp> rsvps = new ArrayList<>();
-                while (res.next())
-                    rsvps.add(mapResultSetToRsvp(res));
+                while (rs.next())
+                    rsvps.add(mapResultSetToRsvp(rs)); 
                 return rsvps;
             }
         } catch (SQLException e) {
@@ -148,17 +160,23 @@ public class RsvpRepositoryImpl implements RsvpRepository {
     }
 
 
-    private Rsvp mapResultSetToRsvp(ResultSet res) throws SQLException {
+        private Rsvp mapResultSetToRsvp(ResultSet res) throws SQLException {
         Rsvp rsvp = new Rsvp();
         rsvp.setRsvpId(res.getLong("rsvp_id"));
         rsvp.setEventId(res.getLong("event_id"));
         rsvp.setAttendeeName(res.getString("attendee_name"));
         rsvp.setAttendeeEmail(res.getString("attendee_email"));
         rsvp.setRsvpStatus(res.getString("rsvp_status"));
-        
-        Timestamp timestamp = res.getTimestamp("rsvp_at");
-        rsvp.setRsvpAt(timestamp != null ? timestamp.toLocalDateTime() : null);
-        
+
+        Timestamp ts = res.getTimestamp("rsvp_at");
+        rsvp.setRsvpAt(ts != null ? ts.toLocalDateTime() : null);
+
+        try {
+            rsvp.setEventTitle(res.getString("event_title"));
+        } catch (SQLException ignore) {
+        }
+
         return rsvp;
     }
+
 }
