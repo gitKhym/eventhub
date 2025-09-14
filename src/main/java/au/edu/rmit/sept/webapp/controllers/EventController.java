@@ -216,4 +216,14 @@ public class EventController {
         }
     }
 
+    @GetMapping("/unpublishedEvents")
+    public String getUnpublishedEvents(Model model, HttpSession session) {
+        String username = (String) session.getAttribute("username");
+        List<Event> unpublishedEvents = eventService.getUnpublishedEvents(username);
+
+        model.addAttribute("allUnpublishedEvents", unpublishedEvents);
+
+        return "events/unpublishedEvents";
+    }
+
 }
