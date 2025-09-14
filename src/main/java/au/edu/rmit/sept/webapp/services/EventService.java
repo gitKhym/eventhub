@@ -20,4 +20,6 @@ public interface EventService {
     public boolean deleteEvent(Long id);
 
     List<Event> getUpcomingEvents(int limit);
+
+    List<Event> getUnpublishedEvents(String username);
 }

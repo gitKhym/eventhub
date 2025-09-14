@@ -53,4 +53,10 @@ public class EventServiceImpl implements EventService {
     public List<Event> getUpcomingEvents(int limit) {
         return eventRepository.findUpcomingEvents(limit);
     }
+
+    @Override
+    public List<Event> getUnpublishedEvents(String username) {
+        return eventRepository.findUnpublishedEvents(username);
+    }
+
 }
