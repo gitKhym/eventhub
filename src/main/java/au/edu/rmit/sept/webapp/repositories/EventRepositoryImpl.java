@@ -62,8 +62,8 @@ public class EventRepositoryImpl implements EventRepository {
     public Event saveEvent(Event event) {
         String sql = """
                 INSERT INTO events
-                (title, event_description, club, category, event_location, event_date, published)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
+                (title, event_description, club, category, event_location, event_date, published, created_by)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 """;
 
         try (Connection connection = dataSource.getConnection();
@@ -76,6 +76,7 @@ public class EventRepositoryImpl implements EventRepository {
             statement.setString(5, event.getLocation());
             statement.setTimestamp(6, Timestamp.valueOf(event.getDate()));
             statement.setBoolean(7, Boolean.TRUE.equals(event.getPublished()));
+            statement.setString(8, event.getCreatedBy());
 
             int rowsInserted = statement.executeUpdate();
             if (rowsInserted == 0) {
@@ -150,6 +151,7 @@ public class EventRepositoryImpl implements EventRepository {
         event.setLocation(rs.getString("event_location"));
         event.setDate(rs.getTimestamp("event_date").toLocalDateTime());
         event.setPublished(rs.getBoolean("published"));
+        event.setCreatedBy(rs.getString("created_by"));
         return event;
     }
 
@@ -215,32 +217,32 @@ public class EventRepositoryImpl implements EventRepository {
     }
 
     @Override
-public List<Event> findUpcomingEvents(int limit) {
-    String sql = """
-        SELECT * 
-        FROM events
-        WHERE event_date >= CURRENT_TIMESTAMP AND published = TRUE
-        ORDER BY event_date ASC
-        LIMIT ?
-    """;
+    public List<Event> findUpcomingEvents(int limit) {
+        String sql = """
+                    SELECT *
+                    FROM events
+                    WHERE event_date >= CURRENT_TIMESTAMP AND published = TRUE
+                    ORDER BY event_date ASC
+                    LIMIT ?
+                """;
 
-    List<Event> events = new ArrayList<>();
+        List<Event> events = new ArrayList<>();
 
-    try (Connection connection = dataSource.getConnection();
-         PreparedStatement statement = connection.prepareStatement(sql)) {
+        try (Connection connection = dataSource.getConnection();
+                PreparedStatement statement = connection.prepareStatement(sql)) {
 
-        statement.setInt(1, limit);
+            statement.setInt(1, limit);
 
-        try (ResultSet rs = statement.executeQuery()) {
-            while (rs.next()) {
-                events.add(mapRow(rs));
+            try (ResultSet rs = statement.executeQuery()) {
+                while (rs.next()) {
+                    events.add(mapRow(rs));
+                }
             }
+
+        } catch (SQLException e) {
+            throw new RuntimeException("Error fetching upcoming events (limit=" + limit + ")", e);
         }
 
-    } catch (SQLException e) {
-        throw new RuntimeException("Error fetching upcoming events (limit=" + limit + ")", e);
-    }
-
-    return events;
+        return events;
     }
 }
