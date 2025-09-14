@@ -1,15 +1,17 @@
 package au.edu.rmit.sept.webapp.models;
 
 import java.time.LocalDateTime;
+
 public class Event {
     private Long eventId;
     private String title;
     private String description;
     private String club;
-    private String location; 
+    private String location;
     private String category;
     private LocalDateTime date;
     private Boolean published = false;
+    private String createdBy;
 
     public Event() {
     }
@@ -53,6 +55,10 @@ public class Event {
         return location;
     }
 
+    public String getCreatedBy() {
+        return createdBy;
+    }
+
     // Setters
     public void setId(Long id) {
         this.eventId = id;
@@ -84,5 +90,9 @@ public class Event {
 
     public void setLocation(String location) {
         this.location = location;
+    }
+
+    public void setCreatedBy(String createdBy) {
+        this.createdBy = createdBy;
     }
 }
