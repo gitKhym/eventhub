@@ -11,12 +11,21 @@
   <body>
     <div layout:fragment="content">
       <div th:replace="~{fragments/global/back-button :: back-button}" />
+      
       <!-- Success Message if event has been edited -->
       <div th:if="${successMessage}" class="alert alert-success alert-dismissible fade show mb-3" role="alert">
           <i class="bi bi-check-circle me-2"></i>
           <span th:text="${successMessage}">Success message</span>
           <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
       </div>
+      
+      <!-- Error Message for unauthorized access -->
+      <div th:if="${param.error != null and param.error[0] == 'unauthorized'}" class="alert alert-danger alert-dismissible fade show mb-3" role="alert">
+          <i class="bi bi-exclamation-triangle me-2"></i>
+          <span>You are not authorized to edit this event.</span>
+          <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+      </div>
+      
       <h2 class="fw-bold mb-3" th:text="${event.title}">Event Title</h2>
       <div class="event-meta">
         <span>
@@ -33,11 +42,20 @@
             >Date</span
           >
         </span>
+
       </div>
       <p th:text="${event.description}">Description</p>
-      <!-- TODO: Add implementation for extra buttons -->
-      <button class="rsvp-btn" th:onclick="'window.location.href=\'/events/' + ${event.id} + '/rsvp\''">RSVP</button>
-      <button class="edit-btn" th:onclick="'window.location.href=\'/events/' + ${event.id} + '/edit\''">Edit</button>
+      
+      <!-- Action buttons -->
+      <div class="action-buttons">
+        <button class="rsvp-btn" th:onclick="'window.location.href=\'/events/' + ${event.id} + '/rsvp\''">RSVP</button>
+        
+        <!-- Only show Edit button if current user created the event -->
+        <button th:if="${session.username != null and session.username == event.createdBy}" 
+                class="edit-btn" 
+                th:onclick="'window.location.href=\'/events/' + ${event.id} + '/edit\''">Edit</button>
+      </div>
+      
       <div class="map-container">
         <h6 th:text="${event.location}">Address</h6>
         <iframe
@@ -46,7 +64,5 @@
         </iframe>
       </div>
     </div>
-  </div>
-</body>
-
+  </body>
 </html>
