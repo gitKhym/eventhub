@@ -245,4 +245,36 @@ public class EventRepositoryImpl implements EventRepository {
 
         return events;
     }
+
+    @Override
+    public List<Event> findUnpublishedEvents(String username) {
+        if (username == null || username.trim().isEmpty()) {
+            return new ArrayList<>();
+        }
+
+        String sql = """
+                    SELECT * FROM EVENTS
+                    WHERE PUBLISHED = false and CREATED_BY = ?
+                    ORDER BY EVENT_DATE ASC
+                """;
+
+        List<Event> events = new ArrayList<>();
+
+        try (Connection connection = dataSource.getConnection();
+                PreparedStatement statement = connection.prepareStatement(sql)) {
+
+            statement.setString(1, username);
+
+            try (ResultSet rs = statement.executeQuery()) {
+                while (rs.next()) {
+                    events.add(mapRow(rs));
+                }
+            }
+
+        } catch (SQLException e) {
+            throw new RuntimeException("Error fetching unpublished events for: " + username, e);
+        }
+
+        return events;
+    }
 }

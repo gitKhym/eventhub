@@ -18,4 +18,6 @@ public interface EventRepository {
     public boolean deleteEvent(Long id);
 
     List<Event> findUpcomingEvents(int limit);
+
+    List<Event> findUnpublishedEvents(String username);
 }
