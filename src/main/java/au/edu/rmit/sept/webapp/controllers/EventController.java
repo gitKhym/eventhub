@@ -17,11 +17,10 @@ import org.springframework.web.bind.annotation.RequestParam;
 
 import au.edu.rmit.sept.webapp.services.EventService;
 import au.edu.rmit.sept.webapp.services.RsvpService;
+import jakarta.servlet.http.HttpSession;
 import au.edu.rmit.sept.webapp.models.Event;
 import au.edu.rmit.sept.webapp.models.Rsvp;
 import java.time.LocalDateTime;
-
-
 
 @Controller
 public class EventController {
@@ -95,9 +94,9 @@ public class EventController {
 
     @PostMapping("/events/{id}/rsvp/submit")
     public String submitRsvp(@PathVariable("id") Long id,
-                            @RequestParam("status") String status,
-                            @RequestParam("tickets") int tickets,
-                            Model model) {
+            @RequestParam("status") String status,
+            @RequestParam("tickets") int tickets,
+            Model model) {
         Event event = eventService.getEventById(id);
         if (event == null) {
             model.addAttribute("id", id);
@@ -124,10 +123,15 @@ public class EventController {
     }
 
     @PostMapping("/events/create")
-    public String create(@ModelAttribute("event") Event event, BindingResult bindingResult, Model model) {
+    public String create(@ModelAttribute("event") Event event, BindingResult bindingResult, Model model,
+            HttpSession session) {
         if (bindingResult.hasErrors()) {
             return "events/create";
         }
+        // Set the creator from session
+        String currentUser = (String) session.getAttribute("username");
+        event.setCreatedBy(currentUser);
+
         Event saved = eventService.createEvent(event);
         return "redirect:/events/" + saved.getId();
     }
@@ -135,16 +139,21 @@ public class EventController {
     @GetMapping("/events/{id}/edit")
     public String editEvent(@PathVariable("id") Long id,
             @RequestParam(required = false) String showDeleteConfirm,
-            Model model) {
+            Model model, HttpSession session) {
         Event event = eventService.getEventById(id);
         if (event == null) {
             model.addAttribute("id", id);
             return "error/event-not-found";
         }
 
+        // Check if user is authorized to edit
+        String currentUser = (String) session.getAttribute("username");
+        if (!event.getCreatedBy().equals(currentUser)) {
+            return "redirect:/events/" + id + "?error=unauthorized";
+        }
+
         model.addAttribute("event", event);
 
-        // Show delete confirmation "popup" if requested
         if ("true".equals(showDeleteConfirm)) {
             model.addAttribute("showDeleteConfirmation", true);
         }
@@ -168,7 +177,7 @@ public class EventController {
     }
 
     @PostMapping("/events/{id}/delete")
-    public String deleteEvent(@PathVariable("id") Long id, Model model) {
+    public String deleteEvent(@PathVariable("id") Long id, Model model, HttpSession session) {
         try {
             // Check if event exists before trying to delete
             Event event = eventService.getEventById(id);
@@ -177,14 +186,17 @@ public class EventController {
                 return "error/event-not-found";
             }
 
-            // Attempt to delete the event
+            // Check authorization
+            String currentUser = (String) session.getAttribute("username");
+            if (!event.getCreatedBy().equals(currentUser)) {
+                return "redirect:/events/" + id + "?error=unauthorized";
+            }
+
             boolean deleted = eventService.deleteEvent(id);
 
             if (deleted) {
-                // Redirect to events list with success message
                 return "redirect:/events?deleted=true";
             } else {
-                // If delete returned false, show error
                 model.addAttribute("error", "Failed to delete event");
                 model.addAttribute("event", event);
                 return "events/editEvent";
