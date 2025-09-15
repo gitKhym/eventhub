@@ -128,11 +128,18 @@ public class EventController {
         if (bindingResult.hasErrors()) {
             return "events/create";
         }
+
         // Set the creator from session
         String currentUser = (String) session.getAttribute("username");
         event.setCreatedBy(currentUser);
 
         Event saved = eventService.createEvent(event);
+        if (saved == null) {
+            // handle unexpected null return from service
+            model.addAttribute("error", "Event could not be saved.");
+            return "events/create";
+        }
+
         return "redirect:/events/" + saved.getId();
     }
 
