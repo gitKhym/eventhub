@@ -123,19 +123,24 @@ public class EventController {
     }
 
     @PostMapping("/events/create")
-    public String create(@ModelAttribute("event") Event event, BindingResult bindingResult, Model model,
+    public String create(@ModelAttribute("event") Event event,
+            BindingResult bindingResult,
+            Model model,
             HttpSession session) {
+
+        if (event.getDate() != null && event.getDate().isBefore(LocalDateTime.now())) {
+            bindingResult.rejectValue("date", "event.date.past", "Date must be in the future");
+        }
+
         if (bindingResult.hasErrors()) {
             return "events/create";
         }
 
-        // Set the creator from session
         String currentUser = (String) session.getAttribute("username");
         event.setCreatedBy(currentUser);
 
         Event saved = eventService.createEvent(event);
         if (saved == null) {
-            // handle unexpected null return from service
             model.addAttribute("error", "Event could not be saved.");
             return "events/create";
         }
