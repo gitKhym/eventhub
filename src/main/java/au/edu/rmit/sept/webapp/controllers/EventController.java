@@ -64,6 +64,7 @@ public class EventController {
     @GetMapping("/events/{id}")
     public String eventDetails(@PathVariable("id") Long id,
             @RequestParam(required = false) String edited,
+            HttpSession session,
             Model model) {
         Event event = eventService.getEventById(id);
         if (event == null) {
@@ -77,6 +78,19 @@ public class EventController {
         if ("true".equals(edited)) {
             model.addAttribute("successMessage", "Event successfully edited");
         }
+
+        // Get current user
+        String username = (String) session.getAttribute("username");
+
+        // Check RSVP status
+        boolean hasRsvped = rsvpService.userHasRsvpedToEvent(username, id);
+
+        // Check if event has passed
+        boolean eventHasPassed = event.getDate().isBefore(LocalDateTime.now());
+
+        // Add flags to model
+        model.addAttribute("hasRsvped", hasRsvped);
+        model.addAttribute("eventHasPassed", eventHasPassed);
 
         return "events/eventDetails/event-details";
     }
