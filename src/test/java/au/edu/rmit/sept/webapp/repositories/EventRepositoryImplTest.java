@@ -1,9 +1,15 @@
 package au.edu.rmit.sept.webapp.repositories;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
+import java.sql.SQLException;
+import java.sql.Statement;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -194,6 +200,164 @@ public class EventRepositoryImplTest {
         void findUnpublishedEvents_shouldReturnEmptyList_whenUsernameIsEmpty() {
                 List<Event> unpublished = eventRepository.findUnpublishedEvents("");
                 assertTrue(unpublished.isEmpty());
+        }
+
+        // Tests for findUnpublishedEvents SQLException
+        @Test
+        void findUnpublishedEvents_shouldThrowRuntimeException_whenSQLExceptionOccurs() {
+                // Create a mock DataSource that throws SQLException
+                DataSource mockDataSource = mock(DataSource.class);
+                EventRepository repository = new EventRepositoryImpl(mockDataSource);
+
+                try {
+                        when(mockDataSource.getConnection()).thenThrow(new SQLException("Database connection failed"));
+
+                        RuntimeException exception = assertThrows(RuntimeException.class, () -> {
+                                repository.findUnpublishedEvents("testuser");
+                        });
+
+                        assertTrue(exception.getMessage().contains("Error fetching unpublished events for: testuser"));
+                        assertTrue(exception.getCause() instanceof SQLException);
+                } catch (SQLException e) {
+                        fail("Setup failed");
+                }
+        }
+
+        // Tests for deleteEvent - both exceptions
+        @Test
+        void deleteEvent_shouldThrowRuntimeException_whenSQLExceptionOnConnection() {
+                DataSource mockDataSource = mock(DataSource.class);
+                EventRepository repository = new EventRepositoryImpl(mockDataSource);
+
+                try {
+                        when(mockDataSource.getConnection()).thenThrow(new SQLException("Connection failed"));
+
+                        RuntimeException exception = assertThrows(RuntimeException.class, () -> {
+                                repository.deleteEvent(1L);
+                        });
+
+                        assertEquals("Error deleting event", exception.getMessage());
+                        assertTrue(exception.getCause() instanceof SQLException);
+                } catch (SQLException e) {
+                        fail("Setup failed");
+                }
+        }
+
+        @Test
+        void deleteEvent_shouldThrowSQLException_whenNoRowsDeleted() throws Exception {
+
+                Event event = createTestEvent("Event to Delete", "Description",
+                                "Club", "Academic", "Location",
+                                LocalDateTime.now().plusDays(1), true, "superadmin");
+
+                Event saved = eventRepository.saveEvent(event);
+                assertNotNull(saved);
+                assertNotNull(saved.getId());
+
+                boolean deleted = eventRepository.deleteEvent(saved.getId());
+                assertTrue(deleted);
+
+                RuntimeException exception = assertThrows(RuntimeException.class, () -> {
+                        eventRepository.deleteEvent(saved.getId());
+                });
+
+                assertEquals("Error deleting event", exception.getMessage());
+                assertTrue(exception.getCause() instanceof SQLException);
+                assertTrue(exception.getCause().getMessage().contains("Failed to delete event: " + saved.getId()));
+        }
+
+        // Tests for updateEvent - both exceptions
+        @Test
+        void updateEvent_shouldThrowRuntimeException_whenSQLExceptionOnConnection() {
+                DataSource mockDataSource = mock(DataSource.class);
+                EventRepository repository = new EventRepositoryImpl(mockDataSource);
+
+                Event event = createTestEvent("Test", "Description", "Club", "Academic",
+                                "Location", LocalDateTime.now().plusDays(1), true, "testuser");
+                event.setId(1L);
+
+                try {
+                        when(mockDataSource.getConnection()).thenThrow(new SQLException("Connection failed"));
+
+                        RuntimeException exception = assertThrows(RuntimeException.class, () -> {
+                                repository.updateEvent(event);
+                        });
+
+                        assertEquals("Error updating event", exception.getMessage());
+                        assertTrue(exception.getCause() instanceof SQLException);
+                } catch (SQLException e) {
+                        fail("Setup failed");
+                }
+        }
+
+        @Test
+        void updateEvent_shouldThrowSQLException_whenNoRowsUpdated() throws Exception {
+                Event event = createTestEvent("Test Event", "Description",
+                                "Club", "Academic", "Location",
+                                LocalDateTime.now().plusDays(1), true, "testuser");
+                event.setId(999L); // Non-existent ID
+
+                // Try to update non-existent event - should throw RuntimeException wrapping
+                // SQLException
+                RuntimeException exception = assertThrows(RuntimeException.class, () -> {
+                        eventRepository.updateEvent(event);
+                });
+
+                assertEquals("Error updating event", exception.getMessage());
+                assertTrue(exception.getCause() instanceof SQLException);
+                assertTrue(exception.getCause().getMessage().contains("Failed to update event: " + event.toString()));
+        }
+
+        // Tests for saveEvent - both exceptions
+        @Test
+        void saveEvent_shouldThrowRuntimeException_whenSQLExceptionOnConnection() {
+                DataSource mockDataSource = mock(DataSource.class);
+                EventRepository repository = new EventRepositoryImpl(mockDataSource);
+
+                Event event = createTestEvent("Test", "Description", "Club", "Academic",
+                                "Location", LocalDateTime.now().plusDays(1), true, "testuser");
+
+                try {
+                        when(mockDataSource.getConnection()).thenThrow(new SQLException("Connection failed"));
+
+                        RuntimeException exception = assertThrows(RuntimeException.class, () -> {
+                                repository.saveEvent(event);
+                        });
+
+                        assertEquals("Error saving event", exception.getMessage());
+                        assertTrue(exception.getCause() instanceof SQLException);
+                } catch (SQLException e) {
+                        fail("Setup failed");
+                }
+        }
+
+        @Test
+        void saveEvent_shouldThrowSQLException_whenInsertFails() throws Exception {
+                DataSource mockDataSource = mock(DataSource.class);
+                Connection mockConnection = mock(Connection.class);
+                PreparedStatement mockStatement = mock(PreparedStatement.class);
+                EventRepository repository = new EventRepositoryImpl(mockDataSource);
+
+                Event event = createTestEvent("Test", "Description", "Club", "Academic",
+                                "Location", LocalDateTime.now().plusDays(1), true, "testuser");
+
+                try {
+                        when(mockDataSource.getConnection()).thenReturn(mockConnection);
+                        when(mockConnection.prepareStatement(anyString(), eq(Statement.RETURN_GENERATED_KEYS)))
+                                        .thenReturn(mockStatement);
+                        when(mockStatement.executeUpdate()).thenReturn(0); // Simulate no rows inserted
+
+                        RuntimeException exception = assertThrows(RuntimeException.class, () -> {
+                                repository.saveEvent(event);
+                        });
+
+                        assertEquals("Error saving event", exception.getMessage());
+                        assertTrue(exception.getCause() instanceof SQLException);
+                        assertTrue(exception.getCause().getMessage()
+                                        .contains("Failed to create event: " + event.toString()));
+                } catch (SQLException e) {
+                        fail("Setup failed");
+                }
         }
 
         private Event createTestEvent(String title, String description, String club,
