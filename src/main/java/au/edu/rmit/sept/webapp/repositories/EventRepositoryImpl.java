@@ -1,6 +1,8 @@
 package au.edu.rmit.sept.webapp.repositories;
 
 import au.edu.rmit.sept.webapp.models.Event;
+import au.edu.rmit.sept.webapp.models.Feedback;
+
 import org.springframework.stereotype.Repository;
 
 import javax.sql.DataSource;
@@ -276,5 +278,10 @@ public class EventRepositoryImpl implements EventRepository {
         }
 
         return events;
+    }
+
+    @Override
+    public Feedback createAndSaveEventFeedback(Feedback feedback) {
+        return feedback;
     }
 }
