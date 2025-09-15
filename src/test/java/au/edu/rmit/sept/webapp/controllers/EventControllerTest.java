@@ -276,6 +276,23 @@ public class EventControllerTest {
     }
 
     @Test
+    void deleteEvent_shouldReturnEventNotFound_whenExceptionAndEventNotExists() throws Exception {
+        // First call returns an event (so we pass the initial null check)
+        // Second call (in catch block) returns null
+        when(eventService.getEventById(999L))
+                .thenReturn(createTestEvent("Test", "Desc", "Club", "Academic", "Location", testDate, true, "testuser"))
+                .thenReturn(null); // Second call returns null
+
+        when(eventService.deleteEvent(999L)).thenThrow(new RuntimeException("Database error"));
+
+        mockMvc.perform(post("/events/999/delete")
+                .sessionAttr("username", "testuser"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("error/event-not-found"))
+                .andExpect(model().attribute("id", 999L));
+    }
+
+    @Test
     void deleteEvent_shouldShowError_whenDeletionFails() throws Exception {
         when(eventService.getEventById(1L)).thenReturn(testEvent);
         when(eventService.deleteEvent(1L)).thenReturn(false);
