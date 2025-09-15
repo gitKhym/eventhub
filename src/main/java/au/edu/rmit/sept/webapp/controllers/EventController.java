@@ -174,8 +174,14 @@ public class EventController {
     }
 
     @PostMapping("/events/{id}/edit")
-    public String submitEditEvent(@PathVariable("id") Long id, @ModelAttribute("event") Event event,
-            BindingResult bindingResult, Model model) {
+    public String submitEditEvent(@PathVariable("id") Long id,
+            @ModelAttribute("event") Event event,
+            BindingResult bindingResult,
+            Model model) {
+
+        if (event.getDate() != null && event.getDate().isBefore(LocalDateTime.now())) {
+            bindingResult.rejectValue("date", "event.date.past", "Date must be in the future");
+        }
 
         if (bindingResult.hasErrors()) {
             return "events/editEvent";
@@ -184,7 +190,6 @@ public class EventController {
         event.setId(id);
         Event updatedEvent = eventService.editEvent(event);
 
-        // Add success message for the redirect
         return "redirect:/events/" + updatedEvent.getId() + "?edited=true";
     }
 
