@@ -1,5 +1,7 @@
 package au.edu.rmit.sept.webapp.controllers;
 
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -83,5 +85,120 @@ public class HomeControllerTest {
                 .andExpect(model().attribute("unpublishedEvents",
                         unpublished.subList(0, 3))) // only first 3
                 .andExpect(view().name("welcome/welcome"));
+    }
+
+    // UI VERIFICATION TESTS
+
+    @Test
+    void shouldDisplayWelcomeTitle() throws Exception {
+        when(eventService.getAllEvents()).thenReturn(List.of());
+
+        mockMvc.perform(get("/"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Welcome to Event Hub")))
+                .andExpect(content().string(containsString("Discover, join, and create events")));
+    }
+
+    @Test
+    void shouldDisplayUnpublishedEventsSection() throws Exception {
+        Event e1 = new Event();
+        e1.setId(1L);
+        e1.setTitle("Unpublished A");
+        e1.setCreatedBy("alice");
+
+        Event e2 = new Event();
+        e2.setId(2L);
+        e2.setTitle("Unpublished B");
+        e2.setCreatedBy("alice");
+
+        when(eventService.getAllEvents()).thenReturn(List.of());
+        when(eventService.getUnpublishedEvents("alice")).thenReturn(List.of(e1, e2));
+
+        mockMvc.perform(get("/")
+                .sessionAttr("username", "alice"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Your Unpublished Events")))
+                .andExpect(content().string(containsString("Unpublished A")))
+                .andExpect(content().string(containsString("Unpublished B")))
+                .andExpect(content().string(containsString("DRAFT")))
+                .andExpect(content().string(containsString("Edit & Publish")));
+    }
+
+    @Test
+    void shouldNotDisplayUnpublishedSectionWhenNotLoggedIn() throws Exception {
+        when(eventService.getAllEvents()).thenReturn(List.of());
+
+        mockMvc.perform(get("/"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("Your Unpublished Events"))))
+                .andExpect(content().string(not(containsString("DRAFT"))));
+    }
+
+    @Test
+    void shouldOnlyDisplayFirstThreeUnpublishedEventsInUI() throws Exception {
+        // Create 5 unpublished events
+        List<Event> unpublished = IntStream.range(1, 6)
+                .mapToObj(i -> {
+                    Event e = new Event();
+                    e.setId((long) i);
+                    e.setTitle("Unpublished " + i);
+                    e.setCreatedBy("bob");
+                    return e;
+                })
+                .toList();
+
+        when(eventService.getAllEvents()).thenReturn(List.of());
+        when(eventService.getUnpublishedEvents("bob")).thenReturn(unpublished);
+
+        mockMvc.perform(get("/")
+                .sessionAttr("username", "bob"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Unpublished 1")))
+                .andExpect(content().string(containsString("Unpublished 2")))
+                .andExpect(content().string(containsString("Unpublished 3")))
+                .andExpect(content().string(not(containsString("Unpublished 4"))))
+                .andExpect(content().string(not(containsString("Unpublished 5"))));
+    }
+
+    @Test
+    void shouldDisplayNoUnpublishedEventsMessage() throws Exception {
+        when(eventService.getAllEvents()).thenReturn(List.of());
+        when(eventService.getUnpublishedEvents("charlie")).thenReturn(List.of());
+
+        mockMvc.perform(get("/")
+                .sessionAttr("username", "charlie"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("You have no unpublished events")))
+                .andExpect(content().string(containsString("Create one now!")));
+    }
+
+    @Test
+    void shouldDisplayFeatureSections() throws Exception {
+        when(eventService.getAllEvents()).thenReturn(List.of());
+
+        mockMvc.perform(get("/"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Explore Events")))
+                .andExpect(content().string(containsString("Join Communities")))
+                .andExpect(content().string(containsString("Host Your Own")))
+                .andExpect(content().string(containsString("Browse Events")))
+                .andExpect(content().string(containsString("Create Event")));
+    }
+
+    @Test
+    void shouldDisplayPlaceholderCardsWhenFewUnpublishedEvents() throws Exception {
+        Event e1 = new Event();
+        e1.setId(1L);
+        e1.setTitle("Single Event");
+        e1.setCreatedBy("alice");
+
+        when(eventService.getAllEvents()).thenReturn(List.of());
+        when(eventService.getUnpublishedEvents("alice")).thenReturn(List.of(e1));
+
+        mockMvc.perform(get("/")
+                .sessionAttr("username", "alice"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Single Event")))
+                .andExpect(content().string(containsString("Create More Events...")));
     }
 }
