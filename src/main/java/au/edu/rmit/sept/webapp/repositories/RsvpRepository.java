@@ -13,4 +13,6 @@ public interface RsvpRepository {
     public List<Rsvp> findByEventId(Long eventId);
 
     public List<Rsvp> findByFilters(String q, String status);
+
+    public boolean hasUserRsvpedToEvent(String email, Long eventId);
 }
