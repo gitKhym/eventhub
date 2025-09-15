@@ -17,6 +17,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.test.web.servlet.MockMvc;
+import static org.hamcrest.Matchers.containsString;
 
 import au.edu.rmit.sept.webapp.models.Event;
 import au.edu.rmit.sept.webapp.services.EventService;
@@ -385,6 +386,164 @@ public class EventControllerTest {
                                 .param("date", "2020-01-01T10:00")) // clearly in the past
                                 .andExpect(model().attributeHasFieldErrors("event", "date"))
                                 .andExpect(view().name("events/create"));
+        }
+
+        // UI VERIFICATION TESTS
+        @Test
+        void createEventPage_shouldRenderFormFieldsAndButtons() throws Exception {
+                mockMvc.perform(get("/events/create").sessionAttr("username", "joy"))
+                                .andExpect(status().isOk())
+                                .andExpect(content().string(containsString("Create Event")))
+                                .andExpect(content().string(containsString("Title")))
+                                .andExpect(content().string(containsString("Description")))
+                                .andExpect(content().string(containsString("Club")))
+                                .andExpect(content().string(containsString("Location")))
+                                .andExpect(content().string(containsString("Date")))
+                                .andExpect(content().string(containsString("Category")))
+                                .andExpect(content().string(containsString("Published")))
+                                .andExpect(content().string(containsString("Cancel")))
+                                .andExpect(content().string(containsString("* Required fields")));
+        }
+
+        @Test
+        void editEventPage_shouldRenderPrepopulatedFieldsAndButtons() throws Exception {
+                Event event = new Event();
+                event.setId(42L);
+                event.setTitle("Edit Me");
+                event.setDescription("Editable description");
+                event.setClub("Science Club");
+                event.setLocation("Room 101");
+                event.setDate(LocalDateTime.of(2026, 6, 10, 14, 0));
+                event.setCategory("Workshop");
+                event.setCreatedBy("joy");
+
+                when(eventService.getEventById(42L)).thenReturn(event);
+
+                mockMvc.perform(get("/events/42/edit").sessionAttr("username", "joy"))
+                                .andExpect(status().isOk())
+                                .andExpect(content().string(containsString("Edit Event")))
+                                .andExpect(content().string(containsString("Edit Me")))
+                                .andExpect(content().string(containsString("Editable description")))
+                                .andExpect(content().string(containsString("Science Club")))
+                                .andExpect(content().string(containsString("Room 101")))
+                                .andExpect(content().string(containsString("Workshop")))
+                                .andExpect(content().string(containsString("Save Changes")))
+                                .andExpect(content().string(containsString("Cancel")))
+                                .andExpect(content().string(containsString("Delete Event")));
+        }
+
+        @Test
+        void editEventPage_shouldShowDeleteConfirmationModalWhenRequested() throws Exception {
+                Event event = new Event();
+                event.setId(42L);
+                event.setTitle("Delete Me");
+                event.setCreatedBy("joy");
+
+                when(eventService.getEventById(42L)).thenReturn(event);
+
+                mockMvc.perform(get("/events/42/edit?showDeleteConfirm=true").sessionAttr("username", "joy"))
+                                .andExpect(status().isOk())
+                                .andExpect(content()
+                                                .string(containsString("Are you sure you want to delete event")))
+                                .andExpect(content().string(containsString("Confirm Delete")))
+                                .andExpect(content().string(containsString("Cancel")));
+        }
+
+        @Test
+        void eventDetailsPage_shouldRenderEventDetailsAndActions() throws Exception {
+                Event event = new Event();
+                event.setId(99L);
+                event.setTitle("Details Test");
+                event.setDescription("Full event details");
+                event.setClub("Art Club");
+                event.setLocation("Gallery Hall");
+                event.setDate(LocalDateTime.of(2026, 7, 15, 19, 30));
+                event.setCreatedBy("joy");
+
+                when(eventService.getEventById(99L)).thenReturn(event);
+
+                mockMvc.perform(get("/events/99").sessionAttr("username", "joy"))
+                                .andExpect(status().isOk())
+                                .andExpect(content().string(containsString("Details Test")))
+                                .andExpect(content().string(containsString("Full event details")))
+                                .andExpect(content().string(containsString("Art Club")))
+                                .andExpect(content().string(containsString("Gallery Hall")))
+                                .andExpect(content().string(containsString("RSVP")))
+                                .andExpect(content().string(containsString("Edit")))
+                                .andExpect(content().string(containsString("Share Event")));
+        }
+
+        @Test
+        void eventDetailsPage_shouldShowSuccessMessageWhenEdited() throws Exception {
+                Event event = new Event();
+                event.setId(100L);
+                event.setTitle("Edited Event");
+                event.setCreatedBy("joy");
+
+                when(eventService.getEventById(100L)).thenReturn(event);
+
+                mockMvc.perform(get("/events/100?edited=true").sessionAttr("username", "joy"))
+                                .andExpect(status().isOk())
+                                .andExpect(content().string(containsString("Event successfully edited")));
+        }
+
+        @Test
+        void eventDetailsPage_shouldShowUnauthorizedMessageWhenErrorParamPresent() throws Exception {
+                Event event = new Event();
+                event.setId(101L);
+                event.setTitle("Unauthorized Access");
+                event.setCreatedBy("someone_else");
+
+                when(eventService.getEventById(101L)).thenReturn(event);
+
+                mockMvc.perform(get("/events/101?error=unauthorized").sessionAttr("username", "joy"))
+                                .andExpect(status().isOk())
+                                .andExpect(content()
+                                                .string(containsString("You are not authorized to edit this event")));
+        }
+
+        @Test
+        void unpublishedEventsPage_shouldRenderCardsAndActions() throws Exception {
+                Event e1 = new Event();
+                e1.setId(1L);
+                e1.setTitle("Draft One");
+                e1.setDescription("First draft");
+                e1.setClub("Drama Club");
+                e1.setLocation("Auditorium");
+                e1.setDate(LocalDateTime.of(2026, 8, 5, 17, 0));
+                e1.setCreatedBy("joy");
+
+                Event e2 = new Event();
+                e2.setId(2L);
+                e2.setTitle("Draft Two");
+                e2.setDescription("Second draft");
+                e2.setClub("Music Club");
+                e2.setLocation("Studio");
+                e2.setDate(LocalDateTime.of(2026, 8, 6, 18, 0));
+                e2.setCreatedBy("joy");
+
+                when(eventService.getUnpublishedEvents("joy")).thenReturn(List.of(e1, e2));
+
+                mockMvc.perform(get("/unpublishedEvents").sessionAttr("username", "joy"))
+                                .andExpect(status().isOk())
+                                .andExpect(content().string(containsString("My Unpublished Events")))
+                                .andExpect(content().string(containsString("Draft One")))
+                                .andExpect(content().string(containsString("First draft")))
+                                .andExpect(content().string(containsString("Drama Club")))
+                                .andExpect(content().string(containsString("Auditorium")))
+                                .andExpect(content().string(containsString("DRAFT")))
+                                .andExpect(content().string(containsString("View Details")))
+                                .andExpect(content().string(containsString("Draft Two")));
+        }
+
+        @Test
+        void unpublishedEventsPage_shouldShowEmptyStateMessageWhenNoEvents() throws Exception {
+                when(eventService.getUnpublishedEvents("joy")).thenReturn(List.of());
+
+                mockMvc.perform(get("/unpublishedEvents").sessionAttr("username", "joy"))
+                                .andExpect(status().isOk())
+                                .andExpect(content().string(containsString("You do not have any unpublished events.")))
+                                .andExpect(content().string(containsString("Create one now!")));
         }
 
         private Event createTestEvent(String title, String description, String club,
