@@ -1,6 +1,7 @@
 package au.edu.rmit.sept.webapp.services;
 
 import au.edu.rmit.sept.webapp.models.Event;
+import au.edu.rmit.sept.webapp.models.Feedback;
 import au.edu.rmit.sept.webapp.repositories.EventRepository;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -57,6 +58,11 @@ public class EventServiceImpl implements EventService {
     @Override
     public List<Event> getUnpublishedEvents(String username) {
         return eventRepository.findUnpublishedEvents(username);
+    }
+
+    @Override
+    public Feedback createAndSaveFeedback(Feedback feedback) {
+        return eventRepository.createAndSaveEventFeedback(feedback);
     }
 
 }
