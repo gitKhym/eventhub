@@ -253,4 +253,66 @@ public class RsvpRepositoryImpl implements RsvpRepository {
         }
     }
 
+    @Override
+    public List<Rsvp> findByOrganiser(String organiserUsername) {
+        String sql = """
+                    SELECT r.*, e.title AS event_title
+                    FROM rsvps r
+                    JOIN events e ON e.event_id = r.event_id
+                    WHERE e.created_by = ?
+                    ORDER BY r.rsvp_at DESC
+                """;
+        List<Rsvp> out = new ArrayList<>();
+        try (Connection c = source.getConnection();
+                PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setString(1, organiserUsername);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next())
+                    out.add(mapResultSetToRsvp(rs));
+            }
+            return out;
+        } catch (SQLException e) {
+            throw new RuntimeException("Error finding RSVPs for organiser " + organiserUsername, e);
+        }
+    }
+
+    
+    @Override
+    public List<Rsvp> findByOrganiserAndFilters(String organiserUsername, String q, String status) {
+        StringBuilder sql = new StringBuilder("""
+                    SELECT r.*, e.title AS event_title
+                    FROM rsvps r
+                    JOIN events e ON e.event_id = r.event_id
+                    WHERE e.created_by = ?
+                """);
+        List<Object> params = new ArrayList<>();
+        params.add(organiserUsername);
+
+        if (q != null && !q.isBlank()) {
+            sql.append(" AND (LOWER(r.attendee_name) LIKE ? OR LOWER(r.attendee_email) LIKE ?) ");
+            String like = "%" + q.toLowerCase().trim() + "%";
+            params.add(like);
+            params.add(like);
+        }
+        if (status != null && !status.isBlank()) {
+            sql.append(" AND r.rsvp_status = ? ");
+            params.add(status.trim());
+        }
+        sql.append(" ORDER BY r.rsvp_at DESC");
+
+        try (Connection c = source.getConnection();
+                PreparedStatement ps = c.prepareStatement(sql.toString())) {
+            for (int i = 0; i < params.size(); i++)
+                ps.setObject(i + 1, params.get(i));
+            List<Rsvp> out = new ArrayList<>();
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next())
+                    out.add(mapResultSetToRsvp(rs));
+            }
+            return out;
+        } catch (SQLException e) {
+            throw new RuntimeException("Error filtering RSVPs for organiser " + organiserUsername, e);
+        }
+    }
+
 }
