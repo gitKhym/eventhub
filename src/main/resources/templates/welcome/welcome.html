@@ -135,7 +135,7 @@
                 <li><i class="bi bi-building me-1"></i> <span th:text="${event.club}">Club</span></li>
                 <li><i class="bi bi-geo-alt me-1"></i> <span th:text="${event.location}">Location</span></li>
                 <li><i class="bi bi-calendar-event me-1"></i>
-                  <span th:text="${#temporals.format(event.date, 'dd MMM yyyy HH:mm')}">Date</span>
+                  <span th:text="${#temporals.format(event.date, 'dd MMM yyyy - h:mm a')}">Date</span>
                 </li>
               </ul>
               <div class="mt-auto">
@@ -193,7 +193,7 @@
                 <li><i class="bi bi-building me-1"></i> <span th:text="${event.club}">Club</span></li>
                 <li><i class="bi bi-geo-alt me-1"></i> <span th:text="${event.location}">Location</span></li>
                 <li><i class="bi bi-calendar-event me-1"></i>
-                  <span th:text="${#temporals.format(event.date, 'dd MMM yyyy HH:mm')}">Date</span>
+                  <span th:text="${#temporals.format(event.date, 'dd MMM yyyy - h:mm a')}">Date</span>
                 </li>
               </ul>
               <div class="mt-auto">
