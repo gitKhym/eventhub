@@ -19,6 +19,7 @@ import au.edu.rmit.sept.webapp.services.EventService;
 import au.edu.rmit.sept.webapp.services.RsvpService;
 import jakarta.servlet.http.HttpSession;
 import au.edu.rmit.sept.webapp.models.Event;
+import au.edu.rmit.sept.webapp.models.Feedback;
 import au.edu.rmit.sept.webapp.models.Rsvp;
 import java.time.LocalDateTime;
 
@@ -64,6 +65,7 @@ public class EventController {
     @GetMapping("/events/{id}")
     public String eventDetails(@PathVariable("id") Long id,
             @RequestParam(required = false) String edited,
+            @RequestParam(required = false) String feedbackSubmitted,
             HttpSession session,
             Model model) {
         Event event = eventService.getEventById(id);
@@ -79,6 +81,11 @@ public class EventController {
             model.addAttribute("successMessage", "Event successfully edited");
         }
 
+        // Success message if feedback was submitted
+        if ("true".equals(feedbackSubmitted)) {
+            model.addAttribute("feedbackSuccessMessage", "Your feedback has been successfully submitted!");
+        }
+
         // Get current user
         String username = (String) session.getAttribute("username");
 
@@ -88,9 +95,18 @@ public class EventController {
         // Check if event has passed
         boolean eventHasPassed = event.getDate().isBefore(LocalDateTime.now());
 
+        // Check if user has already submitted feedback
+        boolean hasSubmittedFeedback = false;
+        if (username != null) {
+            hasSubmittedFeedback = eventService.userHasSubmittedFeedback(id, username);
+        }
+
         // Add flags to model
         model.addAttribute("hasRsvped", hasRsvped);
         model.addAttribute("eventHasPassed", eventHasPassed);
+        model.addAttribute("hasSubmittedFeedback", hasSubmittedFeedback);
+
+        model.addAttribute("feedback", new Feedback());
 
         return "events/eventDetails/event-details";
     }
@@ -255,6 +271,74 @@ public class EventController {
         model.addAttribute("allUnpublishedEvents", unpublishedEvents);
 
         return "events/unpublishedEvents";
+    }
+
+    @PostMapping("/events/{id}/feedback")
+    public String submitFeedback(
+            @PathVariable("id") Long eventId,
+            @ModelAttribute("feedback") Feedback feedback,
+            BindingResult bindingResult,
+            HttpSession session,
+            Model model) {
+
+        Event event = eventService.getEventById(eventId);
+        if (event == null) {
+            model.addAttribute("id", eventId);
+            return "error/event-not-found";
+        }
+
+        String username = (String) session.getAttribute("username");
+        if (username == null || username.isBlank()) {
+            return "redirect:/events/" + eventId + "?error=unauthorized";
+        }
+
+        // Check if user already submitted feedback
+        boolean hasSubmittedFeedback = eventService.userHasSubmittedFeedback(eventId, username);
+        if (hasSubmittedFeedback) {
+            model.addAttribute("event", event);
+            model.addAttribute("hasSubmittedFeedback", true);
+            model.addAttribute("feedbackError", "You have already submitted feedback for this event.");
+            model.addAttribute("feedback", new Feedback());
+
+            // Add other required model attributes for the view
+            boolean hasRsvped = rsvpService.userHasRsvpedToEvent(username, eventId);
+            boolean eventHasPassed = event.getDate().isBefore(LocalDateTime.now());
+            model.addAttribute("hasRsvped", hasRsvped);
+            model.addAttribute("eventHasPassed", eventHasPassed);
+
+            return "events/eventDetails/event-details";
+        }
+
+        // Validate required fields
+        if (feedback.getComments() == null || feedback.getComments().trim().isEmpty()) {
+            bindingResult.rejectValue("comments", "feedback.comments.required",
+                    "Please provide your feedback comments.");
+        }
+
+        if (feedback.getRating() == 0) {
+            bindingResult.rejectValue("rating", "feedback.rating.required", "Please select a star rating.");
+        }
+
+        if (bindingResult.hasErrors()) {
+            model.addAttribute("event", event);
+            model.addAttribute("hasSubmittedFeedback", false);
+            model.addAttribute("showFeedbackForm", true); // Add this flag
+
+            // Add other required model attributes for the view
+            boolean hasRsvped = rsvpService.userHasRsvpedToEvent(username, eventId);
+            boolean eventHasPassed = event.getDate().isBefore(LocalDateTime.now());
+            model.addAttribute("hasRsvped", hasRsvped);
+            model.addAttribute("eventHasPassed", eventHasPassed);
+
+            return "events/eventDetails/event-details";
+        }
+
+        // Save feedback
+        feedback.setEventID(eventId);
+        feedback.setUser(username);
+        eventService.createAndSaveFeedback(feedback);
+
+        return "redirect:/events/" + eventId + "?feedbackSubmitted=true";
     }
 
 }
