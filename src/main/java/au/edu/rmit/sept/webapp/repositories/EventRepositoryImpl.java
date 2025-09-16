@@ -200,12 +200,16 @@ public class EventRepositoryImpl implements EventRepository {
                 DELETE FROM feedback WHERE event_id = ?
                 """;
 
+        String deleteRsvpSql = """
+                DELETE from rsvps WHERE event_id = ?
+                """;
+
         String deleteEventSql = """
                 DELETE FROM events WHERE event_id = ?
                 """;
 
         try (Connection connection = dataSource.getConnection()) {
-            // Start a transaction to ensure both operations succeed or fail together
+            // Start a transaction to ensure all operations succeed or fail together
             connection.setAutoCommit(false);
 
             try {
@@ -213,6 +217,12 @@ public class EventRepositoryImpl implements EventRepository {
                 try (PreparedStatement feedbackStatement = connection.prepareStatement(deleteFeedbackSql)) {
                     feedbackStatement.setLong(1, id);
                     feedbackStatement.executeUpdate();
+                }
+
+                // Then, delete all rsvps for this event
+                try (PreparedStatement rsvpsStatement = connection.prepareStatement(deleteRsvpSql)) {
+                    rsvpsStatement.setLong(1, id);
+                    rsvpsStatement.executeUpdate();
                 }
 
                 // Then, delete the event
@@ -225,7 +235,7 @@ public class EventRepositoryImpl implements EventRepository {
                     }
                 }
 
-                // Commit the transaction if both operations succeeded
+                // Commit the transaction if all operations succeeded
                 connection.commit();
                 return true;
 
@@ -236,7 +246,7 @@ public class EventRepositoryImpl implements EventRepository {
             }
 
         } catch (SQLException e) {
-            throw new RuntimeException("Error deleting event and associated feedback", e);
+            throw new RuntimeException("Error deleting event and associated feedback and rsvps", e);
         }
     }
 
