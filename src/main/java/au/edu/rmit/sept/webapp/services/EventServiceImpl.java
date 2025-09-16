@@ -1,7 +1,6 @@
 package au.edu.rmit.sept.webapp.services;
 
 import au.edu.rmit.sept.webapp.models.Event;
-import au.edu.rmit.sept.webapp.models.Feedback;
 import au.edu.rmit.sept.webapp.repositories.EventRepository;
 
 import org.springframework.beans.factory.annotation.Autowired;

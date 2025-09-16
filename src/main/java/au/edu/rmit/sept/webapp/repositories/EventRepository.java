@@ -3,7 +3,6 @@ package au.edu.rmit.sept.webapp.repositories;
 import java.time.LocalDate;
 import java.util.List;
 import au.edu.rmit.sept.webapp.models.Event;
-import au.edu.rmit.sept.webapp.models.Feedback;
 
 public interface EventRepository {
     public List<Event> findAll();
