@@ -121,8 +121,17 @@
             >
             Give Feedback
           </button>
+          <a th:if="${session.username != null and session.username == event.createdBy}"
+            th:href="@{'/events/' + ${event.id} + '/rsvps/export'}"
+            class="d-inline-flex align-items-center gap-1 text-decoration-underline link-secondary small ms-2"
+            th:attr="download='event-' + ${event.id} + '-rsvps.csv'" title="Download RSVP list (CSV)">
+            <i class="bi bi-download"></i>
+            <span>Export RSVP list</span>
+          </a>
 
         </div>
+
+        
 
         <button
           class="btn"
@@ -131,7 +140,12 @@
         >
           Share Event
         </button>
+
       </div>
+
+      
+
+      
 
       <!-- Feedback form -->
       <div class="collapse mt-4" th:classappend="${showFeedbackForm} ? 'show' : ''" id="feedbackFormSection">
@@ -196,6 +210,8 @@
           </div>
         </div>
       </div>
+
+      
 
       <div class="map-container">
         <h6 th:text="${event.location}">Address</h6>
