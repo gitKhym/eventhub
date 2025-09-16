@@ -108,7 +108,7 @@
         Edit
       </button>
 
-      <!-- Give Feedback button -->
+      <!-- Give Feedback button - only show to users who have RSVP'd when event date has passed -->
       <button 
         class="btn" 
         type="button" 
@@ -116,6 +116,7 @@
         data-bs-target="#feedbackFormSection" 
         aria-expanded="false" 
         aria-controls="feedbackFormSection"
+        th:if="${hasRsvped and eventHasPassed}"
       >
         Give Feedback
       </button>
