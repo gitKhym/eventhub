@@ -77,6 +77,7 @@ public class EventController {
             @RequestParam(required = false) String feedbackSubmitted,
             HttpSession session,
             Model model) {
+
         Event event = eventService.getEventById(id);
         if (event == null) {
             model.addAttribute("id", id);
@@ -90,6 +91,11 @@ public class EventController {
             model.addAttribute("successMessage", "Event successfully edited");
         }
 
+
+        String userEmail = (String) session.getAttribute("email");
+        boolean hasRsvped = rsvpService.hasUserRsvped(id, userEmail);
+        model.addAttribute("hasRsvped", hasRsvped);
+
         // Success message if feedback was submitted
         if ("true".equals(feedbackSubmitted)) {
             model.addAttribute("feedbackSuccessMessage", "Your feedback has been successfully submitted!");
@@ -97,9 +103,6 @@ public class EventController {
 
         // Get current user
         String username = (String) session.getAttribute("username");
-
-        // Check RSVP status
-        boolean hasRsvped = rsvpService.userHasRsvpedToEvent(username, id);
 
         // Check if event has passed
         boolean eventHasPassed = event.getDate().isBefore(LocalDateTime.now());
@@ -111,31 +114,42 @@ public class EventController {
         }
 
         // Add flags to model
-        model.addAttribute("hasRsvped", hasRsvped);
+        
         model.addAttribute("eventHasPassed", eventHasPassed);
         model.addAttribute("hasSubmittedFeedback", hasSubmittedFeedback);
 
         model.addAttribute("feedback", new Feedback());
 
+
         return "events/eventDetails/event-details";
     }
 
-    @GetMapping("/events/{id}/rsvp")
-    public String eventRsvp(@PathVariable("id") Long id, Model model) {
+    public String eventRsvp(@PathVariable Long id, Model model, HttpSession session) {
         Event event = eventService.getEventById(id);
         if (event == null) {
             model.addAttribute("id", id);
             return "error/event-not-found";
         }
+
+        String email = (String) session.getAttribute("email");
+        Rsvp rsvp = rsvpService.getRsvpByEventAndEmail(id, email);
+
         model.addAttribute("event", event);
-        return "events/eventRsvp/event-rsvp.html";
+        model.addAttribute("rsvp", rsvp);
+
+        if (rsvp != null) {
+            model.addAttribute("rsvpAction", "/events/" + id + "/rsvp/update");
+        } else {
+            model.addAttribute("rsvpAction", "/events/" + id + "/rsvp/submit");
+        }
+
+        return "events/eventRsvp/event-rsvp";
     }
 
     @PostMapping("/events/{id}/rsvp/submit")
     public String submitRsvp(@PathVariable("id") Long id,
             @RequestParam("status") String status,
-            @RequestParam("tickets") int tickets,
-            Model model) {
+            Model model, HttpSession session) {
         Event event = eventService.getEventById(id);
         if (event == null) {
             model.addAttribute("id", id);
@@ -144,8 +158,8 @@ public class EventController {
 
         Rsvp rsvp = new Rsvp();
         rsvp.setEventId(id);
-        rsvp.setAttendeeName("Mickey Mouse");
-        rsvp.setAttendeeEmail("clubhouse@disney.com");
+        rsvp.setAttendeeName((String) session.getAttribute("username"));
+        rsvp.setAttendeeEmail((String) session.getAttribute("email"));
         rsvp.setRsvpStatus(status);
         rsvp.setRsvpAt(LocalDateTime.now());
 
@@ -287,6 +301,66 @@ public class EventController {
         return "events/unpublishedEvents";
     }
 
+
+    @PostMapping("/events/{id}/rsvp/cancel")
+    public String cancelRsvp(@PathVariable Long id, HttpSession session, Model model) {
+        String userEmail = (String) session.getAttribute("email");
+        if (userEmail == null) {
+            return "redirect:/login";
+        }
+
+        rsvpService.cancelRsvp(id, userEmail);
+
+        return "redirect:/events/" + id + "?edited=true"; 
+    }
+
+    @GetMapping("/events/{id}/rsvp")
+    public String rsvpPage(@PathVariable Long id, HttpSession session, Model model) {
+        String email = (String) session.getAttribute("email");
+        if (email == null) {
+            return "redirect:/login";
+        }
+        Event event = eventService.getEventById(id);
+        if (event == null) {
+            model.addAttribute("id", id);
+            return "error/event-not-found";
+        }
+
+        Rsvp rsvp = rsvpService.getRsvpByEventAndEmail(id, email);
+        model.addAttribute("event", event);
+        model.addAttribute("rsvp", rsvp);
+
+        String rsvpAction = (rsvp != null) ? "/events/" + id + "/rsvp/update" : "/events/" + id + "/rsvp/submit";
+        model.addAttribute("rsvpAction", rsvpAction);
+
+        return "events/eventRsvp/event-rsvp";
+    }
+
+    @PostMapping("/events/{id}/rsvp/update")
+    public String updateRsvp(@PathVariable("id") Long id,
+                            @RequestParam("status") String status,
+                            HttpSession session,
+                            Model model) {
+
+        String userEmail = (String) session.getAttribute("email");
+        if (userEmail == null) {
+            return "redirect:/login";
+        }
+
+        Rsvp existingRsvp = rsvpService.getRsvpByEventAndEmail(id, userEmail);
+        if (existingRsvp == null) {
+            return "redirect:/events/" + id + "/rsvp";
+        }
+
+        existingRsvp.setRsvpStatus(status);
+        existingRsvp.setRsvpAt(LocalDateTime.now());
+
+        rsvpService.updateRsvp(existingRsvp);
+
+        return "redirect:/events/" + id;
+      
+    }
+
     @PostMapping("/events/{id}/feedback")
     public String submitFeedback(
             @PathVariable("id") Long eventId,
@@ -414,5 +488,6 @@ public class EventController {
         String v = s.replace("\"", "\"\"");
         boolean quote = v.contains(",") || v.contains("\"") || v.contains("\n") || v.contains("\r");
         return quote ? "\"" + v + "\"" : v;
+
     }
 }
