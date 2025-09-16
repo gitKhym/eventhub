@@ -22,6 +22,7 @@ import static org.hamcrest.Matchers.not;
 
 import au.edu.rmit.sept.webapp.models.Event;
 import au.edu.rmit.sept.webapp.services.EventService;
+import au.edu.rmit.sept.webapp.services.FeedbackService;
 import au.edu.rmit.sept.webapp.services.RsvpService;
 
 @SpringBootTest
@@ -36,6 +37,9 @@ public class EventControllerTest {
 
         @MockBean
         private RsvpService rsvpService;
+
+        @MockBean
+        private FeedbackService feedbackService;
 
         private Event testEvent;
         private LocalDateTime testDate;
@@ -361,7 +365,7 @@ public class EventControllerTest {
 
         @Test
         void constructor_shouldInjectDependencies() {
-                EventController controller = new EventController(eventService, rsvpService);
+                EventController controller = new EventController(eventService, rsvpService, feedbackService);
                 // Controller is created successfully if no exceptions thrown
                 assertNotNull(controller);
         }

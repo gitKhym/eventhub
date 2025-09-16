@@ -236,7 +236,7 @@ public class EventRepositoryImplTest {
                                 repository.deleteEvent(1L);
                         });
 
-                        assertEquals("Error deleting event", exception.getMessage());
+                        assertEquals("Error deleting event and associated feedback", exception.getMessage());
                         assertTrue(exception.getCause() instanceof SQLException);
                 } catch (SQLException e) {
                         fail("Setup failed");
@@ -261,7 +261,7 @@ public class EventRepositoryImplTest {
                         eventRepository.deleteEvent(saved.getId());
                 });
 
-                assertEquals("Error deleting event", exception.getMessage());
+                assertEquals("Error deleting event and associated feedback", exception.getMessage());
                 assertTrue(exception.getCause() instanceof SQLException);
                 assertTrue(exception.getCause().getMessage().contains("Failed to delete event: " + saved.getId()));
         }
