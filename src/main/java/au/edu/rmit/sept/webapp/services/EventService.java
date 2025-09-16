@@ -13,13 +13,14 @@ public interface EventService {
 
     public List<Event> getAllEvents();
 
-    List<Event> searchEvents(String keyword, String category, LocalDate date);
+    public List<Event> searchEvents(String keyword, String category, LocalDate date);
 
     public Event editEvent(Event event);
 
     public boolean deleteEvent(Long id);
 
-    List<Event> getUpcomingEvents(int limit);
+    public List<Event> getUpcomingEvents(int limit);
 
-    List<Event> getUnpublishedEvents(String username);
+    public List<Event> getUnpublishedEvents(String username);
+
 }

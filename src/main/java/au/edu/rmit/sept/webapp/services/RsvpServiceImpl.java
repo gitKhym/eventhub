@@ -32,13 +32,14 @@ public class RsvpServiceImpl implements RsvpService {
     public Rsvp saveRsvp(Rsvp rsvp) {
         return rsvpRepository.saveRsvp(rsvp);
     }
-    
+
     @Override
     public List<Rsvp> getByFilters(String q, String status) {
         return rsvpRepository.findByFilters(q, status);
     }
 
     @Override
+
     public boolean hasUserRsvped(Long eventId, String email) {
         return rsvpRepository.existsRsvp(eventId, email);
     }
@@ -58,4 +59,15 @@ public class RsvpServiceImpl implements RsvpService {
         return rsvpRepository.saveRsvp(rsvp);
     }
     
+
+    public boolean userHasRsvpedToEvent(String email, Long eventId) {
+        return rsvpRepository.hasUserRsvpedToEvent(email, eventId);
+    }
+
+    @Override
+    public List<Rsvp> findByEventId(Long eventId){
+        return rsvpRepository.findByEventId(eventId);
+    }
+
+
 }

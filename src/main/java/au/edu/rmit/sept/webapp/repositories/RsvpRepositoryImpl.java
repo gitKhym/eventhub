@@ -18,7 +18,6 @@ import org.springframework.jdbc.datasource.init.UncategorizedScriptException;
 @Repository
 public class RsvpRepositoryImpl implements RsvpRepository {
     private final DataSource source;
-    
 
     public RsvpRepositoryImpl(DataSource source) {
         this.source = source;
@@ -95,7 +94,7 @@ public class RsvpRepositoryImpl implements RsvpRepository {
             throw new UncategorizedScriptException("Error saving rsvp", e);
         }
     }
-    
+
     public List<Rsvp> findByEventId(Long eventId) {
         List<Rsvp> rsvps = new ArrayList<>();
         String sql = """
@@ -151,7 +150,7 @@ public class RsvpRepositoryImpl implements RsvpRepository {
             try (ResultSet rs = ps.executeQuery()) {
                 List<Rsvp> rsvps = new ArrayList<>();
                 while (rs.next())
-                    rsvps.add(mapResultSetToRsvp(rs)); 
+                    rsvps.add(mapResultSetToRsvp(rs));
                 return rsvps;
             }
         } catch (SQLException e) {
@@ -159,8 +158,7 @@ public class RsvpRepositoryImpl implements RsvpRepository {
         }
     }
 
-
-        private Rsvp mapResultSetToRsvp(ResultSet res) throws SQLException {
+    private Rsvp mapResultSetToRsvp(ResultSet res) throws SQLException {
         Rsvp rsvp = new Rsvp();
         rsvp.setRsvpId(res.getLong("rsvp_id"));
         rsvp.setEventId(res.getLong("event_id"));
@@ -180,6 +178,7 @@ public class RsvpRepositoryImpl implements RsvpRepository {
     }
 
     @Override
+
     public boolean existsRsvp(Long eventId, String email) {
         String sql = "SELECT COUNT(*) FROM rsvps WHERE event_id = ? AND attendee_email = ?";
         try (Connection c = source.getConnection();
@@ -253,4 +252,30 @@ public class RsvpRepositoryImpl implements RsvpRepository {
             throw new RuntimeException("Error updating RSVP for event " + rsvp.getEventId(), e);
         }
     }
+
+    public boolean hasUserRsvpedToEvent(String email, Long eventId) {
+        String sql = """
+                    SELECT COUNT(*) FROM rsvps
+                    WHERE attendee_email = ? AND event_id = ?
+                """;
+
+        try (Connection connection = source.getConnection();
+                PreparedStatement statement = connection.prepareStatement(sql)) {
+
+            statement.setString(1, email);
+            statement.setLong(2, eventId);
+
+            try (ResultSet rs = statement.executeQuery()) {
+                if (rs.next()) {
+                    return rs.getInt(1) > 0;
+                }
+                return false;
+            }
+
+        } catch (SQLException e) {
+            throw new RuntimeException("Error checking RSVP for user " + email + " and event " + eventId, e);
+        }
+    }
+
+
 }
