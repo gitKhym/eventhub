@@ -32,10 +32,47 @@ public class RsvpServiceImpl implements RsvpService {
     public Rsvp saveRsvp(Rsvp rsvp) {
         return rsvpRepository.saveRsvp(rsvp);
     }
-    
+
     @Override
     public List<Rsvp> getByFilters(String q, String status) {
         return rsvpRepository.findByFilters(q, status);
     }
 
+    @Override
+
+    public boolean hasUserRsvped(Long eventId, String email) {
+        return rsvpRepository.existsRsvp(eventId, email);
+    }
+
+    @Override
+    public void cancelRsvp(Long eventId, String email) {
+        rsvpRepository.deleteRsvp(eventId, email);
+    }
+
+    @Override
+    public Rsvp getRsvpByEventAndEmail(Long eventId, String email) {
+        return rsvpRepository.findByEventAndEmail(eventId, email);
+    }
+
+    @Override
+    public Rsvp updateRsvp(Rsvp rsvp) {
+        return rsvpRepository.saveRsvp(rsvp);
+    }
+
+    @Override
+    public List<Rsvp> findByEventId(Long eventId) {
+        return rsvpRepository.findByEventId(eventId);
+    }
+
+
+
+    @Override
+    public List<Rsvp> getByOrganiser(String organiserUsername) {
+        return rsvpRepository.findByOrganiser(organiserUsername);
+    }
+
+    @Override
+    public List<Rsvp> getByOrganiserAndFilters(String organiserUsername, String q, String status) {
+        return rsvpRepository.findByOrganiserAndFilters(organiserUsername, q, status);
+    }
 }

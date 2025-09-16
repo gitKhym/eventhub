@@ -1,109 +1,217 @@
 <!DOCTYPE html>
-<html
-  xmlns:th="http://www.thymeleaf.org"
-  xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
-  layout:decorate="~{layout}"
->
-  <head>
-    <title th:text="${event.title}">Event</title>
-    <link th:href="@{/css/eventDetails.css}" rel="stylesheet" />
-  </head>
-  <body>
-    <div layout:fragment="content">
-      <div th:replace="~{fragments/global/back-button :: back-button}" />
+<html xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+  layout:decorate="~{layout}">
 
-      <!-- Success Message if event has been edited -->
-      <div
-        th:if="${successMessage}"
-        class="alert alert-success alert-dismissible fade show mb-3"
-        role="alert"
-      >
-        <i class="bi bi-check-circle me-2"></i>
-        <span th:text="${successMessage}">Success message</span>
-        <button
-          type="button"
-          class="btn-close"
-          data-bs-dismiss="alert"
-        ></button>
-      </div>
+<head>
+  <title th:text="${event.title}">Event</title>
+  <link th:href="@{/css/eventDetails.css}" rel="stylesheet" />
+</head>
 
-      <!-- Error Message for unauthorized access -->
-      <div
-        th:if="${param.error != null and param.error[0] == 'unauthorized'}"
-        class="alert alert-danger alert-dismissible fade show mb-3"
-        role="alert"
-      >
-        <i class="bi bi-exclamation-triangle me-2"></i>
-        <span>You are not authorized to edit this event.</span>
-        <button
-          type="button"
-          class="btn-close"
-          data-bs-dismiss="alert"
-        ></button>
-      </div>
+<body>
+  <div layout:fragment="content">
+    <div th:replace="~{fragments/global/back-button :: back-button}" />
 
-      <h2 class="fw-bold mb-3" th:text="${event.title}">Event Title</h2>
-      <div class="event-meta">
-        <span>
-          <i class="bi bi-people"></i>
-          <span th:text="${event.club}">Title</span>
-        </span>
-        <span>
-          <i class="bi bi-geo-alt"></i>
-          <span th:text="${event.location}">Location</span>
-        </span>
-        <span>
-          <i class="bi bi-calendar-event"></i>
-          <span th:text="${#temporals.format(event.date, 'MMMM dd, yyyy')}"
-            >Date</span
-          >
-        </span>
-      </div>
-      <p th:text="${event.description}">Description</p>
+    <!-- Success Message if event has been edited -->
+    <div th:if="${successMessage}" class="alert alert-success alert-dismissible fade show mb-3" role="alert">
+      <i class="bi bi-check-circle me-2"></i>
+      <span th:text="${successMessage}">Success message</span>
+      <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
 
-      <!-- Action buttons -->
-      <div class="action-buttons d-flex justify-content-between">
-        <div>
-          <button
-            class="btn"
-            th:onclick="'window.location.href=\'/events/' + ${event.id} + '/rsvp\''"
-          >
-            RSVP
-          </button>
+    <!-- Error Message for unauthorized access -->
+    <div th:if="${param.error != null and param.error[0] == 'unauthorized'}"
+      class="alert alert-danger alert-dismissible fade show mb-3" role="alert">
+      <i class="bi bi-exclamation-triangle me-2"></i>
+      <span>You are not authorized to edit this event.</span>
+      <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
 
-          <!-- Only show Edit button if current user created the event -->
-          <button
-            th:if="${session.username != null and session.username == event.createdBy}"
-            class="btn"
-            th:onclick="'window.location.href=\'/events/' + ${event.id} + '/edit\''"
-          >
-            Edit
-          </button>
-        </div>
+    <!-- Success Message if feedback has been submitted -->
+    <div
+      th:if="${feedbackSuccessMessage}"
+      class="alert alert-success alert-dismissible fade show mb-3"
+      role="alert"
+    >
+      <i class="bi bi-check-circle me-2"></i>
+      <span th:text="${feedbackSuccessMessage}">Feedback Success message</span>
+      <button
+        type="button"
+        class="btn-close"
+        data-bs-dismiss="alert"
+      ></button>
+    </div>
 
-        <button
-          class="btn"
-          data-bs-toggle="modal"
-          data-bs-target="#shareModal"
+    <!-- Error Message if user already submitted feedback -->
+    <div
+      th:if="${feedbackError}"
+      class="alert alert-warning alert-dismissible fade show mb-3"
+      role="alert"
+    >
+      <i class="bi bi-info-circle me-2"></i>
+      <span th:text="${feedbackError}">Feedback error message</span>
+      <button
+        type="button"
+        class="btn-close"
+        data-bs-dismiss="alert"
+      ></button>
+    </div>
+
+    <h2 class="fw-bold mb-3" th:text="${event.title}">Event Title</h2>
+    <div class="event-meta">
+      <span>
+        <i class="bi bi-people"></i>
+        <span th:text="${event.club}">Title</span>
+      </span>
+      <span>
+        <i class="bi bi-geo-alt"></i>
+        <span th:text="${event.location}">Location</span>
+      </span>
+      <span>
+        <i class="bi bi-calendar-event"></i>
+        <span th:text="${#temporals.format(event.date, 'MMMM dd, yyyy - h:mm a')}"
+          >Date and Time</span
         >
-          Share Event
+      </span>
+    </div>
+    <p th:text="${event.description}">Description</p>
+
+    <!-- Action buttons - all in one row -->
+    <div class="action-buttons d-flex flex-wrap gap-2 align-items-center mb-3">
+      <!-- RSVP Buttons -->
+      <div th:if="${!hasRsvped}">
+        <button class="btn"
+          th:onclick="'window.location.href=\'/events/' + ${event.id} + '/rsvp\''">
+          RSVP
         </button>
       </div>
 
-      <div class="map-container">
-        <h6 th:text="${event.location}">Address</h6>
-        <iframe
-          th:src="'https://www.google.com/maps?q=' + ${#strings.replace(event.location,' ','+')} + '&output=embed'"
-        >
-        </iframe>
+      <!-- If user HAS RSVPed -->
+      <div th:if="${hasRsvped}" class="d-flex gap-2">
+        <button class="btn btn-warning"
+          th:onclick="'window.location.href=\'/events/' + ${event.id} + '/rsvp\''">
+          Edit RSVP
+        </button>
+
+        <form th:action="@{'/events/' + ${event.id} + '/rsvp/cancel'}" method="post" style="display:inline;">
+          <button type="submit" class="btn btn-danger">
+            Cancel RSVP
+          </button>
+        </form>
       </div>
 
-      <!-- Share Modal -->
-      <div th:replace="~{fragments/global/share-modal :: share-modal}"></div>
+      <!-- Edit button - only show if current user created the event -->
+      <button
+        th:if="${session.username != null and session.username == event.createdBy}"
+        class="btn"
+        th:onclick="'window.location.href=\'/events/' + ${event.id} + '/edit\''"
+      >
+        Edit
+      </button>
 
+      <!-- Give Feedback button - only show to users who have RSVP'd when event date has passed -->
+      <button 
+        class="btn" 
+        type="button" 
+        data-bs-toggle="collapse" 
+        data-bs-target="#feedbackFormSection" 
+        aria-expanded="false" 
+        aria-controls="feedbackFormSection"
+        th:if="${hasRsvped and eventHasPassed}"
+      >
+        Give Feedback
+      </button>
+
+      <!-- Share Event button -->
+      <button class="btn" data-bs-toggle="modal" data-bs-target="#shareModal">
+        Share Event
+      </button>
+
+      <!-- Export RSVP list - only show if current user created the event -->
+      <a th:if="${session.username != null and session.username == event.createdBy}"
+        th:href="@{'/events/' + ${event.id} + '/rsvps/export'}"
+        class="d-inline-flex align-items-center gap-1 text-decoration-underline link-secondary small"
+        th:attr="download='event-' + ${event.id} + '-rsvps.csv'" title="Download RSVP list (CSV)">
+        <i class="bi bi-download"></i>
+        <span>Export RSVP list</span>
+      </a>
     </div>
-    <th:block layout:fragment="scripts">
-      <script th:src="@{/js/event-details.js}"></script>
-    </th:block>
-  </body>
+
+    <!-- Feedback form - appears below all buttons -->
+    <div class="collapse" th:classappend="${showFeedbackForm} ? 'show' : ''" id="feedbackFormSection">
+      <div class="card card-body">
+        
+        <!-- Show message if user already submitted feedback -->
+        <div th:if="${hasSubmittedFeedback}">
+          <div class="alert alert-info" role="alert">
+            <i class="bi bi-info-circle me-2"></i>
+            <strong>You have already submitted feedback for this event.</strong>
+          </div>
+        </div>
+        
+        <!-- Show form only if user hasn't submitted feedback -->
+        <div th:unless="${hasSubmittedFeedback}">
+          <h4>Give Feedback</h4>
+          <p>Tell us what you thought!</p>
+          <form th:action="@{'/events/' + ${event.id} + '/feedback'}" 
+                th:object="${feedback}" 
+                method="post" 
+                class="needs-validation" 
+                novalidate>
+            
+            <div class="mb-3">
+              <textarea 
+                th:field="*{comments}"
+                class="form-control" 
+                th:classappend="${#fields.hasErrors('comments')} ? 'is-invalid' : ''"
+                rows="4" 
+                placeholder="Your feedback...">
+              </textarea>
+              <div th:if="${#fields.hasErrors('comments')}" class="invalid-feedback">
+                <span th:errors="*{comments}">Comments error</span>
+              </div>
+            </div>
+            
+            <div class="mb-3">
+              <label for="stars" class="form-label d-block mb-2">Stars</label>
+              <div class="star-rating">
+                <input type="radio" id="star5" th:field="*{rating}" value="5"/>
+                <label for="star5" title="5 stars"></label>
+
+                <input type="radio" id="star4" th:field="*{rating}" value="4" />
+                <label for="star4" title="4 stars"></label>
+
+                <input type="radio" id="star3" th:field="*{rating}" value="3" />
+                <label for="star3" title="3 stars"></label>
+
+                <input type="radio" id="star2" th:field="*{rating}" value="2" />
+                <label for="star2" title="2 stars"></label>
+
+                <input type="radio" id="star1" th:field="*{rating}" value="1" />
+                <label for="star1" title="1 star"></label>
+              </div>
+              <div th:if="${#fields.hasErrors('rating')}" class="text-danger small mt-1">
+                <span th:errors="*{rating}">Rating error</span>
+              </div>
+            </div>
+            
+            <button type="submit" class="btn btn-warning">Submit Feedback</button>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <div class="map-container">
+      <h6 th:text="${event.location}">Address</h6>
+      <iframe th:src="'https://www.google.com/maps?q=' + ${#strings.replace(event.location,' ','+')} + '&output=embed'">
+      </iframe>
+    </div>
+
+    <!-- Share Modal -->
+    <div th:replace="~{fragments/global/share-modal :: share-modal}"></div>
+
+  </div>
+  <th:block layout:fragment="scripts">
+    <script th:src="@{/js/event-details.js}"></script>
+  </th:block>
+</body>
 </html>

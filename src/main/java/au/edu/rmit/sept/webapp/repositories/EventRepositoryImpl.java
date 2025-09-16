@@ -1,6 +1,7 @@
 package au.edu.rmit.sept.webapp.repositories;
 
 import au.edu.rmit.sept.webapp.models.Event;
+
 import org.springframework.stereotype.Repository;
 
 import javax.sql.DataSource;
@@ -195,24 +196,57 @@ public class EventRepositoryImpl implements EventRepository {
 
     @Override
     public boolean deleteEvent(Long id) {
-        String sql = """
+        String deleteFeedbackSql = """
+                DELETE FROM feedback WHERE event_id = ?
+                """;
+
+        String deleteRsvpSql = """
+                DELETE from rsvps WHERE event_id = ?
+                """;
+
+        String deleteEventSql = """
                 DELETE FROM events WHERE event_id = ?
                 """;
 
-        try (Connection connection = dataSource.getConnection();
-                PreparedStatement statement = connection.prepareStatement(sql)) {
+        try (Connection connection = dataSource.getConnection()) {
+            // Start a transaction to ensure all operations succeed or fail together
+            connection.setAutoCommit(false);
 
-            statement.setLong(1, id);
+            try {
+                // First, delete all feedback for this event
+                try (PreparedStatement feedbackStatement = connection.prepareStatement(deleteFeedbackSql)) {
+                    feedbackStatement.setLong(1, id);
+                    feedbackStatement.executeUpdate();
+                }
 
-            int rowsDeleted = statement.executeUpdate();
-            if (rowsDeleted == 0) {
-                throw new SQLException("Failed to delete event: " + id);
+                // Then, delete all rsvps for this event
+                try (PreparedStatement rsvpsStatement = connection.prepareStatement(deleteRsvpSql)) {
+                    rsvpsStatement.setLong(1, id);
+                    rsvpsStatement.executeUpdate();
+                }
+
+                // Then, delete the event
+                try (PreparedStatement eventStatement = connection.prepareStatement(deleteEventSql)) {
+                    eventStatement.setLong(1, id);
+
+                    int rowsDeleted = eventStatement.executeUpdate();
+                    if (rowsDeleted == 0) {
+                        throw new SQLException("Failed to delete event: " + id);
+                    }
+                }
+
+                // Commit the transaction if all operations succeeded
+                connection.commit();
+                return true;
+
+            } catch (SQLException e) {
+                // Rollback the transaction if anything went wrong
+                connection.rollback();
+                throw e;
             }
 
-            return true;
-
         } catch (SQLException e) {
-            throw new RuntimeException("Error deleting event", e);
+            throw new RuntimeException("Error deleting event and associated feedback and rsvps", e);
         }
     }
 
@@ -277,4 +311,5 @@ public class EventRepositoryImpl implements EventRepository {
 
         return events;
     }
+
 }

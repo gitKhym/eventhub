@@ -32,7 +32,7 @@
                                 <ul class="list-unstyled small text-muted mb-3">
                                     <li><i class="bi bi-building me-1"></i><span th:text="${event.club}">Club</span></li>
                                     <li><i class="bi bi-geo-alt me-1"></i><span th:text="${event.location}">Location</span></li>
-                                    <li><i class="bi bi-calendar-event me-1"></i><span th:text="${#temporals.format(event.date, 'dd MMM yyyy HH:mm')}">Date</span></li>
+                                    <li><i class="bi bi-calendar-event me-1"></i><span th:text="${#temporals.format(event.date, 'dd MMM yyyy - h:mm a')}">Date</span></li>
                                 </ul>
                                 <div class="mt-auto">
                                     <a th:href="@{'/events/' + ${event.id}}" class="btn btn-warning w-100 fw-semibold">

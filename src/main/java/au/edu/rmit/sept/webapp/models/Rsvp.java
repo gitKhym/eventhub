@@ -3,12 +3,12 @@ package au.edu.rmit.sept.webapp.models;
 import java.time.LocalDateTime;
 
 public class Rsvp {
-    private Long rsvpId;          // matches rsvp_id
-    private Long eventId;         // matches event_id
-    private String attendeeName;  // matches attendee_name
-    private String attendeeEmail; // matches attendee_email
-    private String rsvpStatus;    // matches rsvp_status
-    private LocalDateTime rsvpAt; // matches rsvp_at
+    private Long rsvpId;
+    private Long eventId;
+    private String attendeeName;
+    private String attendeeEmail;
+    private String rsvpStatus;
+    private LocalDateTime rsvpAt;
     private String eventTitle;
 
     public Rsvp() {

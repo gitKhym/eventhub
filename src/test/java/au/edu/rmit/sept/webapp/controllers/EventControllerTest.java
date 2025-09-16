@@ -18,9 +18,11 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.test.web.servlet.MockMvc;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 
 import au.edu.rmit.sept.webapp.models.Event;
 import au.edu.rmit.sept.webapp.services.EventService;
+import au.edu.rmit.sept.webapp.services.FeedbackService;
 import au.edu.rmit.sept.webapp.services.RsvpService;
 
 @SpringBootTest
@@ -35,6 +37,9 @@ public class EventControllerTest {
 
         @MockBean
         private RsvpService rsvpService;
+
+        @MockBean
+        private FeedbackService feedbackService;
 
         private Event testEvent;
         private LocalDateTime testDate;
@@ -360,7 +365,7 @@ public class EventControllerTest {
 
         @Test
         void constructor_shouldInjectDependencies() {
-                EventController controller = new EventController(eventService, rsvpService);
+                EventController controller = new EventController(eventService, rsvpService, feedbackService);
                 // Controller is created successfully if no exceptions thrown
                 assertNotNull(controller);
         }
@@ -468,6 +473,8 @@ public class EventControllerTest {
                                 .andExpect(content().string(containsString("Full event details")))
                                 .andExpect(content().string(containsString("Art Club")))
                                 .andExpect(content().string(containsString("Gallery Hall")))
+                                .andExpect(content().string(containsString("July 15, 2026"))) // Date check
+                                .andExpect(content().string(containsString("7:30 PM"))) // Time check
                                 .andExpect(content().string(containsString("RSVP")))
                                 .andExpect(content().string(containsString("Edit")))
                                 .andExpect(content().string(containsString("Share Event")));
@@ -478,28 +485,52 @@ public class EventControllerTest {
                 Event event = new Event();
                 event.setId(100L);
                 event.setTitle("Edited Event");
+                event.setDate(LocalDateTime.now().plusDays(1));
                 event.setCreatedBy("joy");
 
                 when(eventService.getEventById(100L)).thenReturn(event);
 
-                mockMvc.perform(get("/events/100?edited=true").sessionAttr("username", "joy"))
+                mockMvc.perform(get("/events/100?edited=true").sessionAttr("username",
+                                "joy"))
                                 .andExpect(status().isOk())
                                 .andExpect(content().string(containsString("Event successfully edited")));
         }
 
         @Test
-        void eventDetailsPage_shouldShowUnauthorizedMessageWhenErrorParamPresent() throws Exception {
+        void eventDetailsPage_shouldShowUnauthorizedMessageWhenErrorParamPresent()
+                        throws Exception {
                 Event event = new Event();
-                event.setId(101L);
-                event.setTitle("Unauthorized Access");
-                event.setCreatedBy("someone_else");
+                event.setId(100L);
+                event.setTitle("Edited Event");
+                event.setCreatedBy("joy");
+                event.setDate(LocalDateTime.now().plusDays(1));
 
                 when(eventService.getEventById(101L)).thenReturn(event);
 
-                mockMvc.perform(get("/events/101?error=unauthorized").sessionAttr("username", "joy"))
+                mockMvc.perform(get("/events/101?error=unauthorized").sessionAttr("username",
+                                "joy"))
                                 .andExpect(status().isOk())
                                 .andExpect(content()
                                                 .string(containsString("You are not authorized to edit this event")));
+        }
+
+        @Test
+        void eventDetailsPage_shouldNotShowEditButton_whenUserIsNotCreator() throws Exception {
+                Event event = new Event();
+                event.setId(777L);
+                event.setTitle("Creator Event");
+                event.setDescription("Visible to all");
+                event.setClub("Test Club");
+                event.setLocation("Main Hall");
+                event.setDate(LocalDateTime.of(2026, 10, 10, 12, 0));
+                event.setCreatedBy("creatorUser");
+
+                when(eventService.getEventById(777L)).thenReturn(event);
+
+                mockMvc.perform(get("/events/777").sessionAttr("username", "differentUser"))
+                                .andExpect(status().isOk())
+                                .andExpect(content().string(containsString("Creator Event")))
+                                .andExpect(content().string(not(containsString("/events/777/edit"))));
         }
 
         @Test
