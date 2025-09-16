@@ -22,4 +22,8 @@ public interface RsvpRepository {
 
     public Rsvp updateRsvp(Rsvp rsvp);
 
+    List<Rsvp> findByOrganiser(String organiserUsername);
+
+    List<Rsvp> findByOrganiserAndFilters(String organiserUsername, String q, String status);
+
 }
