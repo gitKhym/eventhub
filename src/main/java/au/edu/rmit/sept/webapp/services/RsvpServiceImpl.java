@@ -43,4 +43,10 @@ public class RsvpServiceImpl implements RsvpService {
         return rsvpRepository.hasUserRsvpedToEvent(email, eventId);
     }
 
+    @Override
+    public List<Rsvp> findByEventId(Long eventId){
+        return rsvpRepository.findByEventId(eventId);
+    }
+
+
 }
