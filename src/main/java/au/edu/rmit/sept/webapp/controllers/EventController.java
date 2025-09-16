@@ -2,6 +2,7 @@ package au.edu.rmit.sept.webapp.controllers;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -188,13 +189,18 @@ public class EventController {
             return "error/event-not-found";
         }
 
-        // Check if user is authorized to edit
         String currentUser = (String) session.getAttribute("username");
         if (!event.getCreatedBy().equals(currentUser)) {
             return "redirect:/events/" + id + "?error=unauthorized";
         }
 
         model.addAttribute("event", event);
+
+        // Add formatted date string for datetime-local input
+        if (event.getDate() != null) {
+            String formattedDate = event.getDate().format(DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm"));
+            model.addAttribute("formattedDate", formattedDate);
+        }
 
         if ("true".equals(showDeleteConfirm)) {
             model.addAttribute("showDeleteConfirmation", true);
