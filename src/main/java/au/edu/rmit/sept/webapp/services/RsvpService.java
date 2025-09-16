@@ -11,6 +11,8 @@ public interface RsvpService {
 
     public Rsvp saveRsvp(Rsvp rsvp);
 
+    List<Rsvp> findByEventId(Long eventId);
+
     public List<Rsvp> getByFilters(String q, String status);
 
     public boolean userHasRsvpedToEvent(String email, Long eventId);
