@@ -24,8 +24,4 @@ public interface EventService {
 
     public List<Event> getUnpublishedEvents(String username);
 
-    public Feedback createAndSaveFeedback(Feedback feedback);
-
-    public boolean userHasSubmittedFeedback(Long eventId, String username);
-
 }

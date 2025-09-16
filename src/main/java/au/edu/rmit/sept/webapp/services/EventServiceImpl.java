@@ -60,14 +60,4 @@ public class EventServiceImpl implements EventService {
         return eventRepository.findUnpublishedEvents(username);
     }
 
-    @Override
-    public Feedback createAndSaveFeedback(Feedback feedback) {
-        return eventRepository.createAndSaveEventFeedback(feedback);
-    }
-
-    @Override
-    public boolean userHasSubmittedFeedback(Long eventId, String username) {
-        return eventRepository.userHasSubmittedFeedback(eventId, username);
-    }
-
 }
