@@ -171,6 +171,20 @@
     </div>
   </section>
 
+  <!-- Organiser Dashboard (Only for logged-in users) -->
+  <section class="py-5" th:if="${session.username != null}">
+    <div class="container events-section">
+      <div class="text-center">
+        <h2 class="h4 fw-bold mb-3">Organiser Dashboard</h2>
+        <a th:href="@{/organiser}" class="btn btn-warning px-5 fw-semibold">
+          View Dashboard
+        </a>
+      </div>
+    </div>
+  </section>
+
+
+
   <!-- Upcoming Events Section (only for logged in users) -->
   <section class="py-5" th:if="${session.username != null}">
     <div class="container events-section">
