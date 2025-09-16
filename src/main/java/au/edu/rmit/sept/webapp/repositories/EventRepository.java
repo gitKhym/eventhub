@@ -23,4 +23,6 @@ public interface EventRepository {
     public List<Event> findUnpublishedEvents(String username);
 
     public Feedback createAndSaveEventFeedback(Feedback feedback);
+
+    public boolean userHasSubmittedFeedback(Long eventId, String username);
 }

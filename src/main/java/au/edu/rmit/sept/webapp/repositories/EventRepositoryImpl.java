@@ -282,6 +282,52 @@ public class EventRepositoryImpl implements EventRepository {
 
     @Override
     public Feedback createAndSaveEventFeedback(Feedback feedback) {
-        return feedback;
+        String sql = """
+                INSERT INTO feedback
+                (event_id, username, comments, rating)
+                VALUES (?, ?, ?, ?)
+                """;
+
+        try (Connection connection = dataSource.getConnection();
+                PreparedStatement statement = connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+
+            statement.setLong(1, feedback.getEventID());
+            statement.setString(2, feedback.getUser());
+            statement.setString(3, feedback.getComments());
+            statement.setInt(4, feedback.getRating());
+
+            int rowsInserted = statement.executeUpdate();
+            if (rowsInserted == 0) {
+                throw new SQLException("Failed to save event feedback: " + feedback);
+            }
+
+            return feedback;
+
+        } catch (SQLException e) {
+            throw new RuntimeException("Error saving event feedback", e);
+        }
+    }
+
+    @Override
+    public boolean userHasSubmittedFeedback(Long eventId, String username) {
+        String sql = "SELECT COUNT(*) FROM feedback WHERE event_id = ? AND username = ?";
+
+        try (Connection connection = dataSource.getConnection();
+                PreparedStatement statement = connection.prepareStatement(sql)) {
+
+            statement.setLong(1, eventId);
+            statement.setString(2, username);
+
+            try (ResultSet rs = statement.executeQuery()) {
+                if (rs.next()) {
+                    return rs.getInt(1) > 0;
+                }
+            }
+
+        } catch (SQLException e) {
+            throw new RuntimeException("Error checking if user has submitted feedback", e);
+        }
+
+        return false;
     }
 }
