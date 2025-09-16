@@ -5,6 +5,8 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.List;
 
 import javax.sql.DataSource;
 
@@ -70,5 +72,75 @@ public class FeedbackRepositoryImpl implements FeedbackRepository {
         }
 
         return false;
+    }
+   
+    @Override
+    public List<Feedback> findByOrganiser(String organiserUsername) {
+        String sql = """
+            SELECT f.event_id, f.user_email, f.comments, f.rating, e.title AS event_title
+            FROM feedback f
+            JOIN events e ON e.event_id = f.event_id
+            WHERE e.created_by = ?
+            ORDER BY f.event_id, f.user_email
+        """;
+        List<Feedback> out = new ArrayList<>();
+        try (Connection c = dataSource.getConnection();
+             PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setString(1, organiserUsername);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) out.add(mapRow(rs));
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException("Error loading organiser feedback", e);
+        }
+        return out;
+    }
+
+   
+    @Override
+    public List<Feedback> findByOrganiserAndFilters(String organiserUsername, String q, Integer rating) {
+        StringBuilder sql = new StringBuilder("""
+            SELECT f.event_id, f.user_email, f.comments, f.rating, e.title AS event_title
+            FROM feedback f
+            JOIN events e ON e.event_id = f.event_id
+            WHERE e.created_by = ?
+        """);
+        List<Object> params = new ArrayList<>();
+        params.add(organiserUsername);
+
+        if (q != null && !q.isBlank()) {
+            sql.append(" AND (LOWER(f.user_email) LIKE ? OR LOWER(f.comments) LIKE ?) ");
+            String like = "%" + q.toLowerCase().trim() + "%";
+            params.add(like);
+            params.add(like);
+        }
+        if (rating != null) {
+            sql.append(" AND f.rating = ? ");
+            params.add(rating);
+        }
+        sql.append(" ORDER BY f.event_id, f.user_email");
+
+        List<Feedback> out = new ArrayList<>();
+        try (Connection c = dataSource.getConnection();
+             PreparedStatement ps = c.prepareStatement(sql.toString())) {
+            for (int i = 0; i < params.size(); i++) ps.setObject(i + 1, params.get(i));
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) out.add(mapRow(rs));
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException("Error filtering organiser feedback", e);
+        }
+        return out;
+    }
+
+ 
+    private Feedback mapRow(ResultSet rs) throws SQLException {
+        Feedback f = new Feedback();
+        f.setEventID(rs.getLong("event_id"));
+        f.setUser(rs.getString("user_email"));     
+        f.setComments(rs.getString("comments"));
+        f.setRating(rs.getInt("rating"));
+        try { f.setEventTitle(rs.getString("event_title")); } catch (SQLException ignore) {}
+        return f;
     }
 }
