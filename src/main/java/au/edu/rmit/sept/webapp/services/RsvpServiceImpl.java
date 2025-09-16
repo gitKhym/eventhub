@@ -64,4 +64,15 @@ public class RsvpServiceImpl implements RsvpService {
         return rsvpRepository.findByEventId(eventId);
     }
 
+
+
+    @Override
+    public List<Rsvp> getByOrganiser(String organiserUsername) {
+        return rsvpRepository.findByOrganiser(organiserUsername);
+    }
+
+    @Override
+    public List<Rsvp> getByOrganiserAndFilters(String organiserUsername, String q, String status) {
+        return rsvpRepository.findByOrganiserAndFilters(organiserUsername, q, status);
+    }
 }
