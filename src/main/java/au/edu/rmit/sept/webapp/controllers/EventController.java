@@ -15,11 +15,11 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
-import au.edu.rmit.sept.webapp.services.EventService;
-import au.edu.rmit.sept.webapp.services.RsvpService;
 import au.edu.rmit.sept.webapp.models.Event;
 import au.edu.rmit.sept.webapp.models.Rsvp;
-import java.time.LocalDateTime;
+import au.edu.rmit.sept.webapp.services.EventService;
+import au.edu.rmit.sept.webapp.services.RsvpService;
+import jakarta.servlet.http.HttpSession;
 
 
 
@@ -41,7 +41,13 @@ public class EventController {
             @RequestParam(required = false) String category,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
             @RequestParam(required = false) String deleted,
-            Model model) {
+            Model model,
+            HttpSession session) {
+
+        // Check if user is logged in
+        if (session.getAttribute("email") == null) {
+            return "redirect:/login";
+        }
 
         List<Event> events = eventService.searchEvents(search, category, date);
 
@@ -118,13 +124,21 @@ public class EventController {
     }
 
     @GetMapping("/events/create")
-    public String newEvent(Model model) {
+    public String newEvent(Model model, HttpSession session) {
+        // Check if user is logged in
+        if (session.getAttribute("email") == null) {
+            return "redirect:/login";
+        }
         model.addAttribute("event", new Event());
         return "events/create";
     }
 
     @PostMapping("/events/create")
-    public String create(@ModelAttribute("event") Event event, BindingResult bindingResult, Model model) {
+    public String create(@ModelAttribute("event") Event event, BindingResult bindingResult, Model model, HttpSession session) {
+        // Check if user is logged in
+        if (session.getAttribute("email") == null) {
+            return "redirect:/login";
+        }
         if (bindingResult.hasErrors()) {
             return "events/create";
         }

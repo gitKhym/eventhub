@@ -32,21 +32,35 @@ public class AuthController {
             @RequestParam String email,
             @RequestParam String password,
             Model model) {
+
+        // Password validation
+        if (!isValidPassword(password)) {
+            model.addAttribute("registrationError",
+                "Password must be at least 8 characters, contain a number, both lower and uppercase letters, and a special character.");
+            return "register/register";
+        }
+
         try (Connection conn = DriverManager.getConnection(JDBC_URL, JDBC_USER, JDBC_PASS)) {
-            // Always register as USER by default
             String insertSQL = "INSERT INTO users (username, email, password, role) VALUES (?, ?, ?, ?)";
             try (PreparedStatement pstmt = conn.prepareStatement(insertSQL)) {
                 pstmt.setString(1, username);
                 pstmt.setString(2, email);
                 pstmt.setString(3, password);
-                pstmt.setString(4, "USER"); 
+                pstmt.setString(4, "USER");
                 pstmt.executeUpdate();
             }
             model.addAttribute("registrationSuccess", "Registration successful!");
         } catch (SQLException e) {
             model.addAttribute("registrationError", "Registration failed: " + e.getMessage());
         }
-        return "register/register"; 
+        return "register/register";
+    }
+
+    // Password validation helper
+    private boolean isValidPassword(String password) {
+        if (password == null) return false;
+        // At least 8 chars, one digit, one lower, one upper, one special char
+        return password.matches("^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[^\\w\\s]).{8,}$");
     }
 
     // Show login page
