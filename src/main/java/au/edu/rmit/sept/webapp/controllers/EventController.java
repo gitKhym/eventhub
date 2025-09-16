@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
 import au.edu.rmit.sept.webapp.services.EventService;
+import au.edu.rmit.sept.webapp.services.FeedbackService;
 import au.edu.rmit.sept.webapp.services.RsvpService;
 import jakarta.servlet.http.HttpSession;
 import au.edu.rmit.sept.webapp.models.Event;
@@ -29,11 +30,13 @@ public class EventController {
 
     private final EventService eventService;
     private final RsvpService rsvpService;
+    private final FeedbackService feedbackService;
 
     @Autowired
-    public EventController(EventService service, RsvpService rsvpService) {
+    public EventController(EventService service, RsvpService rsvpService, FeedbackService feedbackService) {
         this.eventService = service;
         this.rsvpService = rsvpService;
+        this.feedbackService = feedbackService;
     }
 
     @GetMapping("/events")
@@ -99,7 +102,7 @@ public class EventController {
         // Check if user has already submitted feedback
         boolean hasSubmittedFeedback = false;
         if (username != null) {
-            hasSubmittedFeedback = eventService.userHasSubmittedFeedback(id, username);
+            hasSubmittedFeedback = feedbackService.userHasSubmittedFeedback(id, username);
         }
 
         // Add flags to model
@@ -299,7 +302,7 @@ public class EventController {
         }
 
         // Check if user already submitted feedback
-        boolean hasSubmittedFeedback = eventService.userHasSubmittedFeedback(eventId, username);
+        boolean hasSubmittedFeedback = feedbackService.userHasSubmittedFeedback(eventId, username);
         if (hasSubmittedFeedback) {
             model.addAttribute("event", event);
             model.addAttribute("hasSubmittedFeedback", true);
@@ -342,7 +345,7 @@ public class EventController {
         // Save feedback
         feedback.setEventID(eventId);
         feedback.setUser(username);
-        eventService.createAndSaveFeedback(feedback);
+        feedbackService.createAndSaveFeedback(feedback);
 
         return "redirect:/events/" + eventId + "?feedbackSubmitted=true";
     }
