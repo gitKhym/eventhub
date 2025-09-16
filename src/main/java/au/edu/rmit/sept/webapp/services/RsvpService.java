@@ -23,4 +23,8 @@ public interface RsvpService {
 
     public Rsvp updateRsvp(Rsvp rsvp);
 
+    List<Rsvp> getByOrganiser(String organiserUsername);
+
+    List<Rsvp> getByOrganiserAndFilters(String organiserUsername, String q, String status);
+
 }
