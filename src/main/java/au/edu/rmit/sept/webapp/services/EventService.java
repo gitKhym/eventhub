@@ -26,4 +26,6 @@ public interface EventService {
 
     public Feedback createAndSaveFeedback(Feedback feedback);
 
+    public boolean userHasSubmittedFeedback(Long eventId, String username);
+
 }
