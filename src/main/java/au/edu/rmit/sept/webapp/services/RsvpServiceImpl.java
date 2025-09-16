@@ -58,16 +58,10 @@ public class RsvpServiceImpl implements RsvpService {
     public Rsvp updateRsvp(Rsvp rsvp) {
         return rsvpRepository.saveRsvp(rsvp);
     }
-    
-
-    public boolean userHasRsvpedToEvent(String email, Long eventId) {
-        return rsvpRepository.hasUserRsvpedToEvent(email, eventId);
-    }
 
     @Override
-    public List<Rsvp> findByEventId(Long eventId){
+    public List<Rsvp> findByEventId(Long eventId) {
         return rsvpRepository.findByEventId(eventId);
     }
-
 
 }

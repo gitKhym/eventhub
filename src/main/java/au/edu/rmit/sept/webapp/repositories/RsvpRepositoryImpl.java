@@ -182,7 +182,7 @@ public class RsvpRepositoryImpl implements RsvpRepository {
     public boolean existsRsvp(Long eventId, String email) {
         String sql = "SELECT COUNT(*) FROM rsvps WHERE event_id = ? AND attendee_email = ?";
         try (Connection c = source.getConnection();
-            PreparedStatement ps = c.prepareStatement(sql)) {
+                PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setLong(1, eventId);
             ps.setString(2, email);
             try (ResultSet rs = ps.executeQuery()) {
@@ -200,7 +200,7 @@ public class RsvpRepositoryImpl implements RsvpRepository {
     public void deleteRsvp(Long eventId, String email) {
         String sql = "DELETE FROM rsvps WHERE event_id = ? AND attendee_email = ?";
         try (Connection c = source.getConnection();
-            PreparedStatement ps = c.prepareStatement(sql)) {
+                PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setLong(1, eventId);
             ps.setString(2, email);
             ps.executeUpdate();
@@ -212,13 +212,13 @@ public class RsvpRepositoryImpl implements RsvpRepository {
     @Override
     public Rsvp findByEventAndEmail(Long eventId, String email) {
         String sql = """
-                    SELECT r.*, e.title AS event_title
-                    FROM rsvps r
-                    JOIN events e ON e.event_id = r.event_id
-                    WHERE r.event_id = ? AND r.attendee_email = ?
-                    """;
+                SELECT r.*, e.title AS event_title
+                FROM rsvps r
+                JOIN events e ON e.event_id = r.event_id
+                WHERE r.event_id = ? AND r.attendee_email = ?
+                """;
         try (Connection c = source.getConnection();
-            PreparedStatement ps = c.prepareStatement(sql)) {
+                PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setLong(1, eventId);
             ps.setString(2, email);
             try (ResultSet rs = ps.executeQuery()) {
@@ -232,12 +232,12 @@ public class RsvpRepositoryImpl implements RsvpRepository {
     @Override
     public Rsvp updateRsvp(Rsvp rsvp) {
         String sql = """
-                    UPDATE rsvps
-                    SET rsvp_status = ?, rsvp_at = ?
-                    WHERE event_id = ? AND attendee_email = ?
-                    """;
+                UPDATE rsvps
+                SET rsvp_status = ?, rsvp_at = ?
+                WHERE event_id = ? AND attendee_email = ?
+                """;
         try (Connection c = source.getConnection();
-            PreparedStatement ps = c.prepareStatement(sql)) {
+                PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setString(1, rsvp.getRsvpStatus());
             ps.setTimestamp(2, Timestamp.valueOf(rsvp.getRsvpAt()));
             ps.setLong(3, rsvp.getEventId());
@@ -252,30 +252,5 @@ public class RsvpRepositoryImpl implements RsvpRepository {
             throw new RuntimeException("Error updating RSVP for event " + rsvp.getEventId(), e);
         }
     }
-
-    public boolean hasUserRsvpedToEvent(String email, Long eventId) {
-        String sql = """
-                    SELECT COUNT(*) FROM rsvps
-                    WHERE attendee_email = ? AND event_id = ?
-                """;
-
-        try (Connection connection = source.getConnection();
-                PreparedStatement statement = connection.prepareStatement(sql)) {
-
-            statement.setString(1, email);
-            statement.setLong(2, eventId);
-
-            try (ResultSet rs = statement.executeQuery()) {
-                if (rs.next()) {
-                    return rs.getInt(1) > 0;
-                }
-                return false;
-            }
-
-        } catch (SQLException e) {
-            throw new RuntimeException("Error checking RSVP for user " + email + " and event " + eventId, e);
-        }
-    }
-
 
 }

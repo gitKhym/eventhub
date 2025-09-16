@@ -25,7 +25,7 @@ public class FeedbackRepositoryImpl implements FeedbackRepository {
     public Feedback createAndSaveEventFeedback(Feedback feedback) {
         String sql = """
                 INSERT INTO feedback
-                (event_id, username, comments, rating)
+                (event_id, user_email, comments, rating)
                 VALUES (?, ?, ?, ?)
                 """;
 
@@ -50,14 +50,14 @@ public class FeedbackRepositoryImpl implements FeedbackRepository {
     }
 
     @Override
-    public boolean userHasSubmittedFeedback(Long eventId, String username) {
-        String sql = "SELECT COUNT(*) FROM feedback WHERE event_id = ? AND username = ?";
+    public boolean userHasSubmittedFeedback(Long eventId, String userEmail) {
+        String sql = "SELECT COUNT(*) FROM feedback WHERE event_id = ? AND user_email = ?";
 
         try (Connection connection = dataSource.getConnection();
                 PreparedStatement statement = connection.prepareStatement(sql)) {
 
             statement.setLong(1, eventId);
-            statement.setString(2, username);
+            statement.setString(2, userEmail);
 
             try (ResultSet rs = statement.executeQuery()) {
                 if (rs.next()) {

@@ -6,8 +6,6 @@ import java.time.format.DateTimeFormatter;
 import java.util.List;
 
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.MediaType;
-
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -28,7 +26,6 @@ import jakarta.servlet.http.HttpSession;
 import au.edu.rmit.sept.webapp.models.Event;
 import au.edu.rmit.sept.webapp.models.Feedback;
 import au.edu.rmit.sept.webapp.models.Rsvp;
-import java.time.LocalDateTime;
 
 @Controller
 public class EventController {
@@ -91,7 +88,6 @@ public class EventController {
             model.addAttribute("successMessage", "Event successfully edited");
         }
 
-
         String userEmail = (String) session.getAttribute("email");
         boolean hasRsvped = rsvpService.hasUserRsvped(id, userEmail);
         model.addAttribute("hasRsvped", hasRsvped);
@@ -101,25 +97,21 @@ public class EventController {
             model.addAttribute("feedbackSuccessMessage", "Your feedback has been successfully submitted!");
         }
 
-        // Get current user
-        String username = (String) session.getAttribute("username");
-
         // Check if event has passed
         boolean eventHasPassed = event.getDate().isBefore(LocalDateTime.now());
 
         // Check if user has already submitted feedback
         boolean hasSubmittedFeedback = false;
-        if (username != null) {
-            hasSubmittedFeedback = feedbackService.userHasSubmittedFeedback(id, username);
+        if (userEmail != null) {
+            hasSubmittedFeedback = feedbackService.userHasSubmittedFeedback(id, userEmail);
         }
 
         // Add flags to model
-        
+
         model.addAttribute("eventHasPassed", eventHasPassed);
         model.addAttribute("hasSubmittedFeedback", hasSubmittedFeedback);
 
         model.addAttribute("feedback", new Feedback());
-
 
         return "events/eventDetails/event-details";
     }
@@ -301,7 +293,6 @@ public class EventController {
         return "events/unpublishedEvents";
     }
 
-
     @PostMapping("/events/{id}/rsvp/cancel")
     public String cancelRsvp(@PathVariable Long id, HttpSession session, Model model) {
         String userEmail = (String) session.getAttribute("email");
@@ -311,7 +302,7 @@ public class EventController {
 
         rsvpService.cancelRsvp(id, userEmail);
 
-        return "redirect:/events/" + id + "?edited=true"; 
+        return "redirect:/events/" + id + "?edited=true";
     }
 
     @GetMapping("/events/{id}/rsvp")
@@ -338,9 +329,9 @@ public class EventController {
 
     @PostMapping("/events/{id}/rsvp/update")
     public String updateRsvp(@PathVariable("id") Long id,
-                            @RequestParam("status") String status,
-                            HttpSession session,
-                            Model model) {
+            @RequestParam("status") String status,
+            HttpSession session,
+            Model model) {
 
         String userEmail = (String) session.getAttribute("email");
         if (userEmail == null) {
@@ -358,7 +349,7 @@ public class EventController {
         rsvpService.updateRsvp(existingRsvp);
 
         return "redirect:/events/" + id;
-      
+
     }
 
     @PostMapping("/events/{id}/feedback")
@@ -375,13 +366,13 @@ public class EventController {
             return "error/event-not-found";
         }
 
-        String username = (String) session.getAttribute("username");
-        if (username == null || username.isBlank()) {
+        String userEmail = (String) session.getAttribute("email");
+        if (userEmail == null || userEmail.isBlank()) {
             return "redirect:/events/" + eventId + "?error=unauthorized";
         }
 
         // Check if user already submitted feedback
-        boolean hasSubmittedFeedback = feedbackService.userHasSubmittedFeedback(eventId, username);
+        boolean hasSubmittedFeedback = feedbackService.userHasSubmittedFeedback(eventId, userEmail);
         if (hasSubmittedFeedback) {
             model.addAttribute("event", event);
             model.addAttribute("hasSubmittedFeedback", true);
@@ -389,7 +380,7 @@ public class EventController {
             model.addAttribute("feedback", new Feedback());
 
             // Add other required model attributes for the view
-            boolean hasRsvped = rsvpService.userHasRsvpedToEvent(username, eventId);
+            boolean hasRsvped = rsvpService.hasUserRsvped(eventId, userEmail);
             boolean eventHasPassed = event.getDate().isBefore(LocalDateTime.now());
             model.addAttribute("hasRsvped", hasRsvped);
             model.addAttribute("eventHasPassed", eventHasPassed);
@@ -413,7 +404,7 @@ public class EventController {
             model.addAttribute("showFeedbackForm", true); // Add this flag
 
             // Add other required model attributes for the view
-            boolean hasRsvped = rsvpService.userHasRsvpedToEvent(username, eventId);
+            boolean hasRsvped = rsvpService.hasUserRsvped(eventId, userEmail);
             boolean eventHasPassed = event.getDate().isBefore(LocalDateTime.now());
             model.addAttribute("hasRsvped", hasRsvped);
             model.addAttribute("eventHasPassed", eventHasPassed);
@@ -423,18 +414,17 @@ public class EventController {
 
         // Save feedback
         feedback.setEventID(eventId);
-        feedback.setUser(username);
+        feedback.setUser(userEmail);
         feedbackService.createAndSaveFeedback(feedback);
 
         return "redirect:/events/" + eventId + "?feedbackSubmitted=true";
     }
 
-
     @GetMapping("/events/{id}/rsvps/export")
     public ResponseEntity<byte[]> exportRsvpsCsv(@PathVariable("id") Long id, HttpSession session) {
         Event event = eventService.getEventById(id);
         if (event == null) {
-           
+
             byte[] body = ("Event " + id + " not found").getBytes(java.nio.charset.StandardCharsets.UTF_8);
             return ResponseEntity.status(404)
                     .header(HttpHeaders.CONTENT_TYPE, "text/plain; charset=UTF-8")
@@ -443,29 +433,28 @@ public class EventController {
 
         String currentUser = (String) session.getAttribute("username");
         if (currentUser == null || !currentUser.equals(event.getCreatedBy())) {
-            
+
             return ResponseEntity.status(302)
                     .header(HttpHeaders.LOCATION, "/events/" + id + "?error=unauthorized")
                     .build();
         }
 
-        
-        List<Rsvp> rsvps = rsvpService.findByEventId(id); 
+        List<Rsvp> rsvps = rsvpService.findByEventId(id);
 
         StringBuilder csv = new StringBuilder();
         csv.append("Name,Email,Status,RSVP At\n");
         var dtf = java.time.format.DateTimeFormatter.ISO_LOCAL_DATE_TIME;
 
         for (Rsvp r : rsvps) {
-            String name   = csvSafe(r.getAttendeeName());
-            String email  = csvSafe(r.getAttendeeEmail());
+            String name = csvSafe(r.getAttendeeName());
+            String email = csvSafe(r.getAttendeeEmail());
             String status = csvSafe(r.getRsvpStatus());
-            String at     = (r.getRsvpAt() == null) ? "" : csvSafe(r.getRsvpAt().format(dtf));
+            String at = (r.getRsvpAt() == null) ? "" : csvSafe(r.getRsvpAt().format(dtf));
 
             csv.append(name).append(",")
-               .append(email).append(",")
-               .append(status).append(",")
-               .append(at).append("\n");
+                    .append(email).append(",")
+                    .append(status).append(",")
+                    .append(at).append("\n");
         }
 
         byte[] bytes = csv.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
@@ -476,9 +465,9 @@ public class EventController {
                 .body(bytes);
     }
 
-    
     private static String csvSafe(String s) {
-        if (s == null) return "";
+        if (s == null)
+            return "";
         if (!s.isEmpty()) {
             char c = s.charAt(0);
             if (c == '=' || c == '+' || c == '-' || c == '@') {

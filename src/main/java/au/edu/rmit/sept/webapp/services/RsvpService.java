@@ -15,12 +15,12 @@ public interface RsvpService {
 
     public List<Rsvp> getByFilters(String q, String status);
 
-
     public boolean hasUserRsvped(Long eventId, String email);
-    public void cancelRsvp(Long eventId, String email);
-    public Rsvp getRsvpByEventAndEmail(Long eventId, String email);
-    public Rsvp updateRsvp(Rsvp rsvp);
 
-    public boolean userHasRsvpedToEvent(String email, Long eventId);
+    public void cancelRsvp(Long eventId, String email);
+
+    public Rsvp getRsvpByEventAndEmail(Long eventId, String email);
+
+    public Rsvp updateRsvp(Rsvp rsvp);
 
 }
