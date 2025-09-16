@@ -27,6 +27,21 @@
         ></button>
       </div>
 
+      <!-- Success Message if feedback has been submitted -->
+      <div
+        th:if="${feedbackSuccessMessage}"
+        class="alert alert-success alert-dismissible fade show mb-3"
+        role="alert"
+      >
+        <i class="bi bi-check-circle me-2"></i>
+        <span th:text="${feedbackSuccessMessage}">Feedback Success message</span>
+        <button
+          type="button"
+          class="btn-close"
+          data-bs-dismiss="alert"
+        ></button>
+      </div>
+
       <!-- Error Message for unauthorized access -->
       <div
         th:if="${param.error != null and param.error[0] == 'unauthorized'}"
@@ -35,6 +50,21 @@
       >
         <i class="bi bi-exclamation-triangle me-2"></i>
         <span>You are not authorized to edit this event.</span>
+        <button
+          type="button"
+          class="btn-close"
+          data-bs-dismiss="alert"
+        ></button>
+      </div>
+
+      <!-- Error Message if user already submitted feedback -->
+      <div
+        th:if="${feedbackError}"
+        class="alert alert-warning alert-dismissible fade show mb-3"
+        role="alert"
+      >
+        <i class="bi bi-info-circle me-2"></i>
+        <span th:text="${feedbackError}">Feedback error message</span>
         <button
           type="button"
           class="btn-close"
@@ -80,9 +110,17 @@
             Edit
           </button>
 
-          <!-- Only show Edit button if current user has RSVP'd to the event, and 
-           event date has passed -->
-          <button class="btn">Give Feedback </button>
+          <!-- Give Feedback button - show different text if already submitted -->
+          <button 
+            class="btn" 
+            type="button" 
+            data-bs-toggle="collapse" 
+            data-bs-target="#feedbackFormSection" 
+            aria-expanded="false" 
+            aria-controls="feedbackFormSection"
+            >
+            Give Feedback
+          </button>
 
         </div>
 
@@ -93,6 +131,70 @@
         >
           Share Event
         </button>
+      </div>
+
+      <!-- Feedback form -->
+      <div class="collapse mt-4" th:classappend="${showFeedbackForm} ? 'show' : ''" id="feedbackFormSection">
+        <div class="card card-body">
+          
+          <!-- Show message if user already submitted feedback -->
+          <div th:if="${hasSubmittedFeedback}">
+            <div class="alert alert-info" role="alert">
+              <i class="bi bi-info-circle me-2"></i>
+              <strong>You have already submitted feedback for this event.</strong>
+            </div>
+          </div>
+          
+          <!-- Show form only if user hasn't submitted feedback -->
+          <div th:unless="${hasSubmittedFeedback}">
+            <h4>Give Feedback</h4>
+            <p>Tell us what you thought!</p>
+            <form th:action="@{'/events/' + ${event.id} + '/feedback'}" 
+                  th:object="${feedback}" 
+                  method="post" 
+                  class="needs-validation" 
+                  novalidate>
+              
+              <div class="mb-3">
+                <textarea 
+                  th:field="*{comments}"
+                  class="form-control" 
+                  th:classappend="${#fields.hasErrors('comments')} ? 'is-invalid' : ''"
+                  rows="4" 
+                  placeholder="Your feedback...">
+                </textarea>
+                <div th:if="${#fields.hasErrors('comments')}" class="invalid-feedback">
+                  <span th:errors="*{comments}">Comments error</span>
+                </div>
+              </div>
+              
+              <div class="mb-3">
+                <label for="stars" class="form-label d-block mb-2">Stars</label>
+                <div class="star-rating">
+                  <input type="radio" id="star5" th:field="*{rating}" value="5"/>
+                  <label for="star5" title="5 stars"></label>
+
+                  <input type="radio" id="star4" th:field="*{rating}" value="4" />
+                  <label for="star4" title="4 stars"></label>
+
+                  <input type="radio" id="star3" th:field="*{rating}" value="3" />
+                  <label for="star3" title="3 stars"></label>
+
+                  <input type="radio" id="star2" th:field="*{rating}" value="2" />
+                  <label for="star2" title="2 stars"></label>
+
+                  <input type="radio" id="star1" th:field="*{rating}" value="1" />
+                  <label for="star1" title="1 star"></label>
+                </div>
+                <div th:if="${#fields.hasErrors('rating')}" class="text-danger small mt-1">
+                  <span th:errors="*{rating}">Rating error</span>
+                </div>
+              </div>
+              
+              <button type="submit" class="btn btn-warning">Submit Feedback</button>
+            </form>
+          </div>
+        </div>
       </div>
 
       <div class="map-container">
