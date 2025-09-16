@@ -6,6 +6,8 @@ public class Feedback {
     private int rating;
     private String comments;
 
+    private String eventTitle;
+
     public Feedback() {
 
     }
@@ -15,6 +17,8 @@ public class Feedback {
         this.eventID = eventID;
         this.rating = rating;
         this.comments = comments;
+
+        
     }
 
     // Getters
@@ -32,6 +36,14 @@ public class Feedback {
 
     public String getComments() {
         return this.comments;
+    }
+
+    public String getEventTitle() {
+        return eventTitle;
+    }
+
+    public void setEventTitle(String eventTitle) {
+        this.eventTitle = eventTitle;
     }
 
     // Setters
