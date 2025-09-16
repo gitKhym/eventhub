@@ -179,4 +179,78 @@ public class RsvpRepositoryImpl implements RsvpRepository {
         return rsvp;
     }
 
+    @Override
+    public boolean existsRsvp(Long eventId, String email) {
+        String sql = "SELECT COUNT(*) FROM rsvps WHERE event_id = ? AND attendee_email = ?";
+        try (Connection c = source.getConnection();
+            PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setLong(1, eventId);
+            ps.setString(2, email);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return rs.getInt(1) > 0;
+                }
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException("Error checking RSVP for event " + eventId, e);
+        }
+        return false;
+    }
+
+    @Override
+    public void deleteRsvp(Long eventId, String email) {
+        String sql = "DELETE FROM rsvps WHERE event_id = ? AND attendee_email = ?";
+        try (Connection c = source.getConnection();
+            PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setLong(1, eventId);
+            ps.setString(2, email);
+            ps.executeUpdate();
+        } catch (SQLException e) {
+            throw new RuntimeException("Error deleting RSVP for event " + eventId, e);
+        }
+    }
+
+    @Override
+    public Rsvp findByEventAndEmail(Long eventId, String email) {
+        String sql = """
+                    SELECT r.*, e.title AS event_title
+                    FROM rsvps r
+                    JOIN events e ON e.event_id = r.event_id
+                    WHERE r.event_id = ? AND r.attendee_email = ?
+                    """;
+        try (Connection c = source.getConnection();
+            PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setLong(1, eventId);
+            ps.setString(2, email);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? mapResultSetToRsvp(rs) : null;
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException("Error finding RSVP for event " + eventId, e);
+        }
+    }
+
+    @Override
+    public Rsvp updateRsvp(Rsvp rsvp) {
+        String sql = """
+                    UPDATE rsvps
+                    SET rsvp_status = ?, rsvp_at = ?
+                    WHERE event_id = ? AND attendee_email = ?
+                    """;
+        try (Connection c = source.getConnection();
+            PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setString(1, rsvp.getRsvpStatus());
+            ps.setTimestamp(2, Timestamp.valueOf(rsvp.getRsvpAt()));
+            ps.setLong(3, rsvp.getEventId());
+            ps.setString(4, rsvp.getAttendeeEmail());
+
+            int updated = ps.executeUpdate();
+            if (updated == 0) {
+                throw new SQLException("No RSVP found to update for event " + rsvp.getEventId());
+            }
+            return rsvp;
+        } catch (SQLException e) {
+            throw new RuntimeException("Error updating RSVP for event " + rsvp.getEventId(), e);
+        }
+    }
 }

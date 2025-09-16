@@ -13,4 +13,12 @@ public interface RsvpRepository {
     public List<Rsvp> findByEventId(Long eventId);
 
     public List<Rsvp> findByFilters(String q, String status);
+
+    public boolean existsRsvp(Long eventId, String email);
+
+    public void deleteRsvp(Long eventId, String email);
+
+    public Rsvp findByEventAndEmail(Long eventId, String email);
+    
+    public Rsvp updateRsvp(Rsvp rsvp);
 }
