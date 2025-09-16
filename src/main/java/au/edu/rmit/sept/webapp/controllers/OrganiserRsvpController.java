@@ -26,6 +26,16 @@ public class OrganiserRsvpController {
         this.feedbackService = feedbackService;
     }
 
+    @GetMapping({ "", "/" })
+    public String organiserHome(HttpSession session, Model model) {
+        String organiser = (String) session.getAttribute("username");
+        if (organiser == null || organiser.isBlank()) {
+            return "redirect:/login";
+        }
+        model.addAttribute("organiser", organiser); 
+        return "organiser/index";
+    }
+
     @GetMapping("/rsvps")
     public String rsvpDashboard(
             @RequestParam(value = "q", required = false) String q,
