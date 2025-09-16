@@ -68,8 +68,8 @@
       </span>
       <span>
         <i class="bi bi-calendar-event"></i>
-        <span th:text="${#temporals.format(event.date, 'MMMM dd, yyyy')}"
-          >Date</span
+        <span th:text="${#temporals.format(event.date, 'MMMM dd, yyyy - h:mm a')}"
+          >Date and Time</span
         >
       </span>
     </div>

@@ -473,6 +473,8 @@ public class EventControllerTest {
                                 .andExpect(content().string(containsString("Full event details")))
                                 .andExpect(content().string(containsString("Art Club")))
                                 .andExpect(content().string(containsString("Gallery Hall")))
+                                .andExpect(content().string(containsString("July 15, 2026"))) // Date check
+                                .andExpect(content().string(containsString("7:30 PM"))) // Time check
                                 .andExpect(content().string(containsString("RSVP")))
                                 .andExpect(content().string(containsString("Edit")))
                                 .andExpect(content().string(containsString("Share Event")));
