@@ -5,8 +5,13 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
@@ -350,4 +355,64 @@ public class EventController {
         return "redirect:/events/" + eventId + "?feedbackSubmitted=true";
     }
 
+
+    @GetMapping("/events/{id}/rsvps/export")
+    public ResponseEntity<byte[]> exportRsvpsCsv(@PathVariable("id") Long id, HttpSession session) {
+        Event event = eventService.getEventById(id);
+        if (event == null) {
+           
+            byte[] body = ("Event " + id + " not found").getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            return ResponseEntity.status(404)
+                    .header(HttpHeaders.CONTENT_TYPE, "text/plain; charset=UTF-8")
+                    .body(body);
+        }
+
+        String currentUser = (String) session.getAttribute("username");
+        if (currentUser == null || !currentUser.equals(event.getCreatedBy())) {
+            
+            return ResponseEntity.status(302)
+                    .header(HttpHeaders.LOCATION, "/events/" + id + "?error=unauthorized")
+                    .build();
+        }
+
+        
+        List<Rsvp> rsvps = rsvpService.findByEventId(id); 
+
+        StringBuilder csv = new StringBuilder();
+        csv.append("Name,Email,Status,RSVP At\n");
+        var dtf = java.time.format.DateTimeFormatter.ISO_LOCAL_DATE_TIME;
+
+        for (Rsvp r : rsvps) {
+            String name   = csvSafe(r.getAttendeeName());
+            String email  = csvSafe(r.getAttendeeEmail());
+            String status = csvSafe(r.getRsvpStatus());
+            String at     = (r.getRsvpAt() == null) ? "" : csvSafe(r.getRsvpAt().format(dtf));
+
+            csv.append(name).append(",")
+               .append(email).append(",")
+               .append(status).append(",")
+               .append(at).append("\n");
+        }
+
+        byte[] bytes = csv.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"event-" + id + "-rsvps.csv\"")
+                .header(HttpHeaders.CONTENT_TYPE, "text/csv; charset=UTF-8")
+                .body(bytes);
+    }
+
+    
+    private static String csvSafe(String s) {
+        if (s == null) return "";
+        if (!s.isEmpty()) {
+            char c = s.charAt(0);
+            if (c == '=' || c == '+' || c == '-' || c == '@') {
+                s = "'" + s;
+            }
+        }
+        String v = s.replace("\"", "\"\"");
+        boolean quote = v.contains(",") || v.contains("\"") || v.contains("\n") || v.contains("\r");
+        return quote ? "\"" + v + "\"" : v;
+    }
 }
