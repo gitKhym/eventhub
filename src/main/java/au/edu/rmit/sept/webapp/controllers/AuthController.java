@@ -44,8 +44,12 @@ public class AuthController {
             }
             model.addAttribute("registrationSuccess", "Registration successful!");
         } catch (SQLException e) {
-            model.addAttribute("registrationError", "Registration failed: " + e.getMessage());
+        if (e.getMessage().contains("PRIMARY_KEY") || e.getMessage().contains("Unique index")) {
+            model.addAttribute("registrationError", "Username or email already exists.");
+        } else {
+            model.addAttribute("registrationError", "Registration failed. Please try again later.");
         }
+    }
         return "register/register"; 
     }
 
@@ -65,7 +69,7 @@ public class AuthController {
 
         String sql = "SELECT * FROM users WHERE email = ? AND password = ?";
         try (Connection conn = DriverManager.getConnection(JDBC_URL, JDBC_USER, JDBC_PASS);
-             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            PreparedStatement pstmt = conn.prepareStatement(sql)) {
             pstmt.setString(1, email);
             pstmt.setString(2, password);
             try (ResultSet rs = pstmt.executeQuery()) {
