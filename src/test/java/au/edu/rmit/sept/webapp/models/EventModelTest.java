@@ -18,7 +18,7 @@ public class EventModelTest {
         testDate = LocalDateTime.of(2024, 12, 25, 14, 30);
     }
 
-    // Acceptance Criteria 2: Event should have empty fields for all variables
+    // Acceptance Criteria: Event should have empty fields for all variables
     // (title, description, date/time, location, category)
     @Test
     void newEvent_shouldHaveEmptyFields() {
@@ -32,10 +32,10 @@ public class EventModelTest {
         assertNull(newEvent.getCategory());
         assertNull(newEvent.getDate());
         assertNull(newEvent.getCreatedBy());
-        assertFalse(newEvent.getPublished()); // Should default to false
+        assertFalse(newEvent.getPublished());
     }
 
-    // Acceptance Criteria 4: Event should contain all mandatory fields (title,
+    // Acceptance Criteria: Event should contain all mandatory fields (title,
     // description, date/time, location, category)
     @Test
     void event_shouldStoreMandatoryFields() {
@@ -52,7 +52,7 @@ public class EventModelTest {
         assertEquals("Cultural", event.getCategory());
     }
 
-    // Acceptance Criteria 1: Event should support publish functionality
+    // Acceptance Criteria: Event should support publish functionality
     @Test
     void event_shouldSupportPublishCheckbox() {
         assertFalse(event.getPublished()); // Default unpublished
