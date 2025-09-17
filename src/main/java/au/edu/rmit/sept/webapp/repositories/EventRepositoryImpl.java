@@ -102,7 +102,7 @@ public class EventRepositoryImpl implements EventRepository {
         StringBuilder sql = new StringBuilder("SELECT * FROM events WHERE published = TRUE");
         List<Object> params = new ArrayList<>();
 
-        if (keyword != null && keyword.trim().length() >= 3) {
+        if (keyword != null && !keyword.trim().isEmpty()) {
             sql.append(" AND (LOWER(title) LIKE ? OR LOWER(event_description) LIKE ? OR LOWER(club) LIKE ?)");
             String pattern = "%" + keyword.toLowerCase() + "%";
             params.add(pattern);

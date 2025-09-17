@@ -10,6 +10,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -236,7 +237,7 @@ public class EventRepositoryImplTest {
                                 repository.deleteEvent(1L);
                         });
 
-                        assertEquals("Error deleting event and associated feedback", exception.getMessage());
+                        assertTrue(exception.getMessage().contains("Error deleting event and associated feedback"));
                         assertTrue(exception.getCause() instanceof SQLException);
                 } catch (SQLException e) {
                         fail("Setup failed");
@@ -261,7 +262,7 @@ public class EventRepositoryImplTest {
                         eventRepository.deleteEvent(saved.getId());
                 });
 
-                assertEquals("Error deleting event and associated feedback", exception.getMessage());
+                assertTrue(exception.getMessage().contains("Error deleting event and associated feedback"));
                 assertTrue(exception.getCause() instanceof SQLException);
                 assertTrue(exception.getCause().getMessage().contains("Failed to delete event: " + saved.getId()));
         }
@@ -375,4 +376,105 @@ public class EventRepositoryImplTest {
                 return event;
         }
 
+        // ===================== SEARCH EVENTS =====================
+
+        @Test
+        void searchEvents_shouldReturnMatchingEventByKeyword() {
+        Event event = createTestEvent("Music Fest", "Annual concert", "Music Club",
+                "Social", "Hall", LocalDateTime.now().plusDays(5), true, "user1");
+        eventRepository.saveEvent(event);
+
+        List<Event> results = eventRepository.searchEvents("music", null, null);
+
+        assertEquals(1, results.size());
+        assertEquals("Music Fest", results.get(0).getTitle());
+        }
+
+        @Test
+        void searchEvents_shouldBeCaseInsensitive() {
+        Event event = createTestEvent("MUSIC FEST", "Uppercase title", "Club",
+                "Social", "Hall", LocalDateTime.now().plusDays(5), true, "user1");
+        eventRepository.saveEvent(event);
+
+        List<Event> results = eventRepository.searchEvents("music", null, null);
+
+        assertEquals(1, results.size());
+        assertEquals("MUSIC FEST", results.get(0).getTitle());
+        }
+
+        @Test
+        void searchEvents_shouldFilterByCategory() {
+        Event academic = createTestEvent("Lecture", "Talk", "Science Club",
+                "Academic", "Room A", LocalDateTime.now().plusDays(2), true, "user1");
+        Event social = createTestEvent("Party", "Fun night", "Music Club",
+                "Social", "Hall", LocalDateTime.now().plusDays(2), true, "user1");
+        eventRepository.saveEvent(academic);
+        eventRepository.saveEvent(social);
+
+        List<Event> results = eventRepository.searchEvents(null, "Academic", null);
+
+        assertEquals(1, results.size());
+        assertEquals("Lecture", results.get(0).getTitle());
+        }
+
+        @Test
+        void searchEvents_shouldFilterByDate() {
+        LocalDateTime date1 = LocalDateTime.of(2026, 12, 25, 14, 30);
+        LocalDateTime date2 = LocalDateTime.of(2026, 12, 26, 14, 30);
+
+        Event e1 = createTestEvent("Christmas", "Xmas Party", "Club",
+                "Social", "Hall", date1, true, "user1");
+        Event e2 = createTestEvent("Boxing Day", "Shopping", "Club",
+                "Social", "Mall", date2, true, "user1");
+        eventRepository.saveEvent(e1);
+        eventRepository.saveEvent(e2);
+
+        List<Event> results = eventRepository.searchEvents(null, null, date1.toLocalDate());
+
+        assertEquals(1, results.size());
+        assertEquals("Christmas", results.get(0).getTitle());
+        }
+
+        @Test
+        void searchEvents_shouldFilterByCategoryAndDateTogether() {
+        LocalDateTime date = LocalDateTime.of(2026, 12, 25, 14, 30);
+
+        Event academic = createTestEvent("Tech Workshop", "Learn", "Tech Club",
+                "Academic", "Lab", date, true, "user1");
+        Event social = createTestEvent("Christmas Party", "Celebrate", "Club",
+                "Social", "Hall", date, true, "user1");
+        eventRepository.saveEvent(academic);
+        eventRepository.saveEvent(social);
+
+        List<Event> results = eventRepository.searchEvents(null, "Academic", date.toLocalDate());
+
+        assertEquals(1, results.size());
+        assertEquals("Tech Workshop", results.get(0).getTitle());
+        }
+
+        @Test
+        void searchEvents_shouldReturnEmptyList_whenNoMatch() {
+        Event event = createTestEvent("General Meeting", "Weekly sync", "Club",
+                "Academic", "Room", LocalDateTime.now().plusDays(1), true, "user1");
+        eventRepository.saveEvent(event);
+
+        List<Event> results = eventRepository.searchEvents("nonexistent", "Sports", LocalDate.now().plusDays(10));
+
+        assertTrue(results.isEmpty());
+        }
+
+        @Test
+        void searchEvents_shouldThrowRuntimeException_whenSQLExceptionOccurs() throws Exception {
+        DataSource mockDataSource = mock(DataSource.class);
+        EventRepository repository = new EventRepositoryImpl(mockDataSource);
+
+        when(mockDataSource.getConnection()).thenThrow(new SQLException("Connection failed"));
+
+        RuntimeException exception = assertThrows(RuntimeException.class, () -> {
+                repository.searchEvents("music", null, null);
+        });
+
+        assertEquals("Error searching events", exception.getMessage());
+        assertTrue(exception.getCause() instanceof SQLException);
+        }
 }

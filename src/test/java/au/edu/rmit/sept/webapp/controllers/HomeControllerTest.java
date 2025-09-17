@@ -2,6 +2,7 @@ package au.edu.rmit.sept.webapp.controllers;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -200,5 +201,32 @@ public class HomeControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Single Event")))
                 .andExpect(content().string(containsString("Create More Events...")));
+    }
+
+    @Test
+    void homePage_shouldContainNavigationLinks() throws Exception {
+        when(eventService.getAllEvents()).thenReturn(List.of());
+
+        mockMvc.perform(get("/"))
+            .andExpect(status().isOk())
+            .andExpect(content().string(containsString("/events")))
+            .andExpect(content().string(containsString("/events/create")));
+    }
+
+    @Test
+    void homePage_shouldDisplayUpcomingEventsFromService() throws Exception {
+        Event upcoming = new Event();
+        upcoming.setId(10L);
+        upcoming.setTitle("Upcoming Gala");
+        upcoming.setCreatedBy("admin");
+
+        when(eventService.getAllEvents())
+            .thenReturn(List.of(upcoming));
+
+        mockMvc.perform(get("/")
+                .sessionAttr("username", "testuser"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("welcome/welcome"))
+                .andExpect(content().string(containsString("Upcoming Gala")));
     }
 }

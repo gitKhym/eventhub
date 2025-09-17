@@ -118,7 +118,7 @@ public class RsvpRepositoryImplTest {
     }
 
     private Rsvp insertRsvp(long eventId, String name, String email, String status, LocalDateTime at) {       
-         try (var con = source.getConnection();
+        try (var con = source.getConnection();
                 var ps = con.prepareStatement(
                         "MERGE INTO users (username, email, password, role) KEY(username) VALUES (?, ?, ?, 'USER')")) {
             ps.setString(1, name);

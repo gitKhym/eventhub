@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Comparator;
 
 import org.springframework.http.HttpHeaders;
 
@@ -49,16 +50,18 @@ public class EventController {
             @RequestParam(required = false) String deleted,
             Model model) {
 
-        List<Event> events = eventService.searchEvents(search, category, date);
+        List<Event> events = eventService.searchEvents(search, category, date)
+    .stream()
+    .filter(e -> e.getDate().isAfter(LocalDateTime.now()))
+    .sorted(Comparator.comparing(Event::getDate))
+    .toList();
+
+model.addAttribute("events", events);
 
         model.addAttribute("events", events);
         model.addAttribute("paramSearch", search);
         model.addAttribute("paramCategory", category);
         model.addAttribute("paramDate", date);
-
-        if (search != null && !search.isBlank() && search.trim().length() < 3) {
-            model.addAttribute("shortKeywordWarning", true);
-        }
 
         // Add success message if coming from delete
         if ("true".equals(deleted)) {

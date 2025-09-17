@@ -174,4 +174,44 @@ public class EventServiceImplTest {
         event.setCreatedBy(createdBy);
         return event;
     }
+
+    // Acceptance Criteria: Should delegate to repository when searching
+    @Test
+    void searchEvents_shouldReturnResultsFromRepository() {
+        Event e = createTestEvent("Music Fest", "desc", "Club", "Social", "Hall",
+                testDate, true, "user1");
+        when(eventRepository.searchEvents("music", null, null)).thenReturn(List.of(e));
+
+        List<Event> results = eventService.searchEvents("music", null, null);
+
+        assertEquals(1, results.size());
+        assertEquals("Music Fest", results.get(0).getTitle());
+        verify(eventRepository).searchEvents("music", null, null);
+    }
+
+    // Acceptance Criteria: Should return empty list when no events match
+    @Test
+    void searchEvents_shouldReturnEmptyList_whenNoMatch() {
+        when(eventRepository.searchEvents("unknown", null, null)).thenReturn(List.of());
+
+        List<Event> results = eventService.searchEvents("unknown", null, null);
+
+        assertTrue(results.isEmpty());
+        verify(eventRepository).searchEvents("unknown", null, null);
+    }
+
+    // Acceptance Criteria: Should apply category and date filters
+    @Test
+    void searchEvents_shouldApplyCategoryAndDateFilters() {
+        Event e = createTestEvent("Tech Workshop", "desc", "Tech Club", "Academic",
+                "Lab", testDate, true, "user1");
+        when(eventRepository.searchEvents(null, "Academic", testDate.toLocalDate()))
+                .thenReturn(List.of(e));
+
+        List<Event> results = eventService.searchEvents(null, "Academic", testDate.toLocalDate());
+
+        assertEquals(1, results.size());
+        assertEquals("Tech Workshop", results.get(0).getTitle());
+        verify(eventRepository).searchEvents(null, "Academic", testDate.toLocalDate());
+    }
 }

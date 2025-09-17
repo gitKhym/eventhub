@@ -591,4 +591,134 @@ public class EventControllerTest {
                 event.setCreatedBy(createdBy);
                 return event;
         }
+
+        // ===================== EVENT LISTING =====================
+
+        // Acceptance Criteria: Should show only future events, sorted ascending
+        @Test
+        void eventsPage_shouldShowOnlyFutureEvents_sortedAscending() throws Exception {
+        Event pastEvent = createTestEvent("Past", "desc", "Club", "Academic",
+                "Loc", LocalDateTime.now().minusDays(1), true, "user");
+        Event future1 = createTestEvent("Future1", "desc", "Club", "Academic",
+                "Loc", LocalDateTime.now().plusDays(1), true, "user");
+        Event future2 = createTestEvent("Future2", "desc", "Club", "Academic",
+                "Loc", LocalDateTime.now().plusDays(2), true, "user");
+
+        when(eventService.searchEvents(null, null, null))
+                .thenReturn(List.of(pastEvent, future2, future1));
+
+        mockMvc.perform(get("/events"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("events/events"))
+                .andExpect(content().string(not(containsString("Past"))))
+                .andExpect(content().string(containsString("Future1")))
+                .andExpect(content().string(containsString("Future2")));
+        }
+
+        // ===================== SEARCH =====================
+
+       // Acceptance Criteria: Should return results when keyword matches
+        @Test
+        void eventsPage_shouldShowResults_whenSearchKeywordMatches() throws Exception {
+        Event musicEvent = createTestEvent("Music Fest", "desc", "Club", "Social",
+                "Hall", LocalDateTime.now().plusDays(5), true, "user");
+
+        when(eventService.searchEvents(anyString(), isNull(), isNull()))
+                .thenReturn(List.of(musicEvent));
+
+        mockMvc.perform(get("/events").param("search", "Music"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("events/events"))
+                .andExpect(content().string(containsString("Music Fest")));
+        }
+
+        // Acceptance Criteria: Should show "No results found" when keyword does not match
+        @Test
+        void eventsPage_shouldShowNoResultsMessage_whenKeywordDoesNotMatch() throws Exception {
+        when(eventService.searchEvents("unknown", null, null)).thenReturn(List.of());
+
+        mockMvc.perform(get("/events").param("search", "unknown"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("No results found")));
+        }
+
+        // ===================== FILTERING =====================
+
+        // Acceptance Criteria: Should filter events by category
+        @Test
+        void eventsPage_shouldFilterByCategory() throws Exception {
+        Event sportsEvent = createTestEvent("Soccer Match", "desc", "Sports Club", "Sports",
+                "Stadium", LocalDateTime.now().plusDays(3), true, "user");
+
+        when(eventService.searchEvents(null, "Sports", null)).thenReturn(List.of(sportsEvent));
+
+        mockMvc.perform(get("/events").param("category", "Sports"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Soccer Match")));
+        }
+
+        // Acceptance Criteria: Should filter events by date
+        @Test
+        void eventsPage_shouldFilterByDate() throws Exception {
+        LocalDateTime targetDate = LocalDateTime.of(2026, 12, 25, 14, 30);
+        Event christmas = createTestEvent("Christmas Party", "desc", "Club", "Social",
+                "Hall", targetDate, true, "user");
+
+        when(eventService.searchEvents(null, null, targetDate.toLocalDate())).thenReturn(List.of(christmas));
+
+        mockMvc.perform(get("/events").param("date", "2026-12-25"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Christmas Party")));
+        }
+
+        // Acceptance Criteria: Should filter events by category and date combined
+        @Test
+        void eventsPage_shouldFilterByCategoryAndDate() throws Exception {
+        LocalDateTime date = LocalDateTime.now().plusDays(10);
+        Event event = createTestEvent("Tech Workshop", "desc", "Tech Club", "Academic",
+                "Lab", date, true, "user");
+
+        when(eventService.searchEvents(null, "Academic", date.toLocalDate()))
+                .thenReturn(List.of(event));
+
+        mockMvc.perform(get("/events")
+                .param("category", "Academic")
+                .param("date", date.toLocalDate().toString()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Tech Workshop")));
+        }
+
+        // Acceptance Criteria: Should show "No results found" when filter excludes all events
+        @Test
+        void eventsPage_shouldShowNoResults_whenFilterRemovesAll() throws Exception {
+        when(eventService.searchEvents(null, "Nonexistent", null)).thenReturn(List.of());
+
+        mockMvc.perform(get("/events").param("category", "Nonexistent"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("No results found")));
+        }
+
+        // ===================== EVENT DETAILS =====================
+
+        // Acceptance Criteria: Should navigate to details page when event exists
+        @Test
+        void eventsPage_shouldNavigateToEventDetails_whenViewDetailsClicked() throws Exception {
+        when(eventService.getEventById(1L)).thenReturn(testEvent);
+
+        mockMvc.perform(get("/events/1"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("events/eventDetails/event-details"))
+                .andExpect(content().string(containsString("Test Event")))
+                .andExpect(content().string(containsString("Test description")));
+        }
+
+        // Acceptance Criteria: Event details page should render back button
+        @Test
+        void eventDetails_shouldRenderBackButton() throws Exception {
+        when(eventService.getEventById(1L)).thenReturn(testEvent);
+
+        mockMvc.perform(get("/events/1"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("back-button")));
+        }  
 }
