@@ -55,10 +55,12 @@
             <!-- Date -->
             <div>
                 <label for="date" class="block font-semibold mb-1">Date and Time *</label>
-                <input type="datetime-local" id="date" name="date"
-                th:value="${#temporals.format(event.date, 'yyyy-MM-dd''T''HH:mm')}"
-                class="w-full px-4 py-2 border rounded-lg focus:ring focus:ring-yellow-400"
-                required>
+                <input type="datetime-local" id="date"
+                    name="date"
+                    th:value="${formattedDate}"
+                    th:min="${#temporals.format(#temporals.createNow(), 'yyyy-MM-dd''T''HH:mm')}"
+                    class="w-full px-4 py-2 border rounded-lg focus:ring focus:ring-yellow-400"
+                    required>
             </div>
 
             <!-- Category -->
