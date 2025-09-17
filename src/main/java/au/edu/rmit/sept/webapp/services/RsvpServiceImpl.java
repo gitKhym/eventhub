@@ -55,7 +55,7 @@ public class RsvpServiceImpl implements RsvpService {
 
     @Override
     public Rsvp updateRsvp(Rsvp rsvp) {
-        return rsvpRepository.saveRsvp(rsvp);
+        return rsvpRepository.updateRsvp(rsvp);
     }
     
 }
