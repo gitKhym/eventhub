@@ -24,6 +24,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 
 import au.edu.rmit.sept.webapp.models.Event;
+import au.edu.rmit.sept.webapp.models.Feedback;
+import au.edu.rmit.sept.webapp.models.Rsvp;
 
 @SpringBootTest
 public class EventRepositoryImplTest {
@@ -35,11 +37,15 @@ public class EventRepositoryImplTest {
         DataSource dataSource;
 
         EventRepository eventRepository;
+        FeedbackRepository feedbackRepository;
+        RsvpRepository rsvpRepository;
 
         @BeforeEach
         void setUp() throws Exception {
                 flyway.migrate();
                 eventRepository = new EventRepositoryImpl(dataSource);
+                feedbackRepository = new FeedbackRepositoryImpl(dataSource);
+                rsvpRepository = new RsvpRepositoryImpl(dataSource);
 
                 try (Connection conn = dataSource.getConnection();
                                 PreparedStatement stmt = conn.prepareStatement(
@@ -237,7 +243,7 @@ public class EventRepositoryImplTest {
                                 repository.deleteEvent(1L);
                         });
 
-                        assertTrue(exception.getMessage().contains("Error deleting event and associated feedback"));
+                        assertEquals("Error deleting event and associated feedback and rsvps", exception.getMessage());
                         assertTrue(exception.getCause() instanceof SQLException);
                 } catch (SQLException e) {
                         fail("Setup failed");
@@ -262,7 +268,7 @@ public class EventRepositoryImplTest {
                         eventRepository.deleteEvent(saved.getId());
                 });
 
-                assertTrue(exception.getMessage().contains("Error deleting event and associated feedback"));
+                assertEquals("Error deleting event and associated feedback and rsvps", exception.getMessage());
                 assertTrue(exception.getCause() instanceof SQLException);
                 assertTrue(exception.getCause().getMessage().contains("Failed to delete event: " + saved.getId()));
         }
@@ -361,6 +367,67 @@ public class EventRepositoryImplTest {
                 }
         }
 
+        @Test
+        void deleteEvent_withNoFeedbackOrRsvps_shouldSucceedCleanly() {
+                Event event = createTestEvent("No Data", "No feedback or RSVPs", "Test Club", "Social", "Test Location",
+                                LocalDateTime.now().plusDays(3), true, "superadmin");
+                Event savedEvent = eventRepository.saveEvent(event);
+
+                assertTrue(feedbackRepository.findByOrganiser("superadmin").stream()
+                                .noneMatch(f -> f.getEventID().equals(savedEvent.getId())));
+                assertTrue(rsvpRepository.findByEventId(savedEvent.getId()).isEmpty());
+
+                boolean deleted = eventRepository.deleteEvent(savedEvent.getId());
+                assertTrue(deleted);
+                assertNull(eventRepository.findById(savedEvent.getId()));
+        }
+
+        @Test
+        void deleteEvent_withRsvpsOnly_shouldDeleteRsvps() {
+                Event event = createTestEvent("RSVP Only", "No feedback", "Test Club", "Social", "Test Location",
+                                LocalDateTime.now().plusDays(3), true, "superadmin");
+                Event savedEvent = eventRepository.saveEvent(event);
+
+                Rsvp rsvp1 = createTestRsvp(savedEvent.getId(), "user1", "user1@example.com");
+                Rsvp rsvp2 = createTestRsvp(savedEvent.getId(), "user2", "user2@example.com");
+                rsvpRepository.saveRsvp(rsvp1);
+                rsvpRepository.saveRsvp(rsvp2);
+
+                assertEquals(2, rsvpRepository.findByEventId(savedEvent.getId()).size());
+                assertTrue(feedbackRepository.findByOrganiser("superadmin").stream()
+                                .noneMatch(f -> f.getEventID().equals(savedEvent.getId())));
+
+                boolean deleted = eventRepository.deleteEvent(savedEvent.getId());
+                assertTrue(deleted);
+                assertNull(eventRepository.findById(savedEvent.getId()));
+                assertTrue(rsvpRepository.findByEventId(savedEvent.getId()).isEmpty());
+        }
+
+        @Test
+        void deleteEvent_withFeedbackAndRsvps_shouldCascadeDeleteAll() {
+                Event event = createTestEvent("Full Cascade", "Has feedback and RSVPs", "Test Club", "Social",
+                                "Test Location",
+                                LocalDateTime.now().plusDays(3), true, "superadmin");
+                Event savedEvent = eventRepository.saveEvent(event);
+
+                Feedback feedback = createTestFeedback(savedEvent.getId(), "user@example.com", "Loved it!");
+                feedbackRepository.createAndSaveEventFeedback(feedback);
+
+                Rsvp rsvp = createTestRsvp(savedEvent.getId(), "user", "user@example.com");
+                rsvpRepository.saveRsvp(rsvp);
+
+                assertFalse(feedbackRepository.findByOrganiser("superadmin").stream()
+                                .noneMatch(f -> f.getEventID().equals(savedEvent.getId())));
+                assertFalse(rsvpRepository.findByEventId(savedEvent.getId()).isEmpty());
+
+                boolean deleted = eventRepository.deleteEvent(savedEvent.getId());
+                assertTrue(deleted);
+                assertNull(eventRepository.findById(savedEvent.getId()));
+                assertTrue(feedbackRepository.findByOrganiser("superadmin").stream()
+                                .noneMatch(f -> f.getEventID().equals(savedEvent.getId())));
+                assertTrue(rsvpRepository.findByEventId(savedEvent.getId()).isEmpty());
+        }
+
         private Event createTestEvent(String title, String description, String club,
                         String category, String location, LocalDateTime date,
                         boolean published, String createdBy) {
@@ -375,8 +442,6 @@ public class EventRepositoryImplTest {
                 event.setCreatedBy(createdBy);
                 return event;
         }
-
-        // ===================== SEARCH EVENTS =====================
 
         @Test
         void searchEvents_shouldReturnMatchingEventByKeyword() {
@@ -477,4 +542,23 @@ public class EventRepositoryImplTest {
         assertEquals("Error searching events", exception.getMessage());
         assertTrue(exception.getCause() instanceof SQLException);
         }
+        private Feedback createTestFeedback(Long eventId, String userEmail, String comment) {
+                Feedback feedback = new Feedback();
+                feedback.setEventID(eventId);
+                feedback.setUser(userEmail);
+                feedback.setComments(comment);
+                feedback.setRating(5);
+                return feedback;
+        }
+
+        private Rsvp createTestRsvp(Long eventId, String attendeeName, String attendeeEmail) {
+                Rsvp rsvp = new Rsvp();
+                rsvp.setEventId(eventId);
+                rsvp.setAttendeeName(attendeeName);
+                rsvp.setAttendeeEmail(attendeeEmail);
+                rsvp.setRsvpStatus("ATTENDING");
+                rsvp.setRsvpAt(LocalDateTime.now());
+                return rsvp;
+        }
+
 }

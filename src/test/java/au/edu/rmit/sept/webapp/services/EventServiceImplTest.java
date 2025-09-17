@@ -1,7 +1,6 @@
 package au.edu.rmit.sept.webapp.services;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 import java.time.LocalDateTime;
@@ -40,7 +39,7 @@ public class EventServiceImplTest {
     // Acceptance Criteria 4: Event should be created successfully
     @Test
     void createEvent_shouldReturnSavedEvent() {
-        when(eventRepository.saveEvent(any(Event.class))).thenReturn(testEvent);
+        when(eventRepository.saveEvent(testEvent)).thenReturn(testEvent);
 
         Event result = eventService.createEvent(testEvent);
 
@@ -90,7 +89,7 @@ public class EventServiceImplTest {
                 "Updated Club", "Workshop", "Updated Location", testDate, true, "superadmin");
         updatedEvent.setId(1L);
 
-        when(eventRepository.updateEvent(any(Event.class))).thenReturn(updatedEvent);
+        when(eventRepository.updateEvent(updatedEvent)).thenReturn(updatedEvent);
 
         Event result = eventService.editEvent(updatedEvent);
 

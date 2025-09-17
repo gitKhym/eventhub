@@ -125,17 +125,6 @@ public class EventControllerTest {
                                 .andExpect(model().attribute("event", testEvent));
         }
 
-        // Acceptance Criteria 4: Should show success message when event edited
-        @Test
-        void eventDetails_shouldShowSuccessMessage_whenEditedParameterIsTrue() throws Exception {
-                when(eventService.getEventById(1L)).thenReturn(testEvent);
-
-                mockMvc.perform(get("/events/1")
-                                .param("edited", "true"))
-                                .andExpect(status().isOk())
-                                .andExpect(model().attribute("successMessage", "Event successfully edited"));
-        }
-
         // Acceptance Criteria 1: Should see "Edit" button when viewing own event
         @Test
         void editEventPage_shouldShowEditForm_whenUserIsCreator() throws Exception {
@@ -721,4 +710,464 @@ public class EventControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("back-button")));
         }  
+        
+        // Tests for Event Feedback
+        @Test
+        void submitFeedback_shouldReturnEventNotFound_whenEventDoesNotExist() throws Exception {
+                when(eventService.getEventById(999L)).thenReturn(null);
+
+                mockMvc.perform(post("/events/999/feedback")
+                                .sessionAttr("email", "test@example.com")
+                                .param("rating", "5")
+                                .param("comments", "Great event!"))
+                                .andExpect(status().isOk())
+                                .andExpect(view().name("error/event-not-found"))
+                                .andExpect(model().attribute("id", 999L));
+        }
+
+        @Test
+        void submitFeedback_shouldRedirectUnauthorized_whenUserNotLoggedIn() throws Exception {
+                Event event = createTestEvent("Test Event", "Description",
+                                "Club", "Academic", "Location", testDate, true, "creator");
+                event.setId(1L);
+                when(eventService.getEventById(1L)).thenReturn(event);
+
+                mockMvc.perform(post("/events/1/feedback")
+                                // No session email attribute
+                                .param("rating", "5")
+                                .param("comments", "Great event!"))
+                                .andExpect(status().is3xxRedirection())
+                                .andExpect(redirectedUrl("/events/1?error=unauthorized"));
+        }
+
+        @Test
+        void submitFeedback_shouldRedirectUnauthorized_whenEmailIsBlank() throws Exception {
+                Event event = createTestEvent("Test Event", "Description",
+                                "Club", "Academic", "Location", testDate, true, "creator");
+                event.setId(1L);
+                when(eventService.getEventById(1L)).thenReturn(event);
+
+                mockMvc.perform(post("/events/1/feedback")
+                                .sessionAttr("email", "  ") // Blank email
+                                .param("rating", "5")
+                                .param("comments", "Great event!"))
+                                .andExpect(status().is3xxRedirection())
+                                .andExpect(redirectedUrl("/events/1?error=unauthorized"));
+        }
+
+        @Test
+        void submitFeedback_shouldShowMessage_whenUserAlreadySubmittedFeedback() throws Exception {
+                Event event = createTestEvent("Test Event", "Description",
+                                "Club", "Academic", "Location", testDate, true, "creator");
+                event.setId(1L);
+                String userEmail = "test@example.com";
+
+                when(eventService.getEventById(1L)).thenReturn(event);
+                when(feedbackService.userHasSubmittedFeedback(1L, userEmail)).thenReturn(true);
+                when(rsvpService.hasUserRsvped(1L, userEmail)).thenReturn(false);
+
+                mockMvc.perform(post("/events/1/feedback")
+                                .sessionAttr("email", userEmail)
+                                .param("rating", "5")
+                                .param("comments", "Great event!"))
+                                .andExpect(status().isOk())
+                                .andExpect(view().name("events/eventDetails/event-details"))
+                                .andExpect(model().attribute("event", event))
+                                .andExpect(model().attribute("hasSubmittedFeedback", true))
+                                .andExpect(model().attribute("feedbackError",
+                                                "You have already submitted feedback for this event."));
+        }
+
+        @Test
+        void submitFeedback_shouldReturnFormWithErrors_whenCommentsAreEmpty() throws Exception {
+                Event event = createTestEvent("Test Event", "Description",
+                                "Club", "Academic", "Location", testDate, true, "creator");
+                event.setId(1L);
+                String userEmail = "test@example.com";
+
+                when(eventService.getEventById(1L)).thenReturn(event);
+                when(feedbackService.userHasSubmittedFeedback(1L, userEmail)).thenReturn(false);
+                when(rsvpService.hasUserRsvped(1L, userEmail)).thenReturn(false);
+
+                mockMvc.perform(post("/events/1/feedback")
+                                .sessionAttr("email", userEmail)
+                                .param("rating", "5")
+                                .param("comments", "")) // Empty comments
+                                .andExpect(status().isOk())
+                                .andExpect(view().name("events/eventDetails/event-details"))
+                                .andExpect(model().attributeHasFieldErrors("feedback", "comments"))
+                                .andExpect(model().attribute("showFeedbackForm", true));
+        }
+
+        @Test
+        void submitFeedback_shouldReturnFormWithErrors_whenCommentsAreWhitespace() throws Exception {
+                Event event = createTestEvent("Test Event", "Description",
+                                "Club", "Academic", "Location", testDate, true, "creator");
+                event.setId(1L);
+                String userEmail = "test@example.com";
+
+                when(eventService.getEventById(1L)).thenReturn(event);
+                when(feedbackService.userHasSubmittedFeedback(1L, userEmail)).thenReturn(false);
+                when(rsvpService.hasUserRsvped(1L, userEmail)).thenReturn(false);
+
+                mockMvc.perform(post("/events/1/feedback")
+                                .sessionAttr("email", userEmail)
+                                .param("rating", "5")
+                                .param("comments", "   ")) // Whitespace only
+                                .andExpect(status().isOk())
+                                .andExpect(view().name("events/eventDetails/event-details"))
+                                .andExpect(model().attributeHasFieldErrors("feedback", "comments"));
+        }
+
+        @Test
+        void submitFeedback_shouldReturnFormWithErrors_whenRatingIsZero() throws Exception {
+                Event event = createTestEvent("Test Event", "Description",
+                                "Club", "Academic", "Location", testDate, true, "creator");
+                event.setId(1L);
+                String userEmail = "test@example.com";
+
+                when(eventService.getEventById(1L)).thenReturn(event);
+                when(feedbackService.userHasSubmittedFeedback(1L, userEmail)).thenReturn(false);
+                when(rsvpService.hasUserRsvped(1L, userEmail)).thenReturn(false);
+
+                mockMvc.perform(post("/events/1/feedback")
+                                .sessionAttr("email", userEmail)
+                                .param("rating", "0") // Invalid rating
+                                .param("comments", "Great event!"))
+                                .andExpect(status().isOk())
+                                .andExpect(view().name("events/eventDetails/event-details"))
+                                .andExpect(model().attributeHasFieldErrors("feedback", "rating"));
+        }
+
+        @Test
+        void submitFeedback_shouldReturnFormWithErrors_whenBothRatingAndCommentsInvalid() throws Exception {
+                Event event = createTestEvent("Test Event", "Description",
+                                "Club", "Academic", "Location", testDate, true, "creator");
+                event.setId(1L);
+                String userEmail = "test@example.com";
+
+                when(eventService.getEventById(1L)).thenReturn(event);
+                when(feedbackService.userHasSubmittedFeedback(1L, userEmail)).thenReturn(false);
+                when(rsvpService.hasUserRsvped(1L, userEmail)).thenReturn(false);
+
+                mockMvc.perform(post("/events/1/feedback")
+                                .sessionAttr("email", userEmail)
+                                .param("rating", "0")
+                                .param("comments", ""))
+                                .andExpect(status().isOk())
+                                .andExpect(view().name("events/eventDetails/event-details"))
+                                .andExpect(model().attributeHasFieldErrors("feedback", "rating"))
+                                .andExpect(model().attributeHasFieldErrors("feedback", "comments"));
+        }
+
+        @Test
+        void submitFeedback_shouldRedirectWithSuccess_whenValidFeedbackSubmitted() throws Exception {
+                Event event = createTestEvent("Test Event", "Description",
+                                "Club", "Academic", "Location", testDate, true, "creator");
+                event.setId(1L);
+                String userEmail = "test@example.com";
+
+                when(eventService.getEventById(1L)).thenReturn(event);
+                when(feedbackService.userHasSubmittedFeedback(1L, userEmail)).thenReturn(false);
+
+                mockMvc.perform(post("/events/1/feedback")
+                                .sessionAttr("email", userEmail)
+                                .param("rating", "5")
+                                .param("comments", "Excellent event, learned a lot!"))
+                                .andExpect(status().is3xxRedirection())
+                                .andExpect(redirectedUrl("/events/1?feedbackSubmitted=true"));
+
+                // Verify feedback was saved with correct details
+                verify(feedbackService).createAndSaveFeedback(argThat(feedback -> feedback.getEventID().equals(1L) &&
+                                feedback.getUser().equals(userEmail) &&
+                                feedback.getRating() == 5 &&
+                                feedback.getComments().equals("Excellent event, learned a lot!")));
+        }
+
+        @Test
+        void eventDetails_shouldShowEventDetails_whenEventExists() throws Exception {
+                Event event = createTestEvent("Test Event", "Description",
+                                "Club", "Academic", "Location", testDate, true, "creator");
+                event.setId(1L);
+                String userEmail = "test@example.com";
+
+                when(eventService.getEventById(1L)).thenReturn(event);
+                when(rsvpService.hasUserRsvped(1L, userEmail)).thenReturn(false);
+                when(feedbackService.userHasSubmittedFeedback(1L, userEmail)).thenReturn(false);
+
+                mockMvc.perform(get("/events/1")
+                                .sessionAttr("email", userEmail))
+                                .andExpect(status().isOk())
+                                .andExpect(view().name("events/eventDetails/event-details"))
+                                .andExpect(model().attribute("event", event))
+                                .andExpect(model().attribute("hasRsvped", false))
+                                .andExpect(model().attribute("hasSubmittedFeedback", false));
+        }
+
+        @Test
+        void eventDetails_shouldShowSuccessMessage_whenEditedParameterIsTrue() throws Exception {
+                Event event = createTestEvent("Test Event", "Description",
+                                "Club", "Academic", "Location", testDate, true, "creator");
+                event.setId(1L);
+
+                when(eventService.getEventById(1L)).thenReturn(event);
+                when(rsvpService.hasUserRsvped(anyLong(), any())).thenReturn(false);
+                when(feedbackService.userHasSubmittedFeedback(anyLong(), any())).thenReturn(false);
+
+                mockMvc.perform(get("/events/1")
+                                .param("edited", "true")
+                                .sessionAttr("email", "test@example.com"))
+                                .andExpect(status().isOk())
+                                .andExpect(model().attribute("successMessage", "Event successfully edited"));
+        }
+
+        @Test
+        void eventDetails_shouldShowFeedbackSuccessMessage_whenFeedbackSubmittedParameterIsTrue() throws Exception {
+                Event event = createTestEvent("Test Event", "Description",
+                                "Club", "Academic", "Location", testDate, true, "creator");
+                event.setId(1L);
+
+                when(eventService.getEventById(1L)).thenReturn(event);
+                when(rsvpService.hasUserRsvped(anyLong(), any())).thenReturn(false);
+                when(feedbackService.userHasSubmittedFeedback(anyLong(), any())).thenReturn(false);
+
+                mockMvc.perform(get("/events/1")
+                                .param("feedbackSubmitted", "true")
+                                .sessionAttr("email", "test@example.com"))
+                                .andExpect(status().isOk())
+                                .andExpect(model().attribute("feedbackSuccessMessage",
+                                                "Your feedback has been successfully submitted!"));
+        }
+
+        @Test
+        void eventDetails_shouldSetEventPassedFlag_whenEventIsInPast() throws Exception {
+                LocalDateTime pastDate = LocalDateTime.of(2020, 1, 1, 10, 0);
+                Event event = createTestEvent("Past Event", "Description",
+                                "Club", "Academic", "Location", pastDate, true, "creator");
+                event.setId(1L);
+
+                when(eventService.getEventById(1L)).thenReturn(event);
+                when(rsvpService.hasUserRsvped(anyLong(), any())).thenReturn(false);
+                when(feedbackService.userHasSubmittedFeedback(anyLong(), any())).thenReturn(false);
+
+                mockMvc.perform(get("/events/1")
+                                .sessionAttr("email", "test@example.com"))
+                                .andExpect(status().isOk())
+                                .andExpect(model().attribute("eventHasPassed", true));
+        }
+
+        @Test
+        void eventDetails_shouldSetEventNotPassedFlag_whenEventIsInFuture() throws Exception {
+                LocalDateTime futureDate = LocalDateTime.of(2030, 12, 25, 14, 30);
+                Event event = createTestEvent("Future Event", "Description",
+                                "Club", "Academic", "Location", futureDate, true, "creator");
+                event.setId(1L);
+
+                when(eventService.getEventById(1L)).thenReturn(event);
+                when(rsvpService.hasUserRsvped(anyLong(), any())).thenReturn(false);
+                when(feedbackService.userHasSubmittedFeedback(anyLong(), any())).thenReturn(false);
+
+                mockMvc.perform(get("/events/1")
+                                .sessionAttr("email", "test@example.com"))
+                                .andExpect(status().isOk())
+                                .andExpect(model().attribute("eventHasPassed", false));
+        }
+
+        @Test
+        void eventDetails_shouldShowUserHasSubmittedFeedback_whenUserHasSubmittedFeedback() throws Exception {
+                Event event = createTestEvent("Test Event", "Description",
+                                "Club", "Academic", "Location", testDate, true, "creator");
+                event.setId(1L);
+                String userEmail = "test@example.com";
+
+                when(eventService.getEventById(1L)).thenReturn(event);
+                when(rsvpService.hasUserRsvped(1L, userEmail)).thenReturn(false);
+                when(feedbackService.userHasSubmittedFeedback(1L, userEmail)).thenReturn(true);
+
+                mockMvc.perform(get("/events/1")
+                                .sessionAttr("email", userEmail))
+                                .andExpect(status().isOk())
+                                .andExpect(model().attribute("hasSubmittedFeedback", true));
+        }
+
+        @Test
+        void eventDetails_shouldHandleNullEmailInSession() throws Exception {
+                Event event = createTestEvent("Test Event", "Description",
+                                "Club", "Academic", "Location", testDate, true, "creator");
+                event.setId(1L);
+
+                when(eventService.getEventById(1L)).thenReturn(event);
+                when(rsvpService.hasUserRsvped(1L, null)).thenReturn(false);
+
+                mockMvc.perform(get("/events/1"))
+                                // No email in session
+                                .andExpect(status().isOk())
+                                .andExpect(view().name("events/eventDetails/event-details"))
+                                .andExpect(model().attribute("hasSubmittedFeedback", false));
+
+                verify(feedbackService, never()).userHasSubmittedFeedback(anyLong(), any());
+        }
+
+        // UI VERIFICATION TESTS FOR FEEDBACK
+        @Test
+        void eventDetailsPage_shouldShowFeedbackButton_whenUserHasRsvpedAndEventHasPassed() throws Exception {
+                LocalDateTime pastDate = LocalDateTime.of(2025, 1, 1, 10, 0);
+                Event event = createTestEvent("Past Event", "Test Description",
+                                "Test Club", "Academic", "Test Location", pastDate, true, "creator");
+                event.setId(1L);
+                String userEmail = "test@example.com";
+
+                when(eventService.getEventById(1L)).thenReturn(event);
+                when(rsvpService.hasUserRsvped(1L, userEmail)).thenReturn(true);
+                when(feedbackService.userHasSubmittedFeedback(1L, userEmail)).thenReturn(false);
+
+                mockMvc.perform(get("/events/1")
+                                .sessionAttr("email", userEmail))
+                                .andExpect(status().isOk())
+                                .andExpect(content().string(containsString("Give Feedback")))
+                                .andExpect(content().string(containsString("data-bs-toggle=\"collapse\"")))
+                                .andExpect(content().string(containsString("data-bs-target=\"#feedbackFormSection\"")));
+        }
+
+        @Test
+        void eventDetailsPage_shouldNotShowFeedbackButton_whenUserHasNotRsvped() throws Exception {
+                Event event = createTestEvent("Test Event", "Test Description",
+                                "Test Club", "Academic", "Test Location", testDate, true, "creator");
+                event.setId(1L);
+                String userEmail = "test@example.com";
+
+                when(eventService.getEventById(1L)).thenReturn(event);
+                when(rsvpService.hasUserRsvped(1L, userEmail)).thenReturn(false);
+                when(feedbackService.userHasSubmittedFeedback(1L, userEmail)).thenReturn(false);
+
+                mockMvc.perform(get("/events/1")
+                                .sessionAttr("email", userEmail))
+                                .andExpect(status().isOk())
+                                .andExpect(content().string(
+                                                not(containsString("data-bs-target=\"#feedbackFormSection\""))));
+        }
+
+        @Test
+        void eventDetailsPage_shouldNotShowFeedbackButton_whenEventHasNotPassed() throws Exception {
+                LocalDateTime futureDate = LocalDateTime.of(2030, 12, 25, 14, 30);
+                Event event = createTestEvent("Future Event", "Test Description",
+                                "Test Club", "Academic", "Test Location", futureDate, true, "creator");
+                event.setId(1L);
+                String userEmail = "test@example.com";
+
+                when(eventService.getEventById(1L)).thenReturn(event);
+                when(rsvpService.hasUserRsvped(1L, userEmail)).thenReturn(true);
+                when(feedbackService.userHasSubmittedFeedback(1L, userEmail)).thenReturn(false);
+
+                mockMvc.perform(get("/events/1")
+                                .sessionAttr("email", userEmail))
+                                .andExpect(status().isOk())
+                                .andExpect(content().string(
+                                                not(containsString("data-bs-target=\"#feedbackFormSection\""))));
+        }
+
+        @Test
+        void eventDetailsPage_shouldShowFeedbackForm_whenShowFeedbackFormFlagIsTrue() throws Exception {
+                Event event = createTestEvent("Test Event", "Test Description",
+                                "Test Club", "Academic", "Test Location", testDate, true, "creator");
+                event.setId(1L);
+
+                when(eventService.getEventById(1L)).thenReturn(event);
+                when(rsvpService.hasUserRsvped(anyLong(), any())).thenReturn(false);
+                when(feedbackService.userHasSubmittedFeedback(anyLong(), any())).thenReturn(false);
+
+                mockMvc.perform(get("/events/1")
+                                .sessionAttr("email", "test@example.com"))
+                                .andExpect(status().isOk())
+                                .andExpect(content().string(containsString("feedbackFormSection")))
+                                .andExpect(content().string(containsString("Give Feedback")))
+                                .andExpect(content().string(containsString("Tell us what you thought!")))
+                                .andExpect(content().string(containsString("Your feedback...")))
+                                .andExpect(content().string(containsString("star-rating")))
+                                .andExpect(content().string(containsString("Submit Feedback")));
+        }
+
+        @Test
+        void eventDetailsPage_shouldShowAlreadySubmittedMessage_whenUserHasSubmittedFeedback() throws Exception {
+                Event event = createTestEvent("Test Event", "Test Description",
+                                "Test Club", "Academic", "Test Location", testDate, true, "creator");
+                event.setId(1L);
+                String userEmail = "test@example.com";
+
+                when(eventService.getEventById(1L)).thenReturn(event);
+                when(rsvpService.hasUserRsvped(1L, userEmail)).thenReturn(false);
+                when(feedbackService.userHasSubmittedFeedback(1L, userEmail)).thenReturn(true);
+
+                mockMvc.perform(get("/events/1")
+                                .sessionAttr("email", userEmail))
+                                .andExpect(status().isOk())
+                                .andExpect(content().string(
+                                                containsString("You have already submitted feedback for this event")));
+        }
+
+        @Test
+        void eventDetailsPage_shouldShowFeedbackSuccessAlert_whenFeedbackSubmittedParamIsTrue() throws Exception {
+                Event event = createTestEvent("Test Event", "Test Description",
+                                "Test Club", "Academic", "Test Location", testDate, true, "creator");
+                event.setId(1L);
+
+                when(eventService.getEventById(1L)).thenReturn(event);
+                when(rsvpService.hasUserRsvped(anyLong(), any())).thenReturn(false);
+                when(feedbackService.userHasSubmittedFeedback(anyLong(), any())).thenReturn(false);
+
+                mockMvc.perform(get("/events/1")
+                                .param("feedbackSubmitted", "true")
+                                .sessionAttr("email", "test@example.com"))
+                                .andExpect(status().isOk())
+                                .andExpect(content().string(containsString("alert alert-success")))
+                                .andExpect(content().string(containsString("bi-check-circle")))
+                                .andExpect(content().string(
+                                                containsString("Your feedback has been successfully submitted!")));
+        }
+
+        @Test
+        void eventDetailsPage_shouldShowStarRatingInputs_inFeedbackForm() throws Exception {
+                Event event = createTestEvent("Test Event", "Test Description",
+                                "Test Club", "Academic", "Test Location", testDate, true, "creator");
+                event.setId(1L);
+
+                when(eventService.getEventById(1L)).thenReturn(event);
+                when(rsvpService.hasUserRsvped(anyLong(), any())).thenReturn(false);
+                when(feedbackService.userHasSubmittedFeedback(anyLong(), any())).thenReturn(false);
+
+                mockMvc.perform(get("/events/1")
+                                .sessionAttr("email", "test@example.com"))
+                                .andExpect(status().isOk())
+                                .andExpect(content().string(containsString("id=\"star5\"")))
+                                .andExpect(content().string(containsString("id=\"star4\"")))
+                                .andExpect(content().string(containsString("id=\"star3\"")))
+                                .andExpect(content().string(containsString("id=\"star2\"")))
+                                .andExpect(content().string(containsString("id=\"star1\"")))
+                                .andExpect(content().string(containsString("title=\"5 stars\"")))
+                                .andExpect(content().string(containsString("title=\"1 star\"")));
+        }
+
+        @Test
+        void submitFeedback_shouldShowFormWithErrorsAndKeepFormOpen_whenValidationFails() throws Exception {
+                Event event = createTestEvent("Test Event", "Description",
+                                "Club", "Academic", "Location", testDate, true, "creator");
+                event.setId(1L);
+                String userEmail = "test@example.com";
+
+                when(eventService.getEventById(1L)).thenReturn(event);
+                when(feedbackService.userHasSubmittedFeedback(1L, userEmail)).thenReturn(false);
+                when(rsvpService.hasUserRsvped(1L, userEmail)).thenReturn(false);
+
+                mockMvc.perform(post("/events/1/feedback")
+                                .sessionAttr("email", userEmail)
+                                .param("rating", "0")
+                                .param("comments", ""))
+                                .andExpect(status().isOk())
+                                .andExpect(view().name("events/eventDetails/event-details"))
+                                .andExpect(model().attribute("showFeedbackForm", true))
+                                .andExpect(content().string(containsString("show")))
+                                .andExpect(content().string(containsString("is-invalid")))
+                                .andExpect(content().string(containsString("invalid-feedback")));
+        }
+
 }

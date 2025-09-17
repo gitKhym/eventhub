@@ -404,7 +404,7 @@ model.addAttribute("events", events);
         if (bindingResult.hasErrors()) {
             model.addAttribute("event", event);
             model.addAttribute("hasSubmittedFeedback", false);
-            model.addAttribute("showFeedbackForm", true); // Add this flag
+            model.addAttribute("showFeedbackForm", true);
 
             // Add other required model attributes for the view
             boolean hasRsvped = rsvpService.hasUserRsvped(eventId, userEmail);
