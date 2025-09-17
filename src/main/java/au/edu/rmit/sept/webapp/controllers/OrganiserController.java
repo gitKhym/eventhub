@@ -15,13 +15,13 @@ import au.edu.rmit.sept.webapp.services.FeedbackService;
 
 @Controller
 @RequestMapping("/organiser")
-public class OrganiserRsvpController {
+public class OrganiserController {
 
     private final RsvpService rsvpService;
     private final FeedbackService feedbackService;
 
     @Autowired
-    public OrganiserRsvpController(RsvpService rsvpService, FeedbackService feedbackService) {
+    public OrganiserController(RsvpService rsvpService, FeedbackService feedbackService) {
         this.rsvpService = rsvpService;
         this.feedbackService = feedbackService;
     }
