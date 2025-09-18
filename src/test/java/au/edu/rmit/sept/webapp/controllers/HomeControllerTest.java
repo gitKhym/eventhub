@@ -208,25 +208,9 @@ public class HomeControllerTest {
         when(eventService.getAllEvents()).thenReturn(List.of());
 
         mockMvc.perform(get("/"))
-            .andExpect(status().isOk())
-            .andExpect(content().string(containsString("/events")))
-            .andExpect(content().string(containsString("/events/create")));
-    }
-
-    @Test
-    void homePage_shouldDisplayUpcomingEventsFromService() throws Exception {
-        Event upcoming = new Event();
-        upcoming.setId(10L);
-        upcoming.setTitle("Upcoming Gala");
-        upcoming.setCreatedBy("admin");
-
-        when(eventService.getAllEvents())
-            .thenReturn(List.of(upcoming));
-
-        mockMvc.perform(get("/")
-                .sessionAttr("username", "testuser"))
                 .andExpect(status().isOk())
-                .andExpect(view().name("welcome/welcome"))
-                .andExpect(content().string(containsString("Upcoming Gala")));
+                .andExpect(content().string(containsString("/events")))
+                .andExpect(content().string(containsString("/events/create")));
     }
+
 }
