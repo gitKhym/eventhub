@@ -51,12 +51,10 @@ public class EventController {
             Model model) {
 
         List<Event> events = eventService.searchEvents(search, category, date)
-    .stream()
-    .filter(e -> e.getDate().isAfter(LocalDateTime.now()))
-    .sorted(Comparator.comparing(Event::getDate))
-    .toList();
-
-model.addAttribute("events", events);
+            .stream()
+            .filter(e -> e.getDate() != null && e.getDate().isAfter(LocalDateTime.now()))
+            .sorted(Comparator.comparing(Event::getDate))                              
+            .toList();
 
         model.addAttribute("events", events);
         model.addAttribute("paramSearch", search);
