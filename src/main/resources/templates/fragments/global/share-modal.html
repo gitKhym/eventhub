@@ -1,0 +1,28 @@
+<div th:fragment="share-modal" class="modal fade" id="shareModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="shareModalLabel">Share Event</h5>
+        <button
+          type="button"
+          class="btn-close"
+          data-bs-dismiss="modal"
+          aria-label="Close"
+        ></button>
+      </div>
+      <div class="modal-body">
+        <p>Share this event with your friends!</p>
+        <div class="input-group mb-3">
+          <input type="text" class="form-control" id="eventLink" readonly />
+          <button
+            class="btn btn-outline-secondary w-2"
+            type="button"
+            id="copyLinkBtn"
+          >
+            Copy Link
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

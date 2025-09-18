@@ -1,20 +1,24 @@
 package au.edu.rmit.sept.webapp.repositories;
 
-import au.edu.rmit.sept.webapp.models.Event;
-import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.stereotype.Repository;
-
+import java.time.LocalDate;
 import java.util.List;
+import au.edu.rmit.sept.webapp.models.Event;
 
-@Repository
-public interface EventRepository extends JpaRepository<Event, Long> {
+public interface EventRepository {
+    public List<Event> findAll();
 
-    // Search by event name (case-insensitive)
-    List<Event> findByNameContainingIgnoreCase(String keyword);
+    public Event findById(Long id);
 
-    // Filter by category (case-insensitive)
-    List<Event> findByCategoryIgnoreCase(String category);
+    public Event saveEvent(Event event);
 
-    // Search + filter together
-    List<Event> findByNameContainingIgnoreCaseAndCategoryIgnoreCase(String keyword, String category);
+    public List<Event> searchEvents(String keyword, String category, LocalDate date);
+
+    public Event updateEvent(Event event);
+
+    public boolean deleteEvent(Long id);
+
+    public List<Event> findUpcomingEvents(int limit);
+
+    public List<Event> findUnpublishedEvents(String username);
+
 }

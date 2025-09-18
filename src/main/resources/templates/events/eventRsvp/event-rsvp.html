@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+    layout:decorate="~{layout}">
+
+<head>
+    <title th:text="${event.title}">Event RSVP</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+</head>
+
+<body>
+    <div layout:fragment="content" class="flex justify-center py-8">
+
+        <div class="w-full max-w-2xl px-8 py-6 bg-gray-100 rounded-lg shadow">
+
+            <!-- Back Button -->
+            <div th:replace="fragments/global/back-button :: back-button" class="mb-4"></div>
+
+            <!-- Event Title -->
+            <h2 class="text-2xl font-bold mb-3 text-center" th:text="${event.title}">Event Title</h2>
+
+            <!-- Event Meta -->
+            <div class="flex justify-center gap-6 text-gray-600 mb-4">
+                <span>
+                    <i class="bi bi-people"></i>
+                    <span th:text="${event.club}">Club</span>
+                </span>
+                <span>
+                    <i class="bi bi-geo-alt"></i>
+                    <span th:text="${event.location}">Location</span>
+                </span>
+                <span>
+                    <i class="bi bi-calendar-event"></i>
+                    <span th:text="${#temporals.format(event.date, 'MMMM dd, yyyy')}">Date</span>
+                </span>
+            </div>
+
+            <!-- Description -->
+            <p class="mb-6 text-center text-gray-700" th:text="${event.description}">Description</p>
+
+            <!-- RSVP Form -->
+            <form th:action="@{${rsvpAction}}" method="post" class="space-y-6">
+
+                <!-- Dropdown for status -->
+                <div>
+                    <label for="status" class="block font-semibold mb-2">RSVP Status *</label>
+                    <select id="status" name="status"
+                        class="w-full px-4 py-2 border rounded-lg focus:ring focus:ring-yellow-400" required>
+                        <option value="" th:if="${rsvp == null}" disabled selected>Select one...</option>
+                        <option value="Going" th:selected="${rsvp != null and rsvp.rsvpStatus == 'Going'}">Going
+                        </option>
+                        <option value="Interested" th:selected="${rsvp != null and rsvp.rsvpStatus == 'Interested'}">
+                            Interested
+                        </option>
+                    </select>
+                </div>
+
+                <!-- Ticket selector -->
+                <div>
+                    <label for="tickets" class="block font-semibold mb-2">Number of Tickets *</label>
+                    <div class="flex justify-center items-center gap-2">
+                        <button type="button" class="px-4 py-2 bg-gray-200 rounded-lg text-xl"
+                            onclick="decreaseTickets()">−</button>
+                        <input type="number" name="tickets" id="tickets" th:value="${rsvp != null ? rsvp.tickets : 1}"
+                            min="1" class="w-20 text-center px-2 py-2 border rounded-lg text-lg">
+                        <button type="button" class="px-4 py-2 bg-gray-200 rounded-lg text-xl"
+                            onclick="increaseTickets()">+</button>
+                    </div>
+                </div>
+
+                <!-- Confirm / Cancel -->
+                <div class="flex justify-center gap-4">
+                    <button type="submit"
+                        class="bg-yellow-500 hover:bg-yellow-600 text-white px-6 py-2 rounded font-semibold"
+                        th:text="${rsvp != null ? 'Update RSVP' : 'Confirm'}">
+                        Confirm
+                    </button>
+                    <a th:href="@{'/events/' + ${event.id}}"
+                        class="bg-gray-300 hover:bg-gray-400 px-6 py-2 rounded font-semibold">
+                        Cancel
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Ticket Count Script -->
+    <script>
+        function decreaseTickets() {
+            const input = document.getElementById("tickets");
+            let value = parseInt(input.value) || 1;
+            if (value > 1) {
+                input.value = value - 1;
+            }
+        }
+
+        function increaseTickets() {
+            const input = document.getElementById("tickets");
+            let value = parseInt(input.value) || 1;
+            input.value = value + 1;
+        }
+    </script>
+</body>
+
+</html>
