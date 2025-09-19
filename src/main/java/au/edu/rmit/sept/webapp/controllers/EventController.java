@@ -3,13 +3,12 @@ package au.edu.rmit.sept.webapp.controllers;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.List;
 import java.util.Comparator;
-
-import org.springframework.http.HttpHeaders;
+import java.util.List;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -20,14 +19,14 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
-import au.edu.rmit.sept.webapp.services.EventService;
-import au.edu.rmit.sept.webapp.services.FeedbackService;
-import au.edu.rmit.sept.webapp.services.RsvpService;
-import jakarta.servlet.http.HttpSession;
-import jakarta.servlet.http.HttpServletRequest;
 import au.edu.rmit.sept.webapp.models.Event;
 import au.edu.rmit.sept.webapp.models.Feedback;
 import au.edu.rmit.sept.webapp.models.Rsvp;
+import au.edu.rmit.sept.webapp.services.EventService;
+import au.edu.rmit.sept.webapp.services.FeedbackService;
+import au.edu.rmit.sept.webapp.services.RsvpService;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
 
 @Controller
 public class EventController {
@@ -49,7 +48,13 @@ public class EventController {
             @RequestParam(required = false) String category,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
             @RequestParam(required = false) String deleted,
-            Model model) {
+            Model model,
+            HttpSession session) {
+
+        // Check if user is logged in
+        if (session.getAttribute("email") == null) {
+            return "redirect:/login";
+        }
 
         List<Event> events = eventService.searchEvents(search, category, date)
             .stream()
@@ -164,7 +169,11 @@ public class EventController {
     }
 
     @GetMapping("/events/create")
-    public String newEvent(Model model) {
+    public String newEvent(Model model, HttpSession session) {
+        // Check if user is logged in
+        if (session.getAttribute("email") == null) {
+            return "redirect:/login";
+        }
         model.addAttribute("event", new Event());
         return "events/create";
     }

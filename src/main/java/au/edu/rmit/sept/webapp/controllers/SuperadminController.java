@@ -2,6 +2,11 @@ package au.edu.rmit.sept.webapp.controllers;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
 
 import javax.sql.DataSource;
 
@@ -30,6 +35,25 @@ public class SuperadminController {
         if (!"SUPERADMIN".equals(role)) {
             return "redirect:/access-denied";
         }
+
+        List<Map<String, Object>> admins = new ArrayList<>();
+        String sql = "SELECT username, email, password FROM users WHERE role = 'ADMIN'";
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement pstmt = conn.prepareStatement(sql);
+             ResultSet rs = pstmt.executeQuery()) {
+            while (rs.next()) {
+                Map<String, Object> admin = Map.of(
+                    "username", rs.getString("username"),
+                    "email", rs.getString("email"),
+                    "password", rs.getString("password")
+                );
+                admins.add(admin);
+            }
+        } catch (SQLException e) {
+            model.addAttribute("error", "Failed to fetch admins: " + e.getMessage());
+        }
+        model.addAttribute("admins", admins);
+
         return "superadmin/dashboard";
     }
 
@@ -55,6 +79,7 @@ public class SuperadminController {
         } catch (Exception e) {
             model.addAttribute("error", "Failed to create admin: " + e.getMessage());
         }
-        return "superadmin/dashboard";
+        // Redirect to dashboard to refresh admin list
+        return "redirect:/superadmin/dashboard";
     }
 }
