@@ -1170,4 +1170,17 @@ public class EventControllerTest {
                                 .andExpect(content().string(containsString("invalid-feedback")));
         }
 
+        @Test
+        void getEventShareLink_shouldReturnCorrectUrl() throws Exception {
+                Long eventId = 123L;
+                String expectedUrl = "http://localhost:8080/events/" + eventId;
+
+                mockMvc.perform(get("/events/{id}/share-link", eventId)
+                                .scheme("http")
+                                .serverName("localhost")
+                                .serverPort(8080))
+                                .andExpect(status().isOk())
+                                .andExpect(content().string(expectedUrl));
+        }
+
 }
