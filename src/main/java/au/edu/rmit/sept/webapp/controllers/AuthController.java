@@ -25,13 +25,14 @@ public class AuthController {
         return "register/register"; 
     }
 
-    // Handle registration logic (only insert user into database)
+    // Handle registration logic (insert user and auto-login)
     @PostMapping("/register")
     public String handleRegister(
             @RequestParam String username,
             @RequestParam String email,
             @RequestParam String password,
-            Model model) {
+            Model model,
+            jakarta.servlet.http.HttpSession session) {
 
         // Password validation
         if (!isValidPassword(password)) {
@@ -41,6 +42,31 @@ public class AuthController {
         }
 
         try (Connection conn = DriverManager.getConnection(JDBC_URL, JDBC_USER, JDBC_PASS)) {
+            // Check if email already exists
+            String checkEmailSQL = "SELECT COUNT(*) FROM users WHERE email = ?";
+            try (PreparedStatement checkStmt = conn.prepareStatement(checkEmailSQL)) {
+                checkStmt.setString(1, email);
+                try (ResultSet rs = checkStmt.executeQuery()) {
+                    if (rs.next() && rs.getInt(1) > 0) {
+                        model.addAttribute("registrationError", "Email already in use");
+                        return "register/register";
+                    }
+                }
+            }
+            
+            // Check if username already exists
+            String checkUsernameSQL = "SELECT COUNT(*) FROM users WHERE username = ?";
+            try (PreparedStatement checkStmt = conn.prepareStatement(checkUsernameSQL)) {
+                checkStmt.setString(1, username);
+                try (ResultSet rs = checkStmt.executeQuery()) {
+                    if (rs.next() && rs.getInt(1) > 0) {
+                        model.addAttribute("registrationError", "Username already in use");
+                        return "register/register";
+                    }
+                }
+            }
+            
+            // Insert new user
             String insertSQL = "INSERT INTO users (username, email, password, role) VALUES (?, ?, ?, ?)";
             try (PreparedStatement pstmt = conn.prepareStatement(insertSQL)) {
                 pstmt.setString(1, username);
@@ -49,11 +75,26 @@ public class AuthController {
                 pstmt.setString(4, "USER");
                 pstmt.executeUpdate();
             }
-            model.addAttribute("registrationSuccess", "Registration successful!");
+            
+            // Auto-login after successful registration
+            session.setAttribute("username", username);
+            session.setAttribute("email", email);
+            session.setAttribute("role", "USER");
+            
+            // Redirect to home page (logged in)
+            return "redirect:/";
+            
         } catch (SQLException e) {
-            model.addAttribute("registrationError", "Registration failed: " + e.getMessage());
+            // Handle constraint violations with user-friendly messages
+            if (e.getMessage().contains("email")) {
+                model.addAttribute("registrationError", "Email already in use");
+            } else if (e.getMessage().contains("username")) {
+                model.addAttribute("registrationError", "Username already in use");
+            } else {
+                model.addAttribute("registrationError", "Registration failed. Please try again.");
+            }
+            return "register/register";
         }
-        return "register/register";
     }
 
     // Password validation helper
