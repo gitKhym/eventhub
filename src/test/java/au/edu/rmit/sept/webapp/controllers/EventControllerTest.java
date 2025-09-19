@@ -1173,12 +1173,9 @@ public class EventControllerTest {
         @Test
         void getEventShareLink_shouldReturnCorrectUrl() throws Exception {
                 Long eventId = 123L;
-                String expectedUrl = "http://localhost:8080/events/" + eventId;
+                String expectedUrl = "http://localhost/events/" + eventId;
 
-                mockMvc.perform(get("/events/{id}/share-link", eventId)
-                                .scheme("http")
-                                .serverName("localhost")
-                                .serverPort(8080))
+                mockMvc.perform(get("/events/{id}/share-link", eventId))
                                 .andExpect(status().isOk())
                                 .andExpect(content().string(expectedUrl));
         }
