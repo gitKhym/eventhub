@@ -1,6 +1,7 @@
 package au.edu.rmit.sept.webapp.repositories;
 
 import au.edu.rmit.sept.webapp.models.Rsvp;
+import au.edu.rmit.sept.webapp.models.Event;
 
 import org.springframework.stereotype.Repository;
 
@@ -277,5 +278,47 @@ public class RsvpRepositoryImpl implements RsvpRepository {
         }
     }
 
+    @Override
+    public List<Event> findByUserEmail(String email) {
+        String sql = """
+            SELECT DISTINCT e.* 
+            FROM events e
+            INNER JOIN rsvps r ON e.event_id = r.event_id
+            WHERE LOWER(r.attendee_email) = LOWER(?)
+            ORDER BY e.event_date ASC
+        """;
 
+        List<Event> events = new ArrayList<>();
+
+        try (Connection connection = source.getConnection();
+            PreparedStatement statement = connection.prepareStatement(sql)) {
+
+            statement.setString(1, email.trim());
+
+            try (ResultSet rs = statement.executeQuery()) {
+                while (rs.next()) {
+                    events.add(mapRow(rs));
+                }
+            }
+
+        } catch (SQLException e) {
+            throw new RuntimeException("Error fetching RSVPed events for: " + email, e);
+        }
+
+        return events;
+    }
+
+    private Event mapRow(ResultSet rs) throws SQLException {
+        Event event = new Event();
+        event.setId(rs.getLong("event_id"));
+        event.setTitle(rs.getString("title"));
+        event.setDescription(rs.getString("event_description"));
+        event.setClub(rs.getString("club"));
+        event.setCategory(rs.getString("category"));
+        event.setLocation(rs.getString("event_location"));
+        event.setDate(rs.getTimestamp("event_date").toLocalDateTime());
+        event.setPublished(rs.getBoolean("published"));
+        event.setCreatedBy(rs.getString("created_by"));
+        return event;
+    }
 }
