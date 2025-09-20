@@ -1,7 +1,6 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org"
-      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
-      layout:decorate="~{layout}">
+<html xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+  layout:decorate="~{layout}">
 
 <head>
   <title>Home</title>
@@ -9,6 +8,7 @@
     body {
       background-color: #f8f9fa;
     }
+
     nav.navbar {
       background: #ffffff !important;
       box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
@@ -16,32 +16,37 @@
       top: 0;
       z-index: 1000;
     }
+
     .hero-section {
       position: relative;
-      background: url('https://images.unsplash.com/photo-1696136543834-8e0e90cea1ba?q=80&w=1170&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D')
-        center/cover no-repeat;
+      background: url('https://images.unsplash.com/photo-1696136543834-8e0e90cea1ba?q=80&w=1170&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D') center/cover no-repeat;
       padding: 6rem 2rem;
       border-radius: 0 0 25px 25px;
       color: white;
     }
+
     .hero-overlay {
       position: absolute;
       inset: 0;
       background: rgba(0, 0, 0, 0.45);
       border-radius: 0 0 25px 25px;
     }
+
     .hero-content {
       position: relative;
       z-index: 1;
       text-shadow: 0 2px 8px rgba(0, 0, 0, 0.7);
     }
+
     .feature-card {
       transition: transform 0.2s, box-shadow 0.2s;
     }
+
     .feature-card:hover {
       transform: translateY(-5px);
       box-shadow: 0 8px 20px rgba(0, 0, 0, 0.15);
     }
+
     .events-section {
       background: #ffffff;
       border-radius: 15px;
@@ -49,9 +54,11 @@
       box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
       margin-bottom: 2rem;
     }
+
     .unpublished-card {
       border-left: 4px solid #f39c12;
     }
+
     .unpublished-badge {
       background-color: #f39c12;
       color: white;
@@ -67,122 +74,126 @@
 </head>
 
 <body>
-<div layout:fragment="content">
+  <div layout:fragment="content">
 
-  <!-- Hero Section -->
-  <section class="hero-section text-center">
-    <div class="hero-overlay"></div>
-    <div class="hero-content">
-      <h1 class="display-4 fw-bold mb-3">Welcome to Event Hub</h1>
-      <p class="lead mb-4">Discover, join, and create events in your community.</p>
-      <div class="d-flex justify-content-center gap-3">
-        <a th:href="@{/events}" class="btn btn-warning px-4 py-2 fw-bold">Browse Events</a>
-        <a th:href="@{/events/create}" class="btn btn-outline-light px-4 py-2 fw-bold">Create Event</a>
-      </div>
-    </div>
-  </section>
-
-  <!-- Features Section -->
-  <section class="py-5 container">
-    <div class="row text-center g-4">
-      <div class="col-md-4">
-        <div class="p-4 border rounded feature-card h-100 bg-white">
-          <i class="bi bi-calendar-event display-6 text-warning mb-3"></i>
-          <h3 class="h5 fw-semibold">Explore Events</h3>
-          <p class="text-muted">Discover academic, social, sports, and cultural events in your community.</p>
+    <!-- Hero Section -->
+    <section class="hero-section text-center">
+      <div class="hero-overlay"></div>
+      <div class="hero-content">
+        <h1 class="display-4 fw-bold mb-3">Welcome to Event Hub</h1>
+        <p class="lead mb-4">Discover, join, and create events in your community.</p>
+        <div class="d-flex justify-content-center gap-3">
+          <a th:href="@{/events}" class="btn btn-warning px-4 py-2 fw-bold">Browse Events</a>
+          <a th:href="@{/events/create}" class="btn btn-outline-light px-4 py-2 fw-bold">Create Event</a>
         </div>
       </div>
-      <div class="col-md-4">
-        <div class="p-4 border rounded feature-card h-100 bg-white">
-          <i class="bi bi-people display-6 text-warning mb-3"></i>
-          <h3 class="h5 fw-semibold">Join Communities</h3>
-          <p class="text-muted">RSVP and connect with like-minded students and clubs.</p>
-        </div>
-      </div>
-      <div class="col-md-4">
-        <div class="p-4 border rounded feature-card h-100 bg-white">
-          <i class="bi bi-plus-circle display-6 text-warning mb-3"></i>
-          <h3 class="h5 fw-semibold">Host Your Own</h3>
-          <p class="text-muted">Organise events and share them with the community.</p>
-        </div>
-      </div>
-    </div>
-  </section>
+    </section>
 
-  <!-- Unpublished Events Section (Only for logged-in users) -->
-  <section class="py-5" th:if="${session.username != null}">
-    <div class="container events-section">
-      <div class="d-flex align-items-center justify-content-center mb-4">
-        <i class="bi bi-pencil-square text-warning me-2"></i>
-        <h2 class="h4 fw-bold mb-0">Your Unpublished Events</h2>
-      </div>
-      <div class="row g-4 justify-content-center">
-        
-        <!-- If no unpublished events -->
-        <div th:if="${unpublishedEvents == null or #lists.isEmpty(unpublishedEvents)}" class="col-12 text-center">
-          <p class="text-muted mt-3">You have no unpublished events. <a th:href="@{/events/create}" class="text-warning text-decoration-none fw-bold">Create one now!</a></p>
+    <!-- Features Section -->
+    <section class="py-5 container">
+      <div class="row text-center g-4">
+        <div class="col-md-4">
+          <div class="p-4 border rounded feature-card h-100 bg-white">
+            <i class="bi bi-calendar-event display-6 text-warning mb-3"></i>
+            <h3 class="h5 fw-semibold">Explore Events</h3>
+            <p class="text-muted">Discover academic, social, sports, and cultural events in your community.</p>
+          </div>
         </div>
+        <div class="col-md-4">
+          <div class="p-4 border rounded feature-card h-100 bg-white">
+            <i class="bi bi-people display-6 text-warning mb-3"></i>
+            <h3 class="h5 fw-semibold">Join Communities</h3>
+            <p class="text-muted">RSVP and connect with like-minded students and clubs.</p>
+          </div>
+        </div>
+        <div class="col-md-4">
+          <div class="p-4 border rounded feature-card h-100 bg-white">
+            <i class="bi bi-plus-circle display-6 text-warning mb-3"></i>
+            <h3 class="h5 fw-semibold">Host Your Own</h3>
+            <p class="text-muted">Organise events and share them with the community.</p>
+          </div>
+        </div>
+      </div>
+    </section>
 
-        <!-- Unpublished Events -->
-        <div th:each="event : ${unpublishedEvents}" class="col-md-4">
-          <div class="card h-100 border border-secondary-subtle shadow-sm rounded-3 position-relative">           
-            <div class="position-absolute top-0 end-0 mt-3 me-3 bg-warning text-white fw-bold px-2 py-1 rounded-pill small">DRAFT</div>
-            <div class="card-body d-flex flex-column">
-              <h5 class="card-title fw-bold text-dark mb-2" th:text="${event.title}">Event Title</h5>
-              <p class="card-text text-muted mb-3"
-                 th:text="${#strings.abbreviate(event.description, 100)}">Event description</p>
-              <ul class="list-unstyled small text-muted mb-4">
-                <li><i class="bi bi-building me-1"></i> <span th:text="${event.club}">Club</span></li>
-                <li><i class="bi bi-geo-alt me-1"></i> <span th:text="${event.location}">Location</span></li>
-                <li><i class="bi bi-calendar-event me-1"></i>
-                  <span th:text="${#temporals.format(event.date, 'dd MMM yyyy - h:mm a')}">Date</span>
-                </li>
-              </ul>
-              <div class="mt-auto">
-                <a th:href="@{'/events/' + ${event.id} + '/edit'}" class="btn btn-warning w-100 fw-semibold">Edit & Publish</a>
+    <!-- Unpublished Events Section (Only for logged-in users) -->
+    <section class="py-5" th:if="${session.username != null}">
+      <div class="container events-section">
+        <div class="d-flex align-items-center justify-content-center mb-4">
+          <i class="bi bi-pencil-square text-warning me-2"></i>
+          <h2 class="h4 fw-bold mb-0">Your Unpublished Events</h2>
+        </div>
+        <div class="row g-4 justify-content-center">
+
+          <!-- If no unpublished events -->
+          <div th:if="${unpublishedEvents == null or #lists.isEmpty(unpublishedEvents)}" class="col-12 text-center">
+            <p class="text-muted mt-3">You have no unpublished events. <a th:href="@{/events/create}"
+                class="text-warning text-decoration-none fw-bold">Create one now!</a></p>
+          </div>
+
+          <!-- Unpublished Events -->
+          <div th:each="event : ${unpublishedEvents}" class="col-md-4">
+            <div class="card h-100 border border-secondary-subtle shadow-sm rounded-3 position-relative">
+              <div
+                class="position-absolute top-0 end-0 mt-3 me-3 bg-warning text-white fw-bold px-2 py-1 rounded-pill small">
+                DRAFT</div>
+              <div class="card-body d-flex flex-column">
+                <h5 class="card-title fw-bold text-dark mb-2" th:text="${event.title}">Event Title</h5>
+                <p class="card-text text-muted mb-3" th:text="${#strings.abbreviate(event.description, 100)}">Event
+                  description</p>
+                <ul class="list-unstyled small text-muted mb-4">
+                  <li><i class="bi bi-building me-1"></i> <span th:text="${event.club}">Club</span></li>
+                  <li><i class="bi bi-geo-alt me-1"></i> <span th:text="${event.location}">Location</span></li>
+                  <li><i class="bi bi-calendar-event me-1"></i>
+                    <span th:text="${#temporals.format(event.date, 'dd MMM yyyy - h:mm a')}">Date</span>
+                  </li>
+                </ul>
+                <div class="mt-auto">
+                  <a th:href="@{'/events/' + ${event.id}}" class="btn btn-warning w-100 fw-semibold">Edit &amp; Publish</a>
+                </div>
               </div>
             </div>
           </div>
-        </div>
 
-        <!-- Placeholder cards if fewer than 3 -->
-        <div th:if="${unpublishedEvents != null and unpublishedEvents.size() == 1}" class="col-md-4">
-          <div class="card h-100 border-0 bg-light d-flex align-items-center justify-content-center">
-            <p class="text-muted">Create More Events...</p>
+          <!-- Placeholder cards if fewer than 3 -->
+          <div th:if="${unpublishedEvents != null and unpublishedEvents.size() == 1}" class="col-md-4">
+            <div class="card h-100 border-0 bg-light d-flex align-items-center justify-content-center">
+              <p class="text-muted">Create More Events...</p>
+            </div>
           </div>
+          <div th:if="${unpublishedEvents != null and unpublishedEvents.size() == 1}" class="col-md-4">
+            <div class="card h-100 border-0 bg-light d-flex align-items-center justify-content-center">
+              <p class="text-muted">Create More Events...</p>
+            </div>
+          </div>
+          <div th:if="${unpublishedEvents != null and unpublishedEvents.size() == 2}" class="col-md-4">
+            <div class="card h-100 border-0 bg-light d-flex align-items-center justify-content-center">
+              <p class="text-muted">Create More Events...</p>
+            </div>
+          </div>
+
         </div>
-        <div th:if="${unpublishedEvents != null and unpublishedEvents.size() == 1}" class="col-md-4">
-          <div class="card h-100 border-0 bg-light d-flex align-items-center justify-content-center">
-            <p class="text-muted">Create More Events...</p>
-          </div>
-        </div>
-        <div th:if="${unpublishedEvents != null and unpublishedEvents.size() == 2}" class="col-md-4">
-          <div class="card h-100 border-0 bg-light d-flex align-items-center justify-content-center">
-            <p class="text-muted">Create More Events...</p>
-          </div>
+        <div class="d-flex justify-content-center gap-3 mt-4">
+          <a th:href="@{/events/create}" class="btn btn-outline-dark px-5">Create New Event</a>
+          <a th:href="@{/unpublishedEvents}" class="btn btn-outline-dark px-5">View All Your Unpublished Events</a>
         </div>
 
       </div>
-      <div class="d-flex justify-content-center gap-3 mt-4">
-        <a th:href="@{/events/create}" class="btn btn-outline-dark px-5">Create New Event</a>
-        <a th:href="@{/unpublishedEvents}" class="btn btn-outline-dark px-5">View All Your Unpublished Events</a>
+    </section>
+
+    <!-- Organiser Dashboard (Only for logged-in users) -->
+    <section class="py-5" th:if="${session.username != null}">
+      <div class="container events-section">
+        <div class="text-center">
+          <h2 class="h4 fw-bold mb-3">Organiser Dashboard</h2>
+          <a th:href="@{/organiser}" class="btn btn-warning px-5 fw-semibold">
+            View Dashboard
+          </a>
+        </div>
       </div>
+    </section>
 
-    </div>
-  </section>
-
-  <!-- Organiser Dashboard (Only for logged-in users) -->
-  <section class="py-5" th:if="${session.username != null}">
-    <div class="container events-section">
-      <div class="text-center">
-        <h2 class="h4 fw-bold mb-3">Organiser Dashboard</h2>
-        <a th:href="@{/organiser}" class="btn btn-warning px-5 fw-semibold">
-          View Dashboard
-        </a>
-      </div>
-    </div>
-  </section>
-
-</div>
+  </div>
 </body>
+
 </html>

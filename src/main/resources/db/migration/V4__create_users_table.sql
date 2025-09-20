@@ -1,10 +1,11 @@
 DROP TABLE IF EXISTS users;
 CREATE TABLE users (
-    username VARCHAR(255) PRIMARY KEY,
-    email VARCHAR(255) UNIQUE NOT NULL,
+    username VARCHAR(255) NOT NULL UNIQUE,
+    email VARCHAR(255) PRIMARY KEY,
     password VARCHAR(255) NOT NULL,
     role VARCHAR(50) NOT NULL DEFAULT 'USER'
 );
 
+-- Superadmin account (strong password for testing)
 INSERT INTO users (username, email, password, role)
-VALUES ('superadmin', 'superadmin@example.com', 'adminpass', 'SUPERADMIN');
+VALUES ('superadmin', 'superadmin@test.com', 'Admin1234!', 'SUPERADMIN');

@@ -63,7 +63,8 @@ public class EventControllerTest {
                 when(eventService.searchEvents(null, null, null)).thenReturn(events);
 
                 mockMvc.perform(get("/events")
-                                .sessionAttr("username", "testuser"))
+                                .sessionAttr("username", "testuser")
+                                .sessionAttr("email", "test@example.com"))
                                 .andExpect(status().isOk())
                                 .andExpect(view().name("events/events"))
                                 .andExpect(model().attributeExists("events"));
@@ -73,7 +74,8 @@ public class EventControllerTest {
         @Test
         void createEventPage_shouldShowEmptyForm() throws Exception {
                 mockMvc.perform(get("/events/create")
-                                .sessionAttr("username", "testuser"))
+                                .sessionAttr("username", "testuser")
+                                .sessionAttr("email", "test@example.com"))
                                 .andExpect(status().isOk())
                                 .andExpect(view().name("events/create"))
                                 .andExpect(model().attributeExists("event"));
@@ -310,7 +312,8 @@ public class EventControllerTest {
                 List<Event> events = Arrays.asList(testEvent);
                 when(eventService.searchEvents(null, null, null)).thenReturn(events);
 
-                mockMvc.perform(get("/events"))
+                mockMvc.perform(get("/events")
+                                .sessionAttr("email", "test@example.com"))
                                 .andExpect(status().isOk())
                                 .andExpect(view().name("events/events"))
                                 .andExpect(model().attribute("events", events));
@@ -323,7 +326,8 @@ public class EventControllerTest {
                                 null)).thenReturn(Arrays.asList());
 
                 mockMvc.perform(get("/events")
-                                .param("deleted", "true"))
+                                .param("deleted", "true")
+                                .sessionAttr("email", "test@example.com"))
                                 .andExpect(status().isOk())
                                 .andExpect(model().attribute("deleteSuccess", "Event successfully deleted"));
         }
@@ -389,7 +393,8 @@ public class EventControllerTest {
         // UI VERIFICATION TESTS
         @Test
         void createEventPage_shouldRenderFormFieldsAndButtons() throws Exception {
-                mockMvc.perform(get("/events/create").sessionAttr("username", "joy"))
+                mockMvc.perform(get("/events/create").sessionAttr("username", "joy")
+                                .sessionAttr("email", "joy@example.com"))
                                 .andExpect(status().isOk())
                                 .andExpect(content().string(containsString("Create Event")))
                                 .andExpect(content().string(containsString("Title")))
@@ -590,49 +595,53 @@ public class EventControllerTest {
         // Acceptance Criteria: Should show only future events, sorted ascending
         @Test
         void eventsPage_shouldShowOnlyFutureEvents_sortedAscending() throws Exception {
-        Event pastEvent = createTestEvent("Past", "desc", "Club", "Academic",
-                "Loc", LocalDateTime.now().minusDays(1), true, "user");
-        Event future1 = createTestEvent("Future1", "desc", "Club", "Academic",
-                "Loc", LocalDateTime.now().plusDays(1), true, "user");
-        Event future2 = createTestEvent("Future2", "desc", "Club", "Academic",
-                "Loc", LocalDateTime.now().plusDays(2), true, "user");
+                Event pastEvent = createTestEvent("Past", "desc", "Club", "Academic",
+                                "Loc", LocalDateTime.now().minusDays(1), true, "user");
+                Event future1 = createTestEvent("Future1", "desc", "Club", "Academic",
+                                "Loc", LocalDateTime.now().plusDays(1), true, "user");
+                Event future2 = createTestEvent("Future2", "desc", "Club", "Academic",
+                                "Loc", LocalDateTime.now().plusDays(2), true, "user");
 
-        when(eventService.searchEvents(null, null, null))
-                .thenReturn(List.of(pastEvent, future2, future1));
+                when(eventService.searchEvents(null, null, null))
+                                .thenReturn(List.of(pastEvent, future2, future1));
 
-        mockMvc.perform(get("/events"))
-                .andExpect(status().isOk())
-                .andExpect(view().name("events/events"))
-                .andExpect(content().string(not(containsString("Past"))))
-                .andExpect(content().string(containsString("Future1")))
-                .andExpect(content().string(containsString("Future2")));
+                mockMvc.perform(get("/events")
+                                .sessionAttr("email", "test@example.com"))
+                                .andExpect(status().isOk())
+                                .andExpect(view().name("events/events"))
+                                .andExpect(content().string(not(containsString("Past"))))
+                                .andExpect(content().string(containsString("Future1")))
+                                .andExpect(content().string(containsString("Future2")));
         }
 
         // ===================== SEARCH =====================
 
-       // Acceptance Criteria: Should return results when keyword matches
+        // Acceptance Criteria: Should return results when keyword matches
         @Test
         void eventsPage_shouldShowResults_whenSearchKeywordMatches() throws Exception {
-        Event musicEvent = createTestEvent("Music Fest", "desc", "Club", "Social",
-                "Hall", LocalDateTime.now().plusDays(5), true, "user");
+                Event musicEvent = createTestEvent("Music Fest", "desc", "Club", "Social",
+                                "Hall", LocalDateTime.now().plusDays(5), true, "user");
 
-        when(eventService.searchEvents(anyString(), isNull(), isNull()))
-                .thenReturn(List.of(musicEvent));
+                when(eventService.searchEvents(anyString(), isNull(), isNull()))
+                                .thenReturn(List.of(musicEvent));
 
-        mockMvc.perform(get("/events").param("search", "Music"))
-                .andExpect(status().isOk())
-                .andExpect(view().name("events/events"))
-                .andExpect(content().string(containsString("Music Fest")));
+                mockMvc.perform(get("/events").param("search", "Music")
+                                .sessionAttr("email", "test@example.com"))
+                                .andExpect(status().isOk())
+                                .andExpect(view().name("events/events"))
+                                .andExpect(content().string(containsString("Music Fest")));
         }
 
-        // Acceptance Criteria: Should show "No results found" when keyword does not match
+        // Acceptance Criteria: Should show "No results found" when keyword does not
+        // match
         @Test
         void eventsPage_shouldShowNoResultsMessage_whenKeywordDoesNotMatch() throws Exception {
-        when(eventService.searchEvents("unknown", null, null)).thenReturn(List.of());
+                when(eventService.searchEvents("unknown", null, null)).thenReturn(List.of());
 
-        mockMvc.perform(get("/events").param("search", "unknown"))
-                .andExpect(status().isOk())
-                .andExpect(content().string(containsString("No results found")));
+                mockMvc.perform(get("/events").param("search", "unknown")
+                                .sessionAttr("email", "test@example.com"))
+                                .andExpect(status().isOk())
+                                .andExpect(content().string(containsString("No results found")));
         }
 
         // ===================== FILTERING =====================
@@ -640,55 +649,60 @@ public class EventControllerTest {
         // Acceptance Criteria: Should filter events by category
         @Test
         void eventsPage_shouldFilterByCategory() throws Exception {
-        Event sportsEvent = createTestEvent("Soccer Match", "desc", "Sports Club", "Sports",
-                "Stadium", LocalDateTime.now().plusDays(3), true, "user");
+                Event sportsEvent = createTestEvent("Soccer Match", "desc", "Sports Club", "Sports",
+                                "Stadium", LocalDateTime.now().plusDays(3), true, "user");
 
-        when(eventService.searchEvents(null, "Sports", null)).thenReturn(List.of(sportsEvent));
+                when(eventService.searchEvents(null, "Sports", null)).thenReturn(List.of(sportsEvent));
 
-        mockMvc.perform(get("/events").param("category", "Sports"))
-                .andExpect(status().isOk())
-                .andExpect(content().string(containsString("Soccer Match")));
+                mockMvc.perform(get("/events").param("category", "Sports")
+                                .sessionAttr("email", "test@example.com"))
+                                .andExpect(status().isOk())
+                                .andExpect(content().string(containsString("Soccer Match")));
         }
 
         // Acceptance Criteria: Should filter events by date
         @Test
         void eventsPage_shouldFilterByDate() throws Exception {
-        LocalDateTime targetDate = LocalDateTime.of(2026, 12, 25, 14, 30);
-        Event christmas = createTestEvent("Christmas Party", "desc", "Club", "Social",
-                "Hall", targetDate, true, "user");
+                LocalDateTime targetDate = LocalDateTime.of(2026, 12, 25, 14, 30);
+                Event christmas = createTestEvent("Christmas Party", "desc", "Club", "Social",
+                                "Hall", targetDate, true, "user");
 
-        when(eventService.searchEvents(null, null, targetDate.toLocalDate())).thenReturn(List.of(christmas));
+                when(eventService.searchEvents(null, null, targetDate.toLocalDate())).thenReturn(List.of(christmas));
 
-        mockMvc.perform(get("/events").param("date", "2026-12-25"))
-                .andExpect(status().isOk())
-                .andExpect(content().string(containsString("Christmas Party")));
+                mockMvc.perform(get("/events").param("date", "2026-12-25")
+                                .sessionAttr("email", "test@example.com"))
+                                .andExpect(status().isOk())
+                                .andExpect(content().string(containsString("Christmas Party")));
         }
 
         // Acceptance Criteria: Should filter events by category and date combined
         @Test
         void eventsPage_shouldFilterByCategoryAndDate() throws Exception {
-        LocalDateTime date = LocalDateTime.now().plusDays(10);
-        Event event = createTestEvent("Tech Workshop", "desc", "Tech Club", "Academic",
-                "Lab", date, true, "user");
+                LocalDateTime date = LocalDateTime.now().plusDays(10);
+                Event event = createTestEvent("Tech Workshop", "desc", "Tech Club", "Academic",
+                                "Lab", date, true, "user");
 
-        when(eventService.searchEvents(null, "Academic", date.toLocalDate()))
-                .thenReturn(List.of(event));
+                when(eventService.searchEvents(null, "Academic", date.toLocalDate()))
+                                .thenReturn(List.of(event));
 
-        mockMvc.perform(get("/events")
-                .param("category", "Academic")
-                .param("date", date.toLocalDate().toString()))
-                .andExpect(status().isOk())
-                .andExpect(content().string(containsString("Tech Workshop")));
+                mockMvc.perform(get("/events")
+                                .param("category", "Academic")
+                                .param("date", date.toLocalDate().toString())
+                                .sessionAttr("email", "test@example.com"))
+                                .andExpect(status().isOk())
+                                .andExpect(content().string(containsString("Tech Workshop")));
         }
 
-        // Acceptance Criteria: Should show "No results found" when filter excludes all events
+        // Acceptance Criteria: Should show "No results found" when filter excludes all
+        // events
         @Test
         void eventsPage_shouldShowNoResults_whenFilterRemovesAll() throws Exception {
-        when(eventService.searchEvents(null, "Nonexistent", null)).thenReturn(List.of());
+                when(eventService.searchEvents(null, "Nonexistent", null)).thenReturn(List.of());
 
-        mockMvc.perform(get("/events").param("category", "Nonexistent"))
-                .andExpect(status().isOk())
-                .andExpect(content().string(containsString("No results found")));
+                mockMvc.perform(get("/events").param("category", "Nonexistent")
+                                .sessionAttr("email", "test@example.com"))
+                                .andExpect(status().isOk())
+                                .andExpect(content().string(containsString("No results found")));
         }
 
         // ===================== EVENT DETAILS =====================
@@ -696,25 +710,25 @@ public class EventControllerTest {
         // Acceptance Criteria: Should navigate to details page when event exists
         @Test
         void eventsPage_shouldNavigateToEventDetails_whenViewDetailsClicked() throws Exception {
-        when(eventService.getEventById(1L)).thenReturn(testEvent);
+                when(eventService.getEventById(1L)).thenReturn(testEvent);
 
-        mockMvc.perform(get("/events/1"))
-                .andExpect(status().isOk())
-                .andExpect(view().name("events/eventDetails/event-details"))
-                .andExpect(content().string(containsString("Test Event")))
-                .andExpect(content().string(containsString("Test description")));
+                mockMvc.perform(get("/events/1"))
+                                .andExpect(status().isOk())
+                                .andExpect(view().name("events/eventDetails/event-details"))
+                                .andExpect(content().string(containsString("Test Event")))
+                                .andExpect(content().string(containsString("Test description")));
         }
 
         // Acceptance Criteria: Event details page should render back button
         @Test
         void eventDetails_shouldRenderBackButton() throws Exception {
-        when(eventService.getEventById(1L)).thenReturn(testEvent);
+                when(eventService.getEventById(1L)).thenReturn(testEvent);
 
-        mockMvc.perform(get("/events/1"))
-                .andExpect(status().isOk())
-                .andExpect(content().string(containsString("back-button")));
-        }  
-        
+                mockMvc.perform(get("/events/1"))
+                                .andExpect(status().isOk())
+                                .andExpect(content().string(containsString("back-button")));
+        }
+
         // Tests for Event Feedback
         @Test
         void submitFeedback_shouldReturnEventNotFound_whenEventDoesNotExist() throws Exception {
@@ -1177,14 +1191,16 @@ public class EventControllerTest {
         @Test
         void getEventShareLink_shouldReturnCorrectUrl() throws Exception {
                 Long eventId = 123L;
-                String expectedUrl = "http://localhost:8080/events/" + eventId;
-
-                mockMvc.perform(get("http://localhost:8080/events/{id}/share-link", eventId))
+                // Controller includes the server port in the URL; MockMvc defaults to port 80
+                String expectedUrl = "http://localhost:80/events/" + eventId;
+                mockMvc.perform(get("/events/{id}/share-link", eventId))
                                 .andExpect(status().isOk())
                                 .andExpect(content().string(expectedUrl));
 
         }
 
+
+=======
         // ============== exportRsvpsCsv =================
 
 @Test
@@ -1295,3 +1311,4 @@ void csvSafe_shouldEscapeAndQuoteCorrectly() throws Exception {
 
 
 }
+
