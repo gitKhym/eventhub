@@ -364,7 +364,16 @@ public class EventController {
 
         model.addAttribute("event", event);
         return "events/eventRsvp/event-rsvp-confirmation.html";
-      
+    }
+
+    @GetMapping("/rsvpEvents")
+    public String getRsvpEvents(Model model, HttpSession session) {
+        String userEmail = (String) session.getAttribute("email");
+        List<Event> rsvpEvents = rsvpService.getRsvpsForUser(userEmail);
+
+        model.addAttribute("rsvpEvents", rsvpEvents);
+
+        return "events/rsvpEvents";
     }
 
     @PostMapping("/events/{id}/feedback")
