@@ -60,8 +60,8 @@
                     <div class="flex justify-center items-center gap-2">
                         <button type="button" class="px-4 py-2 bg-gray-200 rounded-lg text-xl"
                             onclick="decreaseTickets()">−</button>
-                        <input type="number" name="tickets" id="tickets" th:value="${rsvp != null ? rsvp.tickets : 1}"
-                            min="1" class="w-20 text-center px-2 py-2 border rounded-lg text-lg">
+                        <input type="number" name="tickets" id="tickets" value="1" min="1"
+                            class="w-20 text-center px-2 py-2 border rounded-lg text-lg">
                         <button type="button" class="px-4 py-2 bg-gray-200 rounded-lg text-xl"
                             onclick="increaseTickets()">+</button>
                     </div>

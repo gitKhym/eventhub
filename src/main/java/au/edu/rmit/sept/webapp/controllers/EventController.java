@@ -339,6 +339,12 @@ public class EventController {
         if (userEmail == null) {
             return "redirect:/login";
         }
+        
+        Event event = eventService.getEventById(id);
+        if (event == null) {
+            model.addAttribute("id", id);
+            return "error/event-not-found";
+        }
 
         Rsvp existingRsvp = rsvpService.getRsvpByEventAndEmail(id, userEmail);
         if (existingRsvp == null) {
@@ -347,11 +353,20 @@ public class EventController {
 
         existingRsvp.setRsvpStatus(status);
         existingRsvp.setRsvpAt(LocalDateTime.now());
-
         rsvpService.updateRsvp(existingRsvp);
 
-        return "redirect:/events/" + id;
+        model.addAttribute("event", event);
+        return "events/eventRsvp/event-rsvp-confirmation.html";
+    }
 
+    @GetMapping("/rsvpEvents")
+    public String getRsvpEvents(Model model, HttpSession session) {
+        String userEmail = (String) session.getAttribute("email");
+        List<Event> rsvpEvents = rsvpService.getRsvpsForUser(userEmail);
+
+        model.addAttribute("rsvpEvents", rsvpEvents);
+
+        return "events/rsvpEvents";
     }
 
     @PostMapping("/events/{id}/feedback")
