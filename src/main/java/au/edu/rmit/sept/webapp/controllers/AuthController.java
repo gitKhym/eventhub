@@ -1,11 +1,10 @@
 package au.edu.rmit.sept.webapp.controllers;
 
-import java.sql.Connection;
-import java.sql.DriverManager;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-
+import au.edu.rmit.sept.webapp.models.Role;
+import au.edu.rmit.sept.webapp.models.User;
+import au.edu.rmit.sept.webapp.services.UserService;
+import jakarta.servlet.http.HttpSession;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -15,145 +14,121 @@ import org.springframework.web.bind.annotation.RequestParam;
 @Controller
 public class AuthController {
 
-    private static final String JDBC_URL = "jdbc:h2:file:/tmp/demodb";
-    private static final String JDBC_USER = "sa";
-    private static final String JDBC_PASS = "password";
+    private final UserService userService;
 
-    // Show registration page
-    @GetMapping("/register")
-    public String showRegisterPage() {
-        return "register/register"; 
+    @Autowired
+    public AuthController(UserService userService) {
+        this.userService = userService;
     }
 
-    // Handle registration logic (insert user and auto-login)
+    // --- Register ---
+
+    @GetMapping("/register")
+    public String showRegisterPage() {
+        return "register/register";
+    }
+
     @PostMapping("/register")
     public String handleRegister(
             @RequestParam String username,
             @RequestParam String email,
             @RequestParam String password,
             Model model,
-            jakarta.servlet.http.HttpSession session) {
+            HttpSession session) {
 
-        // Password validation
         if (!isValidPassword(password)) {
             model.addAttribute("registrationError",
-                "Password must be at least 8 characters, contain a number, both lower and uppercase letters, and a special character.");
+                    "Password must be at least 8 characters, contain a number, both lower and uppercase letters, and a special character.");
+            return "register/register"; // 200 with error (matches your tests style)
+        }
+
+        // Uniqueness checks
+        if (userService.findByEmail(email) != null) {
+            model.addAttribute("registrationError", "Email already in use");
+            return "register/register";
+        }
+        if (userService.findByUsername(username) != null) {
+            model.addAttribute("registrationError", "Username already in use");
             return "register/register";
         }
 
-        try (Connection conn = DriverManager.getConnection(JDBC_URL, JDBC_USER, JDBC_PASS)) {
-            // Check if email already exists
-            String checkEmailSQL = "SELECT COUNT(*) FROM users WHERE email = ?";
-            try (PreparedStatement checkStmt = conn.prepareStatement(checkEmailSQL)) {
-                checkStmt.setString(1, email);
-                try (ResultSet rs = checkStmt.executeQuery()) {
-                    if (rs.next() && rs.getInt(1) > 0) {
-                        model.addAttribute("registrationError", "Email already in use");
-                        return "register/register";
-                    }
-                }
-            }
-            
-            // Check if username already exists
-            String checkUsernameSQL = "SELECT COUNT(*) FROM users WHERE username = ?";
-            try (PreparedStatement checkStmt = conn.prepareStatement(checkUsernameSQL)) {
-                checkStmt.setString(1, username);
-                try (ResultSet rs = checkStmt.executeQuery()) {
-                    if (rs.next() && rs.getInt(1) > 0) {
-                        model.addAttribute("registrationError", "Username already in use");
-                        return "register/register";
-                    }
-                }
-            }
-            
-            // Insert new user
-            String insertSQL = "INSERT INTO users (username, email, password, role) VALUES (?, ?, ?, ?)";
-            try (PreparedStatement pstmt = conn.prepareStatement(insertSQL)) {
-                pstmt.setString(1, username);
-                pstmt.setString(2, email);
-                pstmt.setString(3, password);
-                pstmt.setString(4, "USER");
-                pstmt.executeUpdate();
-            }
-            
-            // Auto-login after successful registration
-            session.setAttribute("username", username);
-            session.setAttribute("email", email);
-            session.setAttribute("role", "USER");
-            
-            // Redirect to home page (logged in)
+        try {
+            User created = new User(username, email, password, Role.USER);
+            userService.save(created);
+
+            // auto-login
+            session.setAttribute("username", created.getUsername());
+            session.setAttribute("email", created.getEmail());
+            session.setAttribute("role", created.getRole().name());
+
             return "redirect:/";
-            
-        } catch (SQLException e) {
-            // Handle constraint violations with user-friendly messages
-            if (e.getMessage().contains("email")) {
-                model.addAttribute("registrationError", "Email already in use");
-            } else if (e.getMessage().contains("username")) {
-                model.addAttribute("registrationError", "Username already in use");
-            } else {
-                model.addAttribute("registrationError", "Registration failed. Please try again.");
-            }
+        } catch (RuntimeException e) {
+            model.addAttribute("registrationError", "Registration failed. Please try again.");
             return "register/register";
         }
     }
 
-    // Password validation helper
-    private boolean isValidPassword(String password) {
-        if (password == null) return false;
-        // At least 8 chars, one digit, one lower, one upper, one special char
-        return password.matches("^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[^\\w\\s]).{8,}$");
-    }
+    // --- Login ---
 
-    // Show login page
     @GetMapping("/login")
     public String showLoginPage() {
-        return "login/login"; 
+        return "login/login";
     }
 
-    // Handle login logic (authenticate user based on email and password)
     @PostMapping("/login")
     public String handleLogin(
             @RequestParam String email,
             @RequestParam String password,
             Model model,
-            jakarta.servlet.http.HttpSession session) {
+            HttpSession session) {
 
-        String sql = "SELECT * FROM users WHERE email = ? AND password = ?";
-        try (Connection conn = DriverManager.getConnection(JDBC_URL, JDBC_USER, JDBC_PASS);
-            PreparedStatement pstmt = conn.prepareStatement(sql)) {
-            pstmt.setString(1, email);
-            pstmt.setString(2, password);
-            try (ResultSet rs = pstmt.executeQuery()) {
-                if (rs.next()) {
-                    String roleStr = rs.getString("role");
-                    String username = rs.getString("username");
-                    session.setAttribute("username", username);
-                    session.setAttribute("email", email);
-                    session.setAttribute("role", roleStr);
-
-                    // Redirect based on role
-                    if ("SUPERADMIN".equalsIgnoreCase(roleStr)) {
-                        return "redirect:/superadmin/dashboard";
-                    } else if ("ADMIN".equalsIgnoreCase(roleStr)) {
-                        return "redirect:/admin/dashboard";
-                    } else {
-                        return "redirect:/";
-                    }
-                } else {
-                    model.addAttribute("loginError", "Invalid email or password.");
-                    return "login/login";
-                }
-            }
-        } catch (SQLException e) {
-            model.addAttribute("loginError", "Login failed: " + e.getMessage());
+        User user = userService.findByEmail(email);
+        if (user == null || !safeEquals(user.getPassword(), password)) {
+            model.addAttribute("loginError", "Invalid email or password.");
             return "login/login";
+        }
+
+        session.setAttribute("username", user.getUsername());
+        session.setAttribute("email", user.getEmail());
+        session.setAttribute("role", user.getRole().name());
+
+        // role-based redirects (same as your original)
+        switch (user.getRole()) {
+            case SUPERADMIN:
+                return "redirect:/superadmin/dashboard";
+            case ADMIN:
+                return "redirect:/admin/dashboard";
+            default:
+                return "redirect:/";
         }
     }
 
-    // Handle logout logic
+    // --- Logout ---
+
     @GetMapping("/logout")
-    public String logout(jakarta.servlet.http.HttpSession session) {
+    public String logout(HttpSession session) {
         session.invalidate();
         return "redirect:/login?logout";
+    }
+
+    // --- helpers ---
+
+    private boolean isValidPassword(String password) {
+        if (password == null)
+            return false;
+        // At least 8 chars, one digit, one lower, one upper, one special char
+        return password.matches("^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[^\\w\\s]).{8,}$");
+    }
+
+    private boolean safeEquals(String a, String b) {
+        if (a == null || b == null)
+            return false;
+        // constant-time-ish compare to avoid short-circuit timing (simple version)
+        if (a.length() != b.length())
+            return false;
+        int r = 0;
+        for (int i = 0; i < a.length(); i++)
+            r |= a.charAt(i) ^ b.charAt(i);
+        return r == 0;
     }
 }
