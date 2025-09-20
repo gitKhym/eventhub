@@ -1,12 +1,27 @@
 package au.edu.rmit.sept.webapp.repositories;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
+
+
+import org.mockito.Mockito;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+
+
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.List;
+
+
+import java.lang.reflect.Method;
+import org.springframework.jdbc.datasource.init.UncategorizedScriptException;
 
 import javax.sql.DataSource;
 
@@ -14,6 +29,7 @@ import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 
@@ -52,6 +68,78 @@ public class RsvpRepositoryImplTest {
 
         assertNotNull(saved.getRsvpId());
         assertTrue(saved.getRsvpId() > 0);
+    }
+
+    @Test
+    void saveRsvp_shouldWrap_whenNoRowsInserted() throws Exception {
+        DataSource ds = mock(DataSource.class);
+        Connection conn = mock(Connection.class);
+        PreparedStatement ps = mock(PreparedStatement.class);
+        ResultSet keys = mock(ResultSet.class);
+
+        when(ds.getConnection()).thenReturn(conn);
+        when(conn.prepareStatement(anyString(), anyInt())).thenReturn(ps);
+        when(ps.executeUpdate()).thenReturn(0);             
+        when(ps.getGeneratedKeys()).thenReturn(keys);
+
+        RsvpRepository repoMocked = new RsvpRepositoryImpl(ds);
+
+        Rsvp r = new Rsvp();
+        r.setEventId(1L);
+        r.setAttendeeName("user1");
+        r.setAttendeeEmail("user1@x.com");
+        r.setRsvpStatus("GOING");
+        r.setRsvpAt(LocalDateTime.now());
+
+        assertThrows(UncategorizedScriptException.class, () -> repoMocked.saveRsvp(r));
+    }
+
+
+    @Test
+    void findByFilters_queryAndStatus_shouldCombine() {
+        long e = insertDummyEvent("F", "d", "c", "k", "loc", LocalDateTime.now().plusDays(1), true, "tester");
+        insertRsvp(e, "Al Green", "al@x.com", "GOING", LocalDateTime.now());
+        insertRsvp(e, "Al Blue", "alblue@x.com", "INTERESTED", LocalDateTime.now().minusHours(1));
+        insertRsvp(e, "Bob", "bob@x.com", "GOING", LocalDateTime.now().minusHours(2));
+
+        List<Rsvp> out = repo.findByFilters("al", "GOING");
+        assertEquals(1, out.size());
+        assertEquals("Al Green", out.get(0).getAttendeeName());
+    }
+
+    @Test
+    void findByFilters_noFilters_returnsAllSortedDesc() {
+        long e = insertDummyEvent("NF", "d", "c", "k", "loc", LocalDateTime.now().plusDays(2), true, "tester");
+        Rsvp a = insertRsvp(e, "A", "a@x.com", "GOING", LocalDateTime.now().minusHours(2));
+        Rsvp b = insertRsvp(e, "B", "b@x.com", "INTERESTED", LocalDateTime.now()); // newest
+        Rsvp c = insertRsvp(e, "C", "c@x.com", "GOING", LocalDateTime.now().minusHours(1));
+
+        List<Rsvp> out = repo.findByFilters(null, null);
+        assertTrue(out.size() >= 3);
+        int iA = out.indexOf(out.stream().filter(r -> r.getRsvpId().equals(a.getRsvpId())).findFirst().get());
+        int iB = out.indexOf(out.stream().filter(r -> r.getRsvpId().equals(b.getRsvpId())).findFirst().get());
+        int iC = out.indexOf(out.stream().filter(r -> r.getRsvpId().equals(c.getRsvpId())).findFirst().get());
+        assertTrue(iB < iC && iC < iA); 
+    }
+
+    @Test
+    void mapResultSetToRsvp_handlesNullTimestamp() throws Exception {
+        ResultSet rs = Mockito.mock(ResultSet.class);
+        when(rs.getLong("rsvp_id")).thenReturn(7L);
+        when(rs.getLong("event_id")).thenReturn(77L);
+        when(rs.getString("attendee_name")).thenReturn("Null Time");
+        when(rs.getString("attendee_email")).thenReturn("null@x.com");
+        when(rs.getString("rsvp_status")).thenReturn("GOING");
+        when(rs.getTimestamp("rsvp_at")).thenReturn(null); 
+        when(rs.getString("event_title")).thenReturn("Event X");
+
+        Method m = RsvpRepositoryImpl.class.getDeclaredMethod("mapResultSetToRsvp", ResultSet.class);
+        m.setAccessible(true);
+        Rsvp mapped = (Rsvp) m.invoke(new RsvpRepositoryImpl(source), rs);
+
+        assertEquals(7L, mapped.getRsvpId());
+        assertNull(mapped.getRsvpAt());
+        assertEquals("Event X", mapped.getEventTitle());
     }
 
     @Test
@@ -218,6 +306,33 @@ public class RsvpRepositoryImplTest {
     }
 
     @Test
+    void existsRsvp_shouldThrowRuntime_whenSQLExceptionOccurs() throws Exception {
+        DataSource broken = mock(DataSource.class);
+        when(broken.getConnection()).thenThrow(new SQLException("boom"));
+
+        RsvpRepository trouble = new RsvpRepositoryImpl(broken);
+        assertThrows(RuntimeException.class,
+                () -> trouble.existsRsvp(123L, "someone@x.com"));
+    }
+
+    @Test
+    void existsRsvp_shouldReturnFalse_whenNoRowReturned() throws Exception {
+        DataSource ds = mock(DataSource.class);
+        Connection conn = mock(Connection.class);
+        PreparedStatement ps = mock(PreparedStatement.class);
+        ResultSet rs = mock(ResultSet.class);
+
+        when(ds.getConnection()).thenReturn(conn);
+        when(conn.prepareStatement(anyString())).thenReturn(ps);
+        when(ps.executeQuery()).thenReturn(rs);
+        when(rs.next()).thenReturn(false); 
+
+        RsvpRepository repoMocked = new RsvpRepositoryImpl(ds);
+        assertFalse(repoMocked.existsRsvp(1L, "x@x.com"));
+    }
+
+
+    @Test
     void updateRsvp_should_changeStatus_andTimestamp() {
         long e = insertDummyEvent("E", "d", "c", "k", "loc", LocalDateTime.now().plusDays(1), true, "tester");
         Rsvp r = insertRsvp(e, "Ivy", "ivy@x.com", "INTERESTED", LocalDateTime.now().minusDays(1));
@@ -270,4 +385,168 @@ public class RsvpRepositoryImplTest {
         assertEquals(1, filtered.size());
         assertEquals("Alice Smith", filtered.get(0).getAttendeeName());
     }
+
+    @Test
+    void saveRsvp_shouldThrow_whenForeignKeyViolation() {
+        long eventId = insertDummyEvent("Bad", "d", "c", "k", "loc",
+                LocalDateTime.now().plusDays(3), true, "organiser");
+
+        Rsvp r = new Rsvp();
+        r.setEventId(eventId);
+        r.setAttendeeName("ghost-user");              
+        r.setAttendeeEmail("ghost@example.com");      
+        r.setRsvpStatus("GOING");
+        r.setRsvpAt(LocalDateTime.now());
+
+        assertThrows(UncategorizedScriptException.class, () -> repo.saveRsvp(r));
+    }
+
+    @Test
+    void updateRsvp_shouldThrow_whenNoRowToUpdate() {
+        long e = insertDummyEvent("X", "d", "c", "k", "loc", LocalDateTime.now().plusDays(2), true, "tester");
+
+        Rsvp r = new Rsvp();
+        r.setEventId(e);
+        r.setAttendeeEmail("missing@user.com"); 
+        r.setRsvpStatus("INTERESTED");
+        r.setRsvpAt(LocalDateTime.now());
+
+        RuntimeException ex = assertThrows(RuntimeException.class, () -> repo.updateRsvp(r));
+        assertTrue(ex.getMessage().contains("Error updating RSVP"));
+    }
+
+    @Test
+    void findByEventAndEmail_should_returnRsvp_whenPresent() {
+        long e = insertDummyEvent("Y", "d", "c", "k", "loc", LocalDateTime.now().plusDays(1), true, "tester");
+        insertRsvp(e, "Ned", "ned@x.com", "GOING", LocalDateTime.now());
+
+        Rsvp found = repo.findByEventAndEmail(e, "ned@x.com");
+        assertNotNull(found);
+        assertEquals("ned@x.com", found.getAttendeeEmail());
+        assertEquals("Ned", found.getAttendeeName());
+    }
+
+    @Test
+    void findByOrganiserAndFilters_queryOnly_shouldFilterByNameOrEmail_caseInsensitive() {
+        long e1 = insertDummyEvent("O1", "d", "c", "k", "loc", LocalDateTime.now().plusDays(1), true, "alpha");
+        long e2 = insertDummyEvent("O2", "d", "c", "k", "loc", LocalDateTime.now().plusDays(2), true, "alpha");
+        long other = insertDummyEvent("O3", "d", "c", "k", "loc", LocalDateTime.now().plusDays(3), true, "beta");
+
+        insertRsvp(e1, "Jane Roe", "jane@x.com", "GOING", LocalDateTime.now());
+        insertRsvp(e2, "john smith", "john@x.com", "INTERESTED", LocalDateTime.now().minusHours(1));
+        insertRsvp(other, "Jack", "jack@x.com", "GOING", LocalDateTime.now().minusHours(2)); // different organiser
+
+        List<Rsvp> out = repo.findByOrganiserAndFilters("alpha", "JOH", null); 
+        assertEquals(1, out.size());
+        assertEquals("john smith", out.get(0).getAttendeeName());
+    }
+
+    @Test
+    void findByOrganiserAndFilters_statusOnly_shouldFilterExactStatus() {
+        long e1 = insertDummyEvent("P1", "d", "c", "k", "loc", LocalDateTime.now().plusDays(1), true, "alpha");
+        long e2 = insertDummyEvent("P2", "d", "c", "k", "loc", LocalDateTime.now().plusDays(2), true, "alpha");
+
+        insertRsvp(e1, "Amy", "amy@x.com", "GOING", LocalDateTime.now());
+        insertRsvp(e2, "Bob", "bob@x.com", "INTERESTED", LocalDateTime.now());
+
+        List<Rsvp> out = repo.findByOrganiserAndFilters("alpha", "", "GOING"); // status only
+        assertEquals(1, out.size());
+        assertEquals("Amy", out.get(0).getAttendeeName());
+        assertEquals("GOING", out.get(0).getRsvpStatus());
+    }
+
+    @Test
+    void findByOrganiserAndFilters_noFilters_behavesLikeFindByOrganiser() {
+        long e1 = insertDummyEvent("Q1", "d", "c", "k", "loc", LocalDateTime.now().plusDays(1), true, "orgZ");
+        long e2 = insertDummyEvent("Q2", "d", "c", "k", "loc", LocalDateTime.now().plusDays(2), true, "orgZ");
+
+        Rsvp r1 = insertRsvp(e1, "A", "a@x.com", "GOING", LocalDateTime.now().minusHours(2));
+        Rsvp r2 = insertRsvp(e2, "B", "b@x.com", "INTERESTED", LocalDateTime.now());
+
+        List<Rsvp> viaFilters = repo.findByOrganiserAndFilters("orgZ", null, null);
+        List<Rsvp> direct = repo.findByOrganiser("orgZ");
+
+        assertEquals(direct.size(), viaFilters.size());
+        assertEquals(r2.getRsvpId(), viaFilters.get(0).getRsvpId());
+        assertEquals(r1.getRsvpId(), viaFilters.get(1).getRsvpId());
+    }
+
+    @Test
+    void mapResultSetToRsvp_shouldIgnoreMissingEventTitleColumn() throws Exception {
+        ResultSet rs = Mockito.mock(ResultSet.class);
+
+        when(rs.getLong("rsvp_id")).thenReturn(123L);
+        when(rs.getLong("event_id")).thenReturn(999L);
+        when(rs.getString("attendee_name")).thenReturn("Mock User");
+        when(rs.getString("attendee_email")).thenReturn("mock@x.com");
+        when(rs.getString("rsvp_status")).thenReturn("GOING");
+        when(rs.getTimestamp("rsvp_at")).thenReturn(Timestamp.valueOf(LocalDateTime.of(2030, 1, 1, 10, 0)));
+
+        when(rs.getString("event_title")).thenThrow(new SQLException("no such column"));
+
+        Method m = RsvpRepositoryImpl.class.getDeclaredMethod("mapResultSetToRsvp", ResultSet.class);
+        m.setAccessible(true);
+        Rsvp mapped = (Rsvp) m.invoke(new RsvpRepositoryImpl(source), rs);
+
+        assertEquals(123L, mapped.getRsvpId());
+        assertEquals(999L, mapped.getEventId());
+        assertEquals("Mock User", mapped.getAttendeeName());
+        assertNull(mapped.getEventTitle()); 
+    }
+
+    private DataSource brokenDataSource() throws SQLException {
+        DataSource ds = mock(DataSource.class);
+        when(ds.getConnection()).thenThrow(new SQLException("boom"));
+        return ds;
+    }
+
+    @Test
+    void findAll_shouldThrowRuntime_whenSQLExceptionOccurs() throws Exception {
+        RsvpRepository r = new RsvpRepositoryImpl(brokenDataSource());
+        assertThrows(RuntimeException.class, r::findAll);
+    }
+
+    @Test
+    void findByFilters_shouldThrowRuntime_whenSQLExceptionOccurs() throws Exception {
+        RsvpRepository r = new RsvpRepositoryImpl(brokenDataSource());
+        assertThrows(RuntimeException.class, () -> r.findByFilters("q", "GOING"));
+    }
+
+    @Test
+    void deleteRsvp_shouldThrowRuntime_whenSQLExceptionOccurs() throws Exception {
+        RsvpRepository r = new RsvpRepositoryImpl(brokenDataSource());
+        assertThrows(RuntimeException.class, () -> r.deleteRsvp(1L, "x@x.com"));
+    }
+
+    @Test
+    void findById_shouldThrowRuntime_whenSQLExceptionOccurs() throws Exception {
+        RsvpRepository r = new RsvpRepositoryImpl(brokenDataSource());
+        assertThrows(RuntimeException.class, () -> r.findById(1L));
+    }
+
+    @Test
+    void findByEventAndEmail_shouldThrowRuntime_whenSQLExceptionOccurs() throws Exception {
+        RsvpRepository r = new RsvpRepositoryImpl(brokenDataSource());
+        assertThrows(RuntimeException.class, () -> r.findByEventAndEmail(1L, "x@x.com"));
+    }
+
+    @Test
+    void findByOrganiser_shouldThrowRuntime_whenSQLExceptionOccurs() throws Exception {
+        RsvpRepository r = new RsvpRepositoryImpl(brokenDataSource());
+        assertThrows(RuntimeException.class, () -> r.findByOrganiser("someone"));
+    }
+
+    @Test
+    void findByEventId_shouldThrowRuntime_whenSQLExceptionOccurs() throws Exception {
+        RsvpRepository r = new RsvpRepositoryImpl(brokenDataSource());
+        assertThrows(RuntimeException.class, () -> r.findByEventId(42L));
+    }
+
+    @Test
+    void findByOrganiserAndFilters_shouldThrowRuntime_whenSQLExceptionOccurs() throws Exception {
+        RsvpRepository r = new RsvpRepositoryImpl(brokenDataSource());
+        assertThrows(RuntimeException.class,
+                () -> r.findByOrganiserAndFilters("org", "q", "GOING"));
+    }
+        
 }
