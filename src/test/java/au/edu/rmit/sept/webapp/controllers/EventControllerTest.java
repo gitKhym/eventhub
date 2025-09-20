@@ -1,5 +1,6 @@
 package au.edu.rmit.sept.webapp.controllers;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -19,8 +20,11 @@ import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.test.web.servlet.MockMvc;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
+import java.lang.reflect.Method;
+import org.springframework.http.HttpHeaders;
 
 import au.edu.rmit.sept.webapp.models.Event;
+import au.edu.rmit.sept.webapp.models.Rsvp;
 import au.edu.rmit.sept.webapp.services.EventService;
 import au.edu.rmit.sept.webapp.services.FeedbackService;
 import au.edu.rmit.sept.webapp.services.RsvpService;
@@ -1169,5 +1173,125 @@ public class EventControllerTest {
                                 .andExpect(content().string(containsString("is-invalid")))
                                 .andExpect(content().string(containsString("invalid-feedback")));
         }
+
+        @Test
+        void getEventShareLink_shouldReturnCorrectUrl() throws Exception {
+                Long eventId = 123L;
+                String expectedUrl = "http://localhost:8080/events/" + eventId;
+
+                mockMvc.perform(get("http://localhost:8080/events/{id}/share-link", eventId))
+                                .andExpect(status().isOk())
+                                .andExpect(content().string(expectedUrl));
+
+        }
+
+        // ============== exportRsvpsCsv =================
+
+@Test
+void exportRsvpsCsv_shouldReturnCsv_whenAuthorizedAndEventExists() throws Exception {
+    long id = 55L;
+
+  
+    Event e = new Event();
+    e.setId(id);
+    e.setTitle("CSV Event");
+    e.setCreatedBy("owner");
+    when(eventService.getEventById(id)).thenReturn(e);
+
+    var dt1 = LocalDateTime.of(2030, 1, 1, 10, 0, 0);
+    var dt2 = LocalDateTime.of(2030, 2, 2, 11, 30, 0);
+
+    Rsvp r1 = new Rsvp();
+    r1.setAttendeeName("=Alice");                    
+    r1.setAttendeeEmail("alice@example.com");
+    r1.setRsvpStatus("Going");
+    r1.setRsvpAt(dt1);
+
+    Rsvp r2 = new Rsvp();
+    r2.setAttendeeName("Bob, Jr.");                  
+    r2.setAttendeeEmail("bob,smith@example.com");    
+    r2.setRsvpStatus("He said \"yes\"");              
+    r2.setRsvpAt(null);                               
+
+    Rsvp r3 = new Rsvp();
+    r3.setAttendeeName("Dana\nDoe");                
+    r3.setAttendeeEmail("+carol@example.com");        
+    r3.setRsvpStatus("@Maybe");                       
+    r3.setRsvpAt(dt2);
+
+    when(rsvpService.findByEventId(id)).thenReturn(List.of(r1, r2, r3));
+
+    String expected =
+            "Name,Email,Status,RSVP At\n" +
+            "'=Alice,alice@example.com,Going,2030-01-01T10:00:00\n" +
+            "\"Bob, Jr.\",\"bob,smith@example.com\",\"He said \"\"yes\"\"\",\n" +
+            "\"Dana\nDoe\",'+carol@example.com,'@Maybe,2030-02-02T11:30:00\n";
+
+    mockMvc.perform(get("/events/{id}/rsvps/export", id)
+                    .sessionAttr("username", "owner"))
+            .andExpect(status().isOk())
+            .andExpect(header().string(HttpHeaders.CONTENT_TYPE, "text/csv; charset=UTF-8"))
+            .andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"event-55-rsvps.csv\""))
+            .andExpect(content().string(expected));
+}
+
+@Test
+void exportRsvpsCsv_should404_whenEventNotFound() throws Exception {
+    long id = 777L;
+    when(eventService.getEventById(id)).thenReturn(null);
+
+    mockMvc.perform(get("/events/{id}/rsvps/export", id)
+                    .sessionAttr("username", "whoever"))
+            .andExpect(status().isNotFound())
+            .andExpect(header().string(HttpHeaders.CONTENT_TYPE, "text/plain; charset=UTF-8"))
+            .andExpect(content().string("Event " + id + " not found"));
+}
+
+@Test
+void exportRsvpsCsv_should302Redirect_whenNotOwner() throws Exception {
+    long id = 88L;
+    Event e = new Event();
+    e.setId(id);
+    e.setCreatedBy("realOwner");
+    when(eventService.getEventById(id)).thenReturn(e);
+
+    mockMvc.perform(get("/events/{id}/rsvps/export", id)
+                    .sessionAttr("username", "intruder"))
+            .andExpect(status().isFound())
+            .andExpect(header().string(HttpHeaders.LOCATION, "/events/" + id + "?error=unauthorized"));
+}
+
+// ============== csvSafe (private static) =================
+
+@Test
+void csvSafe_shouldEscapeAndQuoteCorrectly() throws Exception {
+    Method csvSafe = EventController.class.getDeclaredMethod("csvSafe", String.class);
+    csvSafe.setAccessible(true);
+
+    
+    assertEquals("", csvSafe.invoke(null, new Object[]{null}));
+
+ 
+    assertEquals("plain", csvSafe.invoke(null, "plain"));
+
+    
+    assertEquals("'+risk", csvSafe.invoke(null, "+risk"));
+    assertEquals("'-risk", csvSafe.invoke(null, "-risk"));
+    assertEquals("'=risk", csvSafe.invoke(null, "=risk"));
+    assertEquals("'@risk", csvSafe.invoke(null, "@risk"));
+
+    
+    assertEquals("\"a,b\"", csvSafe.invoke(null, "a,b"));
+
+
+    assertEquals("\"He said \"\"hi\"\"\"", csvSafe.invoke(null, "He said \"hi\""));
+
+    assertEquals("\"line1\nline2\"", csvSafe.invoke(null, "line1\nline2"));
+
+
+    assertEquals("\"'start, and \"\"quote\"\"\"",
+            csvSafe.invoke(null, "'start, and \"quote\""));
+}
+
 
 }

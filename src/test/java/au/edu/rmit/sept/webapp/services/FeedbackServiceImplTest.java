@@ -5,11 +5,16 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
+
+import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
@@ -212,6 +217,59 @@ public class FeedbackServiceImplTest {
         feedback.setRating(rating);
         feedback.setComments(comments);
         return feedback;
+    }
+
+    @Test
+    void findByOrganiser_shouldDelegateToRepository_andReturnResults() {
+        String organiser = "admin";
+        Feedback f1 = new Feedback("u1@example.com", 1L, 5, "great");
+        Feedback f2 = new Feedback("u2@example.com", 2L, 4, "good");
+
+        when(feedbackRepository.findByOrganiser(organiser)).thenReturn(List.of(f1, f2));
+
+        List<Feedback> out = feedbackService.findByOrganiser(organiser);
+
+        assertEquals(List.of(f1, f2), out);
+        verify(feedbackRepository, times(1)).findByOrganiser(organiser);
+        verifyNoMoreInteractions(feedbackRepository);
+    }
+
+    @Test
+    void findByOrganiserAndFilters_shouldDelegateWithExactArgs_andReturnResults() {
+        String organiser = "owner";
+        String q = "great";
+        Integer rating = 5;
+
+        Feedback f = new Feedback("u1@example.com", 10L, 5, "great food");
+        when(feedbackRepository.findByOrganiserAndFilters(organiser, q, rating))
+                .thenReturn(List.of(f));
+
+        List<Feedback> out = feedbackService.findByOrganiserAndFilters(organiser, q, rating);
+
+        assertEquals(1, out.size());
+        assertEquals(f, out.get(0));
+
+        ArgumentCaptor<String> orgCap = ArgumentCaptor.forClass(String.class);
+        ArgumentCaptor<String> qCap = ArgumentCaptor.forClass(String.class);
+        ArgumentCaptor<Integer> rCap = ArgumentCaptor.forClass(Integer.class);
+        verify(feedbackRepository).findByOrganiserAndFilters(orgCap.capture(), qCap.capture(), rCap.capture());
+        assertEquals(organiser, orgCap.getValue());
+        assertEquals(q, qCap.getValue());
+        assertEquals(rating, rCap.getValue());
+        verifyNoMoreInteractions(feedbackRepository);
+    }
+
+    @Test
+    void findByOrganiserAndFilters_shouldWorkWhenFiltersAreNull() {
+        String organiser = "owner";
+        when(feedbackRepository.findByOrganiserAndFilters(organiser, null, null))
+                .thenReturn(List.of());
+
+        List<Feedback> out = feedbackService.findByOrganiserAndFilters(organiser, null, null);
+
+        assertEquals(0, out.size());
+        verify(feedbackRepository, times(1)).findByOrganiserAndFilters(organiser, null, null);
+        verifyNoMoreInteractions(feedbackRepository);
     }
 
 }

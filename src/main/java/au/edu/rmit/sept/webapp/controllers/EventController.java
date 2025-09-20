@@ -24,6 +24,7 @@ import au.edu.rmit.sept.webapp.services.EventService;
 import au.edu.rmit.sept.webapp.services.FeedbackService;
 import au.edu.rmit.sept.webapp.services.RsvpService;
 import jakarta.servlet.http.HttpSession;
+import jakarta.servlet.http.HttpServletRequest;
 import au.edu.rmit.sept.webapp.models.Event;
 import au.edu.rmit.sept.webapp.models.Feedback;
 import au.edu.rmit.sept.webapp.models.Rsvp;
@@ -51,12 +52,10 @@ public class EventController {
             Model model) {
 
         List<Event> events = eventService.searchEvents(search, category, date)
-    .stream()
-    .filter(e -> e.getDate().isAfter(LocalDateTime.now()))
-    .sorted(Comparator.comparing(Event::getDate))
-    .toList();
-
-model.addAttribute("events", events);
+            .stream()
+            .filter(e -> e.getDate() != null && e.getDate().isAfter(LocalDateTime.now()))
+            .sorted(Comparator.comparing(Event::getDate))                              
+            .toList();
 
         model.addAttribute("events", events);
         model.addAttribute("paramSearch", search);
@@ -421,6 +420,13 @@ model.addAttribute("events", events);
         feedbackService.createAndSaveFeedback(feedback);
 
         return "redirect:/events/" + eventId + "?feedbackSubmitted=true";
+    }
+
+    @GetMapping("/events/{id}/share-link")
+    public ResponseEntity<String> getEventShareLink(@PathVariable("id") Long id, HttpServletRequest request) {
+        String baseUrl = String.format("%s://%s:%d", request.getScheme(), request.getServerName(), request.getServerPort());
+        String eventUrl = baseUrl + "/events/" + id;
+        return ResponseEntity.ok(eventUrl);
     }
 
     @GetMapping("/events/{id}/rsvps/export")

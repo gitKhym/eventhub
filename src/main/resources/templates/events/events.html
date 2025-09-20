@@ -62,7 +62,9 @@
 
         <!-- Date filter -->
         <div class="col-md-3">
-            <input type="date" name="date" class="form-control" th:value="${paramDate}">
+            <input type="date" name="date" class="form-control"
+                th:value="${paramDate}"
+                th:min="${#temporals.format(#temporals.createNow(), 'yyyy-MM-dd')}">
         </div>
 
         <!-- Filter button -->
@@ -81,7 +83,8 @@
 
         <!-- Events -->
         <div class="col" th:each="event : ${events}">
-            <div class="card h-100 shadow-sm event-card">
+            <div class="card h-100 shadow-sm event-card"
+                th:classappend="${event.date.isBefore(#temporals.createNow())} ? ' opacity-50' : ''">
                 <div class="card-body d-flex flex-column">
                     <h5 class="card-title text-dark mb-2" th:text="${event.title}">Event Title</h5>
                     <p class="card-text text-muted mb-3" th:text="${#strings.abbreviate(event.description, 100)}">
