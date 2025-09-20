@@ -148,15 +148,6 @@
               </div>
             </div>
           </div>
-
-          <!-- Placeholder cards if fewer than 3 -->
-          <div th:if="${rsvpEvents != null and rsvpEvents.size() < 3}"
-            th:each="i : ${#numbers.sequence(rsvpEvents.size()+1, 3)}" class="col-md-4">
-            <div class="card h-100 border-0 bg-light d-flex align-items-center justify-content-center">
-              <p class="text-muted">More events coming soon...</p>
-            </div>
-          </div>
-
         </div>
 
         <!-- Button to view all RSVP'd events -->
