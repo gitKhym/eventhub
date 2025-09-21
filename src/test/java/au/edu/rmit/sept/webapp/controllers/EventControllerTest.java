@@ -1610,7 +1610,6 @@ public class EventControllerTest {
         csvSafe.setAccessible(true);
 
 
-<<<<<<< HEAD
         assertEquals("\"hello,world\"", csvSafe.invoke(null, "hello,world"));
         }
 
@@ -1638,7 +1637,3 @@ public class EventControllerTest {
         assertEquals("\"line1\rline2\"", csvSafe.invoke(null, "line1\rline2"));
         }
 }
-=======
-}
-
->>>>>>> 6d9b6ae8eb721eb40aab8c8eeeda165b7d074a23
