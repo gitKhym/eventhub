@@ -38,7 +38,7 @@ We also have a separate resources folder, which is organised as follows:
 
 1. [DB Migration](https://github.com/cosc2299-2025/team-project-group-p04-04/tree/main/src/main/resources/db/migration): contains files for db migration purposes using flyway.
 2. [Static](https://github.com/cosc2299-2025/team-project-group-p04-04/tree/main/src/main/resources/static): contains all css and js files used throughout the codebase.
-3. [Templates](https://github.com/cosc2299-2025/team-project-group-p04-04/tree/main/src/main/resources/templates)folder: contains all html pages used in the application, organised based on the feature it displays.
+3. [Templates](https://github.com/cosc2299-2025/team-project-group-p04-04/tree/main/src/main/resources/templates): contains all html pages used in the application, organised based on the feature it displays.
 
 In addition to that, a License.md file has been created to declare all licenses being used in this project, as well as a docker compose file for the docker containerisation.
 
