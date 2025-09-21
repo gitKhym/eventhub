@@ -14,15 +14,29 @@
 * Zen Jet Yew    (S3928350)
 
 ## Codebase organisation
-All documents for milestone 1 are included in the "docs" folder, under Milestone 1.
-A new folder called "Meeting Minutes" is created within it, as well as a subfolder for Sprint 0.
+All documents for milestone 2 are included in the "docs" folder, under Milestone 2.
+This includes:
+- Meeting minutes for all meetings conducted in Sprint 1.
+- Tutor Agreement on the webapp's architecture.
+- Results of tests executed
+- Updated version of the SRS document
 
-All meeting minutes of meetings held during Sprint 0 are added to it.
+Under the main file, we have structured the codebase as follows:
+Under the java folder:
+- Controllers: Each controller is added under this folder.
+- Services: Each service is added under this folder. We have a service interface as well as an implementation, in 2 separate files.
+- Repositories: Each repository is added under this folder. We have a repository interface as well as an implementation, in 2 separate files.
+- Models: Each model is added under this folder.
 
-We also have a separate folder for Sprint Planning notes called "SprintPlanning". At the moment it only contains sprint planning notes for sprint 1.
-We also have a separate folder for Sprint Retro notes called "SprintRetro". At the moment it only contains sprint retro notes for sprint 0.
+Under the test folder, the same structure used in the java folder is used, but for tests. We have folders for the controller tests, model tests, services tests, and repositories tests.
+The controller tests also include tests for UI verification.
 
-In addition to that, the docs folder contains the Definition of Done we have adopted for all stories on the board, as well as the SRS document.
+We also have a separate resources folder, which is organised as follows:
+1. db folder: migration folder: contains files for db migration purposes using flyway.
+2. static folder: contains all css and js files used throughout the codebase.
+3. templates folder: contains all html pages used in the application, organised based on the feature it displays.
+
+In addition to that, a License.md file has been created to declare all licenses being used in this project, as well as a docker compose file for the docker containerisation.
 
 ## GitHub Projects Board
 The board has been organised the following way:
