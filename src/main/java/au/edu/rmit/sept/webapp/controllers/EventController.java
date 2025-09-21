@@ -3,11 +3,11 @@ package au.edu.rmit.sept.webapp.controllers;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.List;
 import java.util.Comparator;
 import java.util.Objects;
 
 import org.springframework.http.HttpHeaders;
+import java.util.List;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -21,14 +21,14 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
-import au.edu.rmit.sept.webapp.services.EventService;
-import au.edu.rmit.sept.webapp.services.FeedbackService;
-import au.edu.rmit.sept.webapp.services.RsvpService;
-import jakarta.servlet.http.HttpSession;
-import jakarta.servlet.http.HttpServletRequest;
 import au.edu.rmit.sept.webapp.models.Event;
 import au.edu.rmit.sept.webapp.models.Feedback;
 import au.edu.rmit.sept.webapp.models.Rsvp;
+import au.edu.rmit.sept.webapp.services.EventService;
+import au.edu.rmit.sept.webapp.services.FeedbackService;
+import au.edu.rmit.sept.webapp.services.RsvpService;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
 
 @Controller
 public class EventController {
@@ -50,13 +50,19 @@ public class EventController {
             @RequestParam(required = false) String category,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
             @RequestParam(required = false) String deleted,
-            Model model) {
+            Model model,
+            HttpSession session) {
+
+        // Check if user is logged in
+        if (session.getAttribute("email") == null) {
+            return "redirect:/login";
+        }
 
         List<Event> events = eventService.searchEvents(search, category, date)
-            .stream()
-            .filter(e -> e.getDate() != null && e.getDate().isAfter(LocalDateTime.now()))
-            .sorted(Comparator.comparing(Event::getDate))                              
-            .toList();
+                .stream()
+                .filter(e -> e.getDate() != null && e.getDate().isAfter(LocalDateTime.now()))
+                .sorted(Comparator.comparing(Event::getDate))
+                .toList();
 
         model.addAttribute("events", events);
         model.addAttribute("paramSearch", search);
@@ -75,6 +81,7 @@ public class EventController {
     public String eventDetails(@PathVariable("id") Long id,
             @RequestParam(required = false) String edited,
             @RequestParam(required = false) String feedbackSubmitted,
+            @RequestParam(required = false) String rsvpCancelled,
             HttpSession session,
             Model model) {
 
@@ -89,6 +96,11 @@ public class EventController {
         // Add success message if coming from edit
         if ("true".equals(edited)) {
             model.addAttribute("successMessage", "Event successfully edited");
+        }
+
+        // Add success message if rsvp was cancelled
+        if ("true".equals(rsvpCancelled)) {
+            model.addAttribute("rsvpCancelled", "Your RSVP has been successfully cancelled");
         }
 
         String userEmail = (String) session.getAttribute("email");
@@ -121,7 +133,7 @@ public class EventController {
 
     public String eventRsvp(@PathVariable Long id, Model model, HttpSession session) {
         Event event = eventService.getEventById(id);
-            if (event == null) {
+        if (event == null) {
             model.addAttribute("id", id);
             return "error/event-not-found";
         }
@@ -143,9 +155,9 @@ public class EventController {
 
     @PostMapping("/events/{id}/rsvp/submit")
     public String submitRsvp(@PathVariable("id") Long id,
-                            @RequestParam("status") String status,
-                            Model model,
-                            HttpSession session) {
+            @RequestParam("status") String status,
+            Model model,
+            HttpSession session) {
         String email = (String) session.getAttribute("email");
         if (email == null) {
             return "redirect:/login";
@@ -171,7 +183,11 @@ public class EventController {
     }
 
     @GetMapping("/events/create")
-    public String newEvent(Model model) {
+    public String newEvent(Model model, HttpSession session) {
+        // Check if user is logged in
+        if (session.getAttribute("email") == null) {
+            return "redirect:/login";
+        }
         model.addAttribute("event", new Event());
         return "events/create";
     }
@@ -311,7 +327,7 @@ public class EventController {
 
         rsvpService.cancelRsvp(id, userEmail);
 
-        return "redirect:/events/" + id + "?edited=true";
+        return "redirect:/events/" + id + "?rsvpCancelled=true";
     }
 
     @GetMapping("/events/{id}/rsvp")
@@ -346,7 +362,7 @@ public class EventController {
         if (userEmail == null) {
             return "redirect:/login";
         }
-        
+
         Event event = eventService.getEventById(id);
         if (event == null) {
             model.addAttribute("id", id);
@@ -446,7 +462,8 @@ public class EventController {
 
     @GetMapping("/events/{id}/share-link")
     public ResponseEntity<String> getEventShareLink(@PathVariable("id") Long id, HttpServletRequest request) {
-        String baseUrl = String.format("%s://%s:%d", request.getScheme(), request.getServerName(), request.getServerPort());
+        String baseUrl = String.format("%s://%s:%d", request.getScheme(), request.getServerName(),
+                request.getServerPort());
         String eventUrl = baseUrl + "/events/" + id;
         return ResponseEntity.ok(eventUrl);
     }

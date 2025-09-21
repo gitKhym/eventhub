@@ -6,19 +6,15 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-
-
 import org.mockito.Mockito;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 
-
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.List;
-
 
 import java.lang.reflect.Method;
 import org.springframework.jdbc.datasource.init.UncategorizedScriptException;
@@ -33,6 +29,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 
+import au.edu.rmit.sept.webapp.models.Event;
 import au.edu.rmit.sept.webapp.models.Rsvp;
 
 @SpringBootTest
@@ -79,7 +76,7 @@ public class RsvpRepositoryImplTest {
 
         when(ds.getConnection()).thenReturn(conn);
         when(conn.prepareStatement(anyString(), anyInt())).thenReturn(ps);
-        when(ps.executeUpdate()).thenReturn(0);             
+        when(ps.executeUpdate()).thenReturn(0);
         when(ps.getGeneratedKeys()).thenReturn(keys);
 
         RsvpRepository repoMocked = new RsvpRepositoryImpl(ds);
@@ -93,7 +90,6 @@ public class RsvpRepositoryImplTest {
 
         assertThrows(UncategorizedScriptException.class, () -> repoMocked.saveRsvp(r));
     }
-
 
     @Test
     void findByFilters_queryAndStatus_shouldCombine() {
@@ -119,7 +115,7 @@ public class RsvpRepositoryImplTest {
         int iA = out.indexOf(out.stream().filter(r -> r.getRsvpId().equals(a.getRsvpId())).findFirst().get());
         int iB = out.indexOf(out.stream().filter(r -> r.getRsvpId().equals(b.getRsvpId())).findFirst().get());
         int iC = out.indexOf(out.stream().filter(r -> r.getRsvpId().equals(c.getRsvpId())).findFirst().get());
-        assertTrue(iB < iC && iC < iA); 
+        assertTrue(iB < iC && iC < iA);
     }
 
     @Test
@@ -130,7 +126,7 @@ public class RsvpRepositoryImplTest {
         when(rs.getString("attendee_name")).thenReturn("Null Time");
         when(rs.getString("attendee_email")).thenReturn("null@x.com");
         when(rs.getString("rsvp_status")).thenReturn("GOING");
-        when(rs.getTimestamp("rsvp_at")).thenReturn(null); 
+        when(rs.getTimestamp("rsvp_at")).thenReturn(null);
         when(rs.getString("event_title")).thenReturn("Event X");
 
         Method m = RsvpRepositoryImpl.class.getDeclaredMethod("mapResultSetToRsvp", ResultSet.class);
@@ -176,7 +172,7 @@ public class RsvpRepositoryImplTest {
 
         List<Rsvp> all = repo.findAll();
         assertEquals(3, all.size());
-        assertEquals(r2.getRsvpId(), all.get(0).getRsvpId()); 
+        assertEquals(r2.getRsvpId(), all.get(0).getRsvpId());
         assertEquals(r3.getRsvpId(), all.get(1).getRsvpId());
         assertEquals(r1.getRsvpId(), all.get(2).getRsvpId());
     }
@@ -205,7 +201,7 @@ public class RsvpRepositoryImplTest {
         assertEquals("Carl", results.get(0).getAttendeeName());
     }
 
-    private Rsvp insertRsvp(long eventId, String name, String email, String status, LocalDateTime at) {       
+    private Rsvp insertRsvp(long eventId, String name, String email, String status, LocalDateTime at) {
         try (var con = source.getConnection();
                 var ps = con.prepareStatement(
                         "MERGE INTO users (username, email, password, role) KEY(username) VALUES (?, ?, ?, 'USER')")) {
@@ -226,7 +222,6 @@ public class RsvpRepositoryImplTest {
         return repo.saveRsvp(r);
     }
 
-    
     private long insertDummyEvent(String title,
             String description,
             String club,
@@ -325,12 +320,11 @@ public class RsvpRepositoryImplTest {
         when(ds.getConnection()).thenReturn(conn);
         when(conn.prepareStatement(anyString())).thenReturn(ps);
         when(ps.executeQuery()).thenReturn(rs);
-        when(rs.next()).thenReturn(false); 
+        when(rs.next()).thenReturn(false);
 
         RsvpRepository repoMocked = new RsvpRepositoryImpl(ds);
         assertFalse(repoMocked.existsRsvp(1L, "x@x.com"));
     }
-
 
     @Test
     void updateRsvp_should_changeStatus_andTimestamp() {
@@ -393,8 +387,8 @@ public class RsvpRepositoryImplTest {
 
         Rsvp r = new Rsvp();
         r.setEventId(eventId);
-        r.setAttendeeName("ghost-user");              
-        r.setAttendeeEmail("ghost@example.com");      
+        r.setAttendeeName("ghost-user");
+        r.setAttendeeEmail("ghost@example.com");
         r.setRsvpStatus("GOING");
         r.setRsvpAt(LocalDateTime.now());
 
@@ -407,7 +401,7 @@ public class RsvpRepositoryImplTest {
 
         Rsvp r = new Rsvp();
         r.setEventId(e);
-        r.setAttendeeEmail("missing@user.com"); 
+        r.setAttendeeEmail("missing@user.com");
         r.setRsvpStatus("INTERESTED");
         r.setRsvpAt(LocalDateTime.now());
 
@@ -436,7 +430,7 @@ public class RsvpRepositoryImplTest {
         insertRsvp(e2, "john smith", "john@x.com", "INTERESTED", LocalDateTime.now().minusHours(1));
         insertRsvp(other, "Jack", "jack@x.com", "GOING", LocalDateTime.now().minusHours(2)); // different organiser
 
-        List<Rsvp> out = repo.findByOrganiserAndFilters("alpha", "JOH", null); 
+        List<Rsvp> out = repo.findByOrganiserAndFilters("alpha", "JOH", null);
         assertEquals(1, out.size());
         assertEquals("john smith", out.get(0).getAttendeeName());
     }
@@ -491,7 +485,7 @@ public class RsvpRepositoryImplTest {
         assertEquals(123L, mapped.getRsvpId());
         assertEquals(999L, mapped.getEventId());
         assertEquals("Mock User", mapped.getAttendeeName());
-        assertNull(mapped.getEventTitle()); 
+        assertNull(mapped.getEventTitle());
     }
 
     private DataSource brokenDataSource() throws SQLException {
@@ -548,5 +542,76 @@ public class RsvpRepositoryImplTest {
         assertThrows(RuntimeException.class,
                 () -> r.findByOrganiserAndFilters("org", "q", "GOING"));
     }
-        
+
+    @Test
+    void findByUserEmail_shouldReturnOnlyEventsForThatEmail() {
+        long e1 = insertDummyEvent("E1", "desc", "club", "cat", "loc",
+                LocalDateTime.now().plusDays(1), true, "tester");
+        long e2 = insertDummyEvent("E2", "desc", "club", "cat", "loc",
+                LocalDateTime.now().plusDays(2), true, "tester");
+        long e3 = insertDummyEvent("E3", "desc", "club", "cat", "loc",
+                LocalDateTime.now().plusDays(3), true, "tester");
+
+        insertRsvp(e1, "Alice", "target@x.com", "GOING", LocalDateTime.now());
+        insertRsvp(e2, "Bob", "other@x.com", "GOING", LocalDateTime.now());
+
+        insertRsvp(e3, "Alice", "target@x.com", "INTERESTED", LocalDateTime.now());
+
+        List<Event> results = repo.findByUserEmail("target@x.com");
+
+        assertEquals(2, results.size());
+        List<String> titles = results.stream().map(Event::getTitle).toList();
+        assertTrue(titles.contains("E1"));
+        assertTrue(titles.contains("E3"));
+    }
+
+    @Test
+    void findByUserEmail_shouldBeCaseInsensitive() {
+        long e = insertDummyEvent("Case Event", "d", "c", "k", "loc",
+                LocalDateTime.now().plusDays(1), true, "tester");
+
+        insertRsvp(e, "Case Test", "MiXeD@X.CoM", "GOING", LocalDateTime.now());
+
+        List<Event> results = repo.findByUserEmail("mixed@x.com");
+
+        assertEquals(1, results.size());
+        assertEquals("Case Event", results.get(0).getTitle());
+    }
+
+    @Test
+    void findByUserEmail_shouldOrderByEventDateAscending() {
+        long early = insertDummyEvent("Early Event", "d", "c", "k", "loc",
+                LocalDateTime.now().plusDays(1), true, "tester");
+        long middle = insertDummyEvent("Middle Event", "d", "c", "k", "loc",
+                LocalDateTime.now().plusDays(5), true, "tester");
+        long late = insertDummyEvent("Late Event", "d", "c", "k", "loc",
+                LocalDateTime.now().plusDays(10), true, "tester");
+
+        insertRsvp(early, "Tim", "tim@x.com", "GOING", LocalDateTime.now());
+        insertRsvp(late, "Tim", "tim@x.com", "GOING", LocalDateTime.now());
+        insertRsvp(middle, "Tim", "tim@x.com", "GOING", LocalDateTime.now());
+
+        List<Event> results = repo.findByUserEmail("tim@x.com");
+
+        assertEquals(3, results.size());
+        assertEquals("Early Event", results.get(0).getTitle());
+        assertEquals("Middle Event", results.get(1).getTitle());
+        assertEquals("Late Event", results.get(2).getTitle());
+    }
+
+    @Test
+    void findByUserEmail_shouldReturnEmptyListWhenNoRsvps() {
+        List<Event> results = repo.findByUserEmail("ghost@x.com");
+        assertTrue(results.isEmpty());
+    }
+
+    @Test
+    void findByUserEmail_shouldThrowRuntime_whenSQLExceptionOccurs() throws Exception {
+        DataSource broken = mock(DataSource.class);
+        when(broken.getConnection()).thenThrow(new SQLException("boom"));
+
+        RsvpRepository repoBroken = new RsvpRepositoryImpl(broken);
+        assertThrows(RuntimeException.class, () -> repoBroken.findByUserEmail("any@x.com"));
+    }
+
 }

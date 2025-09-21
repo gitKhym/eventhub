@@ -176,101 +176,128 @@ class OrganiserControllerTest {
         }
 
         @Test
-    void feedback_unauthenticated_redirectsToLogin() throws Exception {
-        mvc.perform(get("/organiser/feedback"))
-           .andExpect(status().is3xxRedirection())
-           .andExpect(redirectedUrl("/login"));
+        void feedback_unauthenticated_redirectsToLogin() throws Exception {
+                mvc.perform(get("/organiser/feedback"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/login"));
+
+                verifyNoInteractions(feedbackService);
+        }
+
+        @Test
+        void feedback_noFilters_renders_andEchoesEmpty() throws Exception {
+                Feedback f = new Feedback();
+                f.setUser("alice@ex.com");
+                f.setEventID(100L);
+                f.setRating(5);
+                f.setComments("Great event!");
+
+                when(feedbackService.findByOrganiserAndFilters(eq(ORG), isNull(), isNull()))
+                .thenReturn(List.of(f));
+
+                mvc.perform(get("/organiser/feedback").sessionAttr("username", ORG))
+                .andExpect(status().isOk())
+                .andExpect(view().name("organiser/feedback-dashboard"))
+                .andExpect(model().attribute("q", ""))
+                .andExpect(model().attribute("rating", "")) // controller echoes "" when null
+                .andExpect(model().attribute("feedbacks", hasSize(1)));
+
+                verify(feedbackService).findByOrganiserAndFilters(ORG, null, null);
+                verifyNoMoreInteractions(feedbackService);
+        }
+
+        @Test
+        void feedback_withFilters_trimsQuery_andPassesRating() throws Exception {
+                Feedback f = new Feedback();
+                f.setUser("mike@ex.com");
+                f.setEventID(200L);
+                f.setRating(4);
+                f.setComments("Nice");
+
+                when(feedbackService.findByOrganiserAndFilters(eq(ORG), eq("mike"), eq(4)))
+                .thenReturn(List.of(f));
+
+                mvc.perform(get("/organiser/feedback")
+                        .sessionAttr("username", ORG)
+                        .param("q", "mike")
+                        .param("rating", "4"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("organiser/feedback-dashboard"))
+                .andExpect(model().attribute("q", "mike"))
+                .andExpect(model().attribute("rating", 4))
+                .andExpect(model().attribute("feedbacks", hasSize(1)));
+
+                verify(feedbackService).findByOrganiserAndFilters(ORG, "mike", 4);
+                verifyNoMoreInteractions(feedbackService);
+        }
+
+        @Test
+        void feedback_blankQuery_passesNull_q_andEchoesEmpty() throws Exception {
+                Feedback f = new Feedback();
+                f.setUser("x@ex.com");
+                f.setEventID(55L);
+                f.setRating(5);
+                f.setComments("Loved it");
+
+                when(feedbackService.findByOrganiserAndFilters(eq(ORG), isNull(), eq(5)))
+                .thenReturn(List.of(f));
+
+                mvc.perform(get("/organiser/feedback")
+                        .sessionAttr("username", ORG)
+                        .param("q", "")
+                        .param("rating", "5"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("organiser/feedback-dashboard"))
+                .andExpect(model().attribute("q", ""))
+                .andExpect(model().attribute("rating", 5))
+                .andExpect(model().attribute("feedbacks", hasSize(1)));
+
+                verify(feedbackService).findByOrganiserAndFilters(ORG, null, 5);
+                verifyNoMoreInteractions(feedbackService);
+        }
+
+        @Test
+        void feedback_emptyList_renders() throws Exception {
+                when(feedbackService.findByOrganiserAndFilters(eq(ORG), eq("x"), isNull()))
+                .thenReturn(List.of());
+
+                mvc.perform(get("/organiser/feedback")
+                        .sessionAttr("username", ORG)
+                        .param("q", "x"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("organiser/feedback-dashboard"))
+                .andExpect(model().attribute("q", "x"))
+                .andExpect(model().attribute("rating", ""))
+                .andExpect(model().attribute("feedbacks", hasSize(0)));
+
+                verify(feedbackService).findByOrganiserAndFilters(ORG, "x", null);
+                verifyNoMoreInteractions(feedbackService);
+        }
+
+        @Test
+        void organiserHome_blankUsername_redirectsToLogin() throws Exception {
+        mvc.perform(get("/organiser").sessionAttr("username", "   ")) // blank spaces
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/login"));
+
+        verifyNoInteractions(rsvpService, feedbackService);
+        }
+
+        @Test
+        void rsvpsDashboard_blankUsername_redirectsToLogin() throws Exception {
+        mvc.perform(get("/organiser/rsvps").sessionAttr("username", ""))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/login"));
+
+        verifyNoInteractions(rsvpService);
+        }
+
+        @Test
+        void feedbackDashboard_blankUsername_redirectsToLogin() throws Exception {
+        mvc.perform(get("/organiser/feedback").sessionAttr("username", "   "))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/login"));
 
         verifyNoInteractions(feedbackService);
-    }
-
-    @Test
-    void feedback_noFilters_renders_andEchoesEmpty() throws Exception {
-        Feedback f = new Feedback();
-        f.setUser("alice@ex.com");
-        f.setEventID(100L);
-        f.setRating(5);
-        f.setComments("Great event!");
-
-        when(feedbackService.findByOrganiserAndFilters(eq(ORG), isNull(), isNull()))
-            .thenReturn(List.of(f));
-
-        mvc.perform(get("/organiser/feedback").sessionAttr("username", ORG))
-           .andExpect(status().isOk())
-           .andExpect(view().name("organiser/feedback-dashboard"))
-           .andExpect(model().attribute("q", ""))
-           .andExpect(model().attribute("rating", "")) // controller echoes "" when null
-           .andExpect(model().attribute("feedbacks", hasSize(1)));
-
-        verify(feedbackService).findByOrganiserAndFilters(ORG, null, null);
-        verifyNoMoreInteractions(feedbackService);
-    }
-
-    @Test
-    void feedback_withFilters_trimsQuery_andPassesRating() throws Exception {
-        Feedback f = new Feedback();
-        f.setUser("mike@ex.com");
-        f.setEventID(200L);
-        f.setRating(4);
-        f.setComments("Nice");
-
-        when(feedbackService.findByOrganiserAndFilters(eq(ORG), eq("mike"), eq(4)))
-            .thenReturn(List.of(f));
-
-        mvc.perform(get("/organiser/feedback")
-                .sessionAttr("username", ORG)
-                .param("q", "mike")
-                .param("rating", "4"))
-           .andExpect(status().isOk())
-           .andExpect(view().name("organiser/feedback-dashboard"))
-           .andExpect(model().attribute("q", "mike"))
-           .andExpect(model().attribute("rating", 4))
-           .andExpect(model().attribute("feedbacks", hasSize(1)));
-
-        verify(feedbackService).findByOrganiserAndFilters(ORG, "mike", 4);
-        verifyNoMoreInteractions(feedbackService);
-    }
-
-    @Test
-    void feedback_blankQuery_passesNull_q_andEchoesEmpty() throws Exception {
-        Feedback f = new Feedback();
-        f.setUser("x@ex.com");
-        f.setEventID(55L);
-        f.setRating(5);
-        f.setComments("Loved it");
-
-        when(feedbackService.findByOrganiserAndFilters(eq(ORG), isNull(), eq(5)))
-            .thenReturn(List.of(f));
-
-        mvc.perform(get("/organiser/feedback")
-                .sessionAttr("username", ORG)
-                .param("q", "")
-                .param("rating", "5"))
-           .andExpect(status().isOk())
-           .andExpect(view().name("organiser/feedback-dashboard"))
-           .andExpect(model().attribute("q", ""))
-           .andExpect(model().attribute("rating", 5))
-           .andExpect(model().attribute("feedbacks", hasSize(1)));
-
-        verify(feedbackService).findByOrganiserAndFilters(ORG, null, 5);
-        verifyNoMoreInteractions(feedbackService);
-    }
-
-    @Test
-    void feedback_emptyList_renders() throws Exception {
-        when(feedbackService.findByOrganiserAndFilters(eq(ORG), eq("x"), isNull()))
-            .thenReturn(List.of());
-
-        mvc.perform(get("/organiser/feedback")
-                .sessionAttr("username", ORG)
-                .param("q", "x"))
-           .andExpect(status().isOk())
-           .andExpect(view().name("organiser/feedback-dashboard"))
-           .andExpect(model().attribute("q", "x"))
-           .andExpect(model().attribute("rating", ""))
-           .andExpect(model().attribute("feedbacks", hasSize(0)));
-
-        verify(feedbackService).findByOrganiserAndFilters(ORG, "x", null);
-        verifyNoMoreInteractions(feedbackService);
-    }
+        }
 }

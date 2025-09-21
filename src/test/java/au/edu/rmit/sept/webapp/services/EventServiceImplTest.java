@@ -120,18 +120,6 @@ public class EventServiceImplTest {
         verify(eventRepository).deleteEvent(1L);
     }
 
-    @Test
-    void getUpcomingEvents_shouldReturnLimitedEvents() {
-        List<Event> expectedEvents = Arrays.asList(testEvent);
-        when(eventRepository.findUpcomingEvents(5)).thenReturn(expectedEvents);
-
-        List<Event> result = eventService.getUpcomingEvents(5);
-
-        assertEquals(1, result.size());
-        assertEquals(testEvent.getTitle(), result.get(0).getTitle());
-        verify(eventRepository).findUpcomingEvents(5);
-    }
-
     // Acceptance Criteria 4: User should see all unpublished events
     @Test
     void getUnpublishedEvents_shouldReturnUserUnpublishedEvents() {

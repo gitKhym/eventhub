@@ -26,10 +26,11 @@ public class UserRepositoryImpl implements UserRepository {
     public User findByUsername(String username) {
         String sql = "SELECT * FROM users WHERE username = ?";
         try (Connection conn = dataSource.getConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql)) {
+                PreparedStatement stmt = conn.prepareStatement(sql)) {
             stmt.setString(1, username);
             try (ResultSet rs = stmt.executeQuery()) {
-                if (rs.next()) return mapResultSetToUser(rs);
+                if (rs.next())
+                    return mapResultSetToUser(rs);
             }
         } catch (SQLException e) {
             throw new RuntimeException("Error finding user by username", e);
@@ -41,10 +42,11 @@ public class UserRepositoryImpl implements UserRepository {
     public User findByEmail(String email) {
         String sql = "SELECT * FROM users WHERE email = ?";
         try (Connection conn = dataSource.getConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql)) {
+                PreparedStatement stmt = conn.prepareStatement(sql)) {
             stmt.setString(1, email);
             try (ResultSet rs = stmt.executeQuery()) {
-                if (rs.next()) return mapResultSetToUser(rs);
+                if (rs.next())
+                    return mapResultSetToUser(rs);
             }
         } catch (SQLException e) {
             throw new RuntimeException("Error finding user by email", e);
@@ -56,7 +58,7 @@ public class UserRepositoryImpl implements UserRepository {
     public User save(User user) {
         String sql = "INSERT INTO users (username, email, password, role) VALUES (?, ?, ?, ?)";
         try (Connection conn = dataSource.getConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql)) {
+                PreparedStatement stmt = conn.prepareStatement(sql)) {
             stmt.setString(1, user.getUsername());
             stmt.setString(2, user.getEmail());
             stmt.setString(3, user.getPassword());
@@ -74,8 +76,8 @@ public class UserRepositoryImpl implements UserRepository {
         List<User> users = new ArrayList<>();
         String sql = "SELECT * FROM users";
         try (Connection conn = dataSource.getConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql);
-             ResultSet rs = stmt.executeQuery()) {
+                PreparedStatement stmt = conn.prepareStatement(sql);
+                ResultSet rs = stmt.executeQuery()) {
             while (rs.next()) {
                 users.add(mapResultSetToUser(rs));
             }
@@ -94,4 +96,23 @@ public class UserRepositoryImpl implements UserRepository {
         user.setRole(Role.valueOf(rs.getString("role")));
         return user;
     }
+
+    @Override
+    public List<User> findByRole(Role role) {
+        List<User> users = new ArrayList<>();
+        String sql = "SELECT * FROM users WHERE role = ?";
+        try (Connection conn = dataSource.getConnection();
+                PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setString(1, role.name());
+            try (ResultSet rs = stmt.executeQuery()) {
+                while (rs.next()) {
+                    users.add(mapResultSetToUser(rs));
+                }
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException("Error finding users by role", e);
+        }
+        return users;
+    }
+
 }
