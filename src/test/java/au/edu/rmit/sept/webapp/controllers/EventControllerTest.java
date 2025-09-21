@@ -458,6 +458,23 @@ public class EventControllerTest {
         }
 
         @Test
+        void createEventPage_shouldRedirectToLogin_whenNotLoggedIn() throws Exception {
+        mockMvc.perform(get("/events/create"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/login"));
+        }
+
+        @Test
+        void createEventPage_shouldShowForm_whenLoggedIn() throws Exception {
+        mockMvc.perform(get("/events/create")
+                .sessionAttr("email", "test@example.com")
+                .sessionAttr("username", "tester"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("events/create"))
+                .andExpect(model().attributeExists("event"));
+        }
+
+        @Test
         void editEventPage_shouldRenderPrepopulatedFieldsAndButtons() throws Exception {
                 Event event = new Event();
                 event.setId(42L);
@@ -537,6 +554,26 @@ public class EventControllerTest {
                                                 .string(containsString("Are you sure you want to delete event")))
                                 .andExpect(content().string(containsString("Confirm Delete")))
                                 .andExpect(content().string(containsString("Cancel")));
+        }
+
+        @Test
+        void eventsPage_shouldRedirectToLogin_whenNotLoggedIn() throws Exception {
+        mockMvc.perform(get("/events"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/login"));
+        }
+
+        @Test
+        void eventsPage_shouldShowEvents_whenLoggedIn() throws Exception {
+        when(eventService.searchEvents(null, null, null))
+                .thenReturn(List.of(testEvent));
+
+        mockMvc.perform(get("/events")
+                .sessionAttr("email", "test@example.com")
+                .sessionAttr("username", "tester"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("events/events"))
+                .andExpect(model().attributeExists("events"));
         }
 
         @Test
@@ -1492,6 +1529,13 @@ public class EventControllerTest {
                 .andExpect(model().attribute("event", event))
                 .andExpect(model().attribute("rsvp", rsvp))
                 .andExpect(model().attribute("rsvpAction", "/events/1/rsvp/update"));
+        }
+
+        @Test
+        void rsvpPage_shouldRedirectToLogin_whenEmailMissing() throws Exception {
+        mockMvc.perform(get("/events/1/rsvp")) 
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/login"));
         }
 
         // ===================== RSVP SUBMIT =====================

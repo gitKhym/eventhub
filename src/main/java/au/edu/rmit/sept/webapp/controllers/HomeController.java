@@ -23,13 +23,6 @@ public class HomeController {
 
     @GetMapping("/")
     public String home(HttpSession session, Model model) {
-        // Fetch 3 earliest upcoming events
-        List<Event> events = eventService.getAllEvents();
-        if (events.size() > 3) {
-            events = events.subList(0, 3);
-        }
-        model.addAttribute("events", events);
-
         // Fetch 3 earliest unpublished events for logged-in user
         String username = (String) session.getAttribute("username");
         if (username != null) {
@@ -46,13 +39,6 @@ public class HomeController {
     @GetMapping("/home")
     public String homeAlias(Model model) {
         // Same logic for /home
-        List<Event> events = eventService.getAllEvents();
-
-        if (events.size() > 3) {
-            events = events.subList(0, 3);
-        }
-
-        model.addAttribute("events", events);
         return "welcome/welcome";
     }
 }

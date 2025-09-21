@@ -2,7 +2,6 @@ package au.edu.rmit.sept.webapp.controllers;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
-import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -84,7 +83,7 @@ public class HomeControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(model().attributeExists("unpublishedEvents"))
                 .andExpect(model().attribute("unpublishedEvents",
-                        unpublished.subList(0, 3))) // only first 3
+                        unpublished.subList(0, 3)))
                 .andExpect(view().name("welcome/welcome"));
     }
 
@@ -213,4 +212,12 @@ public class HomeControllerTest {
                 .andExpect(content().string(containsString("/events/create")));
     }
 
+    @Test
+    void homeAlias_shouldReturnSameViewAsRoot() throws Exception {
+        when(eventService.getAllEvents()).thenReturn(List.of());
+
+        mockMvc.perform(get("/home"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("welcome/welcome"));
+    }
 }
