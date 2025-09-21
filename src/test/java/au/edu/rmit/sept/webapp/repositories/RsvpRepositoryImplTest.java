@@ -18,6 +18,7 @@ import java.util.List;
 
 import java.lang.reflect.Method;
 import org.springframework.jdbc.datasource.init.UncategorizedScriptException;
+import org.springframework.transaction.annotation.Transactional;
 
 import javax.sql.DataSource;
 
@@ -33,6 +34,7 @@ import au.edu.rmit.sept.webapp.models.Event;
 import au.edu.rmit.sept.webapp.models.Rsvp;
 
 @SpringBootTest
+@Transactional
 public class RsvpRepositoryImplTest {
 
     @Autowired

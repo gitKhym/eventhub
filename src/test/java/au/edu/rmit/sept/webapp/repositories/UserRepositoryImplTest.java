@@ -19,11 +19,13 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.transaction.annotation.Transactional;
 
 import au.edu.rmit.sept.webapp.models.Role;
 import au.edu.rmit.sept.webapp.models.User;
 
 @SpringBootTest
+@Transactional
 public class UserRepositoryImplTest {
 
     @Autowired
