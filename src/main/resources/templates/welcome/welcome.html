@@ -110,7 +110,7 @@
     </section>
 
     <!-- RSVPs Section (only for logged in users) -->
-    <section class="py-5" th:if="${session.username != null}">
+    <section class="py-5" th:if="${session.email != null}">
       <div class="container events-section">
         <h2 class="h4 fw-bold text-center mb-4">Your RSVPs</h2>
         <div class="row g-4 justify-content-center">
@@ -151,7 +151,7 @@
     </section>
 
     <!-- Unpublished Events Section (Only for logged-in users) -->
-    <section class="py-5" th:if="${session.username != null}">
+    <section class="py-5" th:if="${session.email != null}">
       <div class="container events-section">
         <div class="d-flex align-items-center justify-content-center mb-4">
           <i class="bi bi-pencil-square text-warning me-2"></i>
@@ -216,7 +216,7 @@
     </section>
 
     <!-- Organiser Dashboard (Only for logged-in users) -->
-    <section class="py-5" th:if="${session.username != null}">
+    <section class="py-5" th:if="${session.email != null}">
       <div class="container events-section">
         <div class="text-center">
           <h2 class="h4 fw-bold mb-3">Organiser Dashboard</h2>
