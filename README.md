@@ -48,9 +48,9 @@ The board has been organised the following way:
 
 1. Epics have been created for the major features of the application: Event Management, User Participation, Event Recommendations, Event Gallery, Admin Tools, Extension Features, and Online Payment. These epics have the label "Epic".
 2. Stories have been created under each of these epics, with the label "Story".
-3. Subtasks, with the type "Task" have been created under each story in Sprint 1. We have subtasks for developping the feature, as well as writing unit tests for it and testing it.
-4. Tickets (stories and subtasks) that are included in Sprint 1 have been marked as To Do, while the rest of the tickets are kept in backlog for now.
-5. A new "Priority" field has been created and added to the board, with the options: Highest, High, Medium, Low, Lowest. A priority has been assigned to each story in sprint 1.
+3. Subtasks, with the type "Task" have been created under each story in Sprint 2. We have subtasks for developping the feature, as well as writing unit tests for it and testing it.
+4. Tickets (stories and subtasks) that are included in Sprint 2 have been marked as To Do.
+5. A priority has been assigned to each story in sprint 2.
 
 # How to Run the Project
 
