@@ -116,13 +116,13 @@ public class HomeControllerTest {
         when(eventService.getUnpublishedEvents("alice")).thenReturn(List.of(e1, e2));
 
         mockMvc.perform(get("/")
-                .sessionAttr("username", "alice"))
-                .andExpect(status().isOk())
-                .andExpect(content().string(containsString("Your Unpublished Events")))
-                .andExpect(content().string(containsString("Unpublished A")))
-                .andExpect(content().string(containsString("Unpublished B")))
-                .andExpect(content().string(containsString("DRAFT")))
-                .andExpect(content().string(containsString("Edit & Publish")));
+            .sessionAttr("username", "alice"))
+            .andExpect(status().isOk())
+            .andExpect(content().string(containsString("Your Unpublished Events")))
+            .andExpect(content().string(containsString("Unpublished A")))
+            .andExpect(content().string(containsString("Unpublished B")))
+            .andExpect(content().string(containsString("DRAFT")))
+            .andExpect(content().string(containsString("Edit &amp; Publish")));
     }
 
     @Test
