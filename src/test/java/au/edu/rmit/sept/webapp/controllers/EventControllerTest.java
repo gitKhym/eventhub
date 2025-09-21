@@ -1626,8 +1626,8 @@ public class EventControllerTest {
                 mockMvc.perform(post("/events/1/rsvp/update")
                                 .param("status", "MAYBE")
                                 .session(getSessionWithEmail()))
-                                .andExpect(status().is3xxRedirection())
-                                .andExpect(redirectedUrl("/events/1?rsvpEdited=true"));
+                                .andExpect(status().isOk())
+                                .andExpect(view().name("events/eventRsvp/event-rsvp-confirmation.html"));
 
                 verify(rsvpService).updateRsvp(existing);
         }
@@ -1653,27 +1653,6 @@ public class EventControllerTest {
                                 // UI verification: should render the message somewhere in page
                                 .andExpect(content()
                                                 .string(containsString("Your RSVP has been successfully cancelled")));
-        }
-
-        @Test
-        void eventDetails_shouldShowRsvpEditedMessage_whenRsvpEditedParamIsTrue() throws Exception {
-                Event event = createTestEvent("Test Event", "Description",
-                                "Club", "Academic", "Location", testDate, true, "creator");
-                event.setId(1L);
-                String userEmail = "test@example.com";
-
-                when(eventService.getEventById(1L)).thenReturn(event);
-                when(rsvpService.hasUserRsvped(1L, userEmail)).thenReturn(true); // assume user still RSVPed
-                when(feedbackService.userHasSubmittedFeedback(1L, userEmail)).thenReturn(false);
-
-                mockMvc.perform(get("/events/1")
-                                .param("rsvpEdited", "true")
-                                .sessionAttr("email", userEmail))
-                                .andExpect(status().isOk())
-                                .andExpect(model().attribute("rsvpEdited", "Your RSVP has been successfully updated"))
-                                .andExpect(view().name("events/eventDetails/event-details"))
-                                // UI verification: should render the message somewhere in page
-                                .andExpect(content().string(containsString("Your RSVP has been successfully updated")));
         }
 
         @Test

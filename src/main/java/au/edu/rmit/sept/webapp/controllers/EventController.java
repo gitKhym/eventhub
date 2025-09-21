@@ -82,7 +82,6 @@ public class EventController {
             @RequestParam(required = false) String edited,
             @RequestParam(required = false) String feedbackSubmitted,
             @RequestParam(required = false) String rsvpCancelled,
-            @RequestParam(required = false) String rsvpEdited,
             HttpSession session,
             Model model) {
 
@@ -102,11 +101,6 @@ public class EventController {
         // Add success message if rsvp was cancelled
         if ("true".equals(rsvpCancelled)) {
             model.addAttribute("rsvpCancelled", "Your RSVP has been successfully cancelled");
-        }
-
-        // Add success message if rsvp was edited
-        if ("true".equals(rsvpEdited)) {
-            model.addAttribute("rsvpEdited", "Your RSVP has been successfully updated");
         }
 
         String userEmail = (String) session.getAttribute("email");
