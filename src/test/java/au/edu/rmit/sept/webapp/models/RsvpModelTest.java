@@ -90,4 +90,19 @@ public class RsvpModelTest {
         assertEquals("GOING", withParams.getRsvpStatus());
         assertEquals(now, withParams.getRsvpAt());
     }
+
+    @Test
+    void rsvp_defaultTickets_isOne() {
+        Rsvp fresh = new Rsvp();
+        assertEquals(1, fresh.getTickets());
+    }
+
+    @Test
+    void setTickets_shouldUpdateValue() {
+        rsvp.setTickets(3);
+        assertEquals(3, rsvp.getTickets());
+
+        rsvp.setTickets(0); //
+        assertEquals(0, rsvp.getTickets());
+    }
 }
