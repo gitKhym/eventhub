@@ -257,7 +257,7 @@ public class EventRepositoryImpl implements EventRepository {
         }
 
         String sql = """
-                    SELECT * FROM EVENTS
+                    SELECT * FROM events
                     WHERE PUBLISHED = false and CREATED_BY = ?
                     ORDER BY EVENT_DATE ASC
                 """;
