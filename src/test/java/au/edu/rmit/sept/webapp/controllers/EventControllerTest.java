@@ -20,8 +20,10 @@ import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.test.web.servlet.MockMvc;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.nullValue;
 import java.lang.reflect.Method;
 import org.springframework.http.HttpHeaders;
+import org.springframework.mock.web.MockHttpSession;
 
 import au.edu.rmit.sept.webapp.models.Event;
 import au.edu.rmit.sept.webapp.models.Rsvp;
@@ -48,6 +50,13 @@ public class EventControllerTest {
         private Event testEvent;
         private LocalDateTime testDate;
 
+        private MockHttpSession getSessionWithEmail() {
+        MockHttpSession session = new MockHttpSession();
+        session.setAttribute("email", "test@example.com");
+        session.setAttribute("username", "tester");
+        return session;
+        }
+
         @BeforeEach
         void setUp() {
                 testDate = LocalDateTime.of(2026, 12, 25, 14, 30);
@@ -63,7 +72,8 @@ public class EventControllerTest {
                 when(eventService.searchEvents(null, null, null)).thenReturn(events);
 
                 mockMvc.perform(get("/events")
-                                .sessionAttr("username", "testuser"))
+                                .sessionAttr("username", "testuser")
+                                .sessionAttr("email", "test@example.com"))
                                 .andExpect(status().isOk())
                                 .andExpect(view().name("events/events"))
                                 .andExpect(model().attributeExists("events"));
@@ -73,7 +83,8 @@ public class EventControllerTest {
         @Test
         void createEventPage_shouldShowEmptyForm() throws Exception {
                 mockMvc.perform(get("/events/create")
-                                .sessionAttr("username", "testuser"))
+                                .sessionAttr("username", "testuser")
+                                .sessionAttr("email", "test@example.com"))
                                 .andExpect(status().isOk())
                                 .andExpect(view().name("events/create"))
                                 .andExpect(model().attributeExists("event"));
@@ -107,6 +118,34 @@ public class EventControllerTest {
                                 .param("description", ""))
                                 .andExpect(status().isOk())
                                 .andExpect(view().name("events/create"));
+        }
+
+        @Test
+        void eventsPage_shouldExcludeEventsWithNullDate() throws Exception {
+        Event nullDateEvent = createTestEvent("Null Date Event", "desc", "Club",
+                "Academic", "Loc", null, true, "user");  // Date = null
+        Event futureEvent = createTestEvent("Future Event", "desc", "Club",
+                "Academic", "Loc", LocalDateTime.now().plusDays(5), true, "user");
+
+        when(eventService.searchEvents(null, null, null))
+                .thenReturn(List.of(nullDateEvent, futureEvent));
+
+        mockMvc.perform(get("/events").sessionAttr("email", "test@example.com"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("events/events"))
+                .andExpect(content().string(containsString("Future Event")))
+                .andExpect(content().string(not(containsString("Null Date Event"))));
+        }
+
+        @Test
+        void createEvent_shouldAllowNullDate() throws Exception {
+        mockMvc.perform(post("/events/create")
+                        .sessionAttr("username", "testuser")
+                        .param("title", "No Date Event")
+                        .param("description", "This event has no date"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("events/create"))
+                .andExpect(model().attributeHasNoErrors("event"));
         }
 
         @Test
@@ -304,13 +343,26 @@ public class EventControllerTest {
                                 .andExpect(model().attribute("error", "Failed to delete event"));
         }
 
+        @Test
+        void deleteEvent_shouldRedirectUnauthorized_whenUserIsNull() throws Exception {
+        Event event = new Event();
+        event.setId(300L);
+        event.setCreatedBy("owner");
+        when(eventService.getEventById(300L)).thenReturn(event);
+
+        mockMvc.perform(post("/events/300/delete")) // no username
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/events/300?error=unauthorized"));
+        }
+
         // Acceptance Criteria 5: Event should be shown on the UI after creation
         @Test
         void eventsIndex_shouldShowEvents() throws Exception {
                 List<Event> events = Arrays.asList(testEvent);
                 when(eventService.searchEvents(null, null, null)).thenReturn(events);
 
-                mockMvc.perform(get("/events"))
+                mockMvc.perform(get("/events")
+                                .sessionAttr("email", "test@example.com"))
                                 .andExpect(status().isOk())
                                 .andExpect(view().name("events/events"))
                                 .andExpect(model().attribute("events", events));
@@ -323,7 +375,8 @@ public class EventControllerTest {
                                 null)).thenReturn(Arrays.asList());
 
                 mockMvc.perform(get("/events")
-                                .param("deleted", "true"))
+                                .param("deleted", "true")
+                                .sessionAttr("email", "test@example.com"))
                                 .andExpect(status().isOk())
                                 .andExpect(model().attribute("deleteSuccess", "Event successfully deleted"));
         }
@@ -389,7 +442,8 @@ public class EventControllerTest {
         // UI VERIFICATION TESTS
         @Test
         void createEventPage_shouldRenderFormFieldsAndButtons() throws Exception {
-                mockMvc.perform(get("/events/create").sessionAttr("username", "joy"))
+                mockMvc.perform(get("/events/create").sessionAttr("username", "joy")
+                                .sessionAttr("email", "joy@example.com"))
                                 .andExpect(status().isOk())
                                 .andExpect(content().string(containsString("Create Event")))
                                 .andExpect(content().string(containsString("Title")))
@@ -428,6 +482,44 @@ public class EventControllerTest {
                                 .andExpect(content().string(containsString("Save Changes")))
                                 .andExpect(content().string(containsString("Cancel")))
                                 .andExpect(content().string(containsString("Delete Event")));
+        }
+
+        @Test
+        void editEvent_shouldAllowNullDate() throws Exception {
+        Event existing = new Event(1L, "Old Title", "Old Desc");
+        existing.setCreatedBy("testuser");
+        when(eventService.getEventById(1L)).thenReturn(existing);
+
+        Event updated = new Event(1L, "Updated Event", "Updated description");
+        updated.setCreatedBy("testuser");
+        when(eventService.editEvent(any(Event.class))).thenReturn(updated);
+
+        mockMvc.perform(post("/events/1/edit")
+                .sessionAttr("username", "testuser")
+                .param("title", "Updated Event")
+                .param("description", "Updated description")
+                .param("date", ""))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/events/1?edited=true"));
+        }
+
+        @Test
+        void editEvent_shouldAcceptFutureDate() throws Exception {
+        Event existing = new Event(1L, "Old Title", "Old Desc");
+        existing.setCreatedBy("testuser");
+        when(eventService.getEventById(1L)).thenReturn(existing);
+
+        Event updated = new Event(1L, "Updated Event", "Updated description");
+        updated.setCreatedBy("testuser");
+        when(eventService.editEvent(any(Event.class))).thenReturn(updated);
+
+        mockMvc.perform(post("/events/1/edit")
+                .sessionAttr("username", "testuser")
+                .param("title", "Updated Event")
+                .param("description", "Updated description")
+                .param("date", "2030-01-01T10:00"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/events/1?edited=true"));
         }
 
         @Test
@@ -585,54 +677,71 @@ public class EventControllerTest {
                 return event;
         }
 
+        @Test
+        void editEvent_shouldRedirectUnauthorized_whenUserIsNull() throws Exception {
+        Event event = new Event();
+        event.setId(500L);
+        event.setCreatedBy("owner");
+
+        when(eventService.getEventById(500L)).thenReturn(event);
+
+        mockMvc.perform(get("/events/500/edit")) // no sessionAttr("username")
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/events/500?error=unauthorized"));
+        }
+
         // ===================== EVENT LISTING =====================
 
         // Acceptance Criteria: Should show only future events, sorted ascending
         @Test
         void eventsPage_shouldShowOnlyFutureEvents_sortedAscending() throws Exception {
-        Event pastEvent = createTestEvent("Past", "desc", "Club", "Academic",
-                "Loc", LocalDateTime.now().minusDays(1), true, "user");
-        Event future1 = createTestEvent("Future1", "desc", "Club", "Academic",
-                "Loc", LocalDateTime.now().plusDays(1), true, "user");
-        Event future2 = createTestEvent("Future2", "desc", "Club", "Academic",
-                "Loc", LocalDateTime.now().plusDays(2), true, "user");
+                Event pastEvent = createTestEvent("Past", "desc", "Club", "Academic",
+                                "Loc", LocalDateTime.now().minusDays(1), true, "user");
+                Event future1 = createTestEvent("Future1", "desc", "Club", "Academic",
+                                "Loc", LocalDateTime.now().plusDays(1), true, "user");
+                Event future2 = createTestEvent("Future2", "desc", "Club", "Academic",
+                                "Loc", LocalDateTime.now().plusDays(2), true, "user");
 
-        when(eventService.searchEvents(null, null, null))
-                .thenReturn(List.of(pastEvent, future2, future1));
+                when(eventService.searchEvents(null, null, null))
+                                .thenReturn(List.of(pastEvent, future2, future1));
 
-        mockMvc.perform(get("/events"))
-                .andExpect(status().isOk())
-                .andExpect(view().name("events/events"))
-                .andExpect(content().string(not(containsString("Past"))))
-                .andExpect(content().string(containsString("Future1")))
-                .andExpect(content().string(containsString("Future2")));
+                mockMvc.perform(get("/events")
+                                .sessionAttr("email", "test@example.com"))
+                                .andExpect(status().isOk())
+                                .andExpect(view().name("events/events"))
+                                .andExpect(content().string(not(containsString("Past"))))
+                                .andExpect(content().string(containsString("Future1")))
+                                .andExpect(content().string(containsString("Future2")));
         }
 
         // ===================== SEARCH =====================
 
-       // Acceptance Criteria: Should return results when keyword matches
+        // Acceptance Criteria: Should return results when keyword matches
         @Test
         void eventsPage_shouldShowResults_whenSearchKeywordMatches() throws Exception {
-        Event musicEvent = createTestEvent("Music Fest", "desc", "Club", "Social",
-                "Hall", LocalDateTime.now().plusDays(5), true, "user");
+                Event musicEvent = createTestEvent("Music Fest", "desc", "Club", "Social",
+                                "Hall", LocalDateTime.now().plusDays(5), true, "user");
 
-        when(eventService.searchEvents(anyString(), isNull(), isNull()))
-                .thenReturn(List.of(musicEvent));
+                when(eventService.searchEvents(anyString(), isNull(), isNull()))
+                                .thenReturn(List.of(musicEvent));
 
-        mockMvc.perform(get("/events").param("search", "Music"))
-                .andExpect(status().isOk())
-                .andExpect(view().name("events/events"))
-                .andExpect(content().string(containsString("Music Fest")));
+                mockMvc.perform(get("/events").param("search", "Music")
+                                .sessionAttr("email", "test@example.com"))
+                                .andExpect(status().isOk())
+                                .andExpect(view().name("events/events"))
+                                .andExpect(content().string(containsString("Music Fest")));
         }
 
-        // Acceptance Criteria: Should show "No results found" when keyword does not match
+        // Acceptance Criteria: Should show "No results found" when keyword does not
+        // match
         @Test
         void eventsPage_shouldShowNoResultsMessage_whenKeywordDoesNotMatch() throws Exception {
-        when(eventService.searchEvents("unknown", null, null)).thenReturn(List.of());
+                when(eventService.searchEvents("unknown", null, null)).thenReturn(List.of());
 
-        mockMvc.perform(get("/events").param("search", "unknown"))
-                .andExpect(status().isOk())
-                .andExpect(content().string(containsString("No results found")));
+                mockMvc.perform(get("/events").param("search", "unknown")
+                                .sessionAttr("email", "test@example.com"))
+                                .andExpect(status().isOk())
+                                .andExpect(content().string(containsString("No results found")));
         }
 
         // ===================== FILTERING =====================
@@ -640,55 +749,60 @@ public class EventControllerTest {
         // Acceptance Criteria: Should filter events by category
         @Test
         void eventsPage_shouldFilterByCategory() throws Exception {
-        Event sportsEvent = createTestEvent("Soccer Match", "desc", "Sports Club", "Sports",
-                "Stadium", LocalDateTime.now().plusDays(3), true, "user");
+                Event sportsEvent = createTestEvent("Soccer Match", "desc", "Sports Club", "Sports",
+                                "Stadium", LocalDateTime.now().plusDays(3), true, "user");
 
-        when(eventService.searchEvents(null, "Sports", null)).thenReturn(List.of(sportsEvent));
+                when(eventService.searchEvents(null, "Sports", null)).thenReturn(List.of(sportsEvent));
 
-        mockMvc.perform(get("/events").param("category", "Sports"))
-                .andExpect(status().isOk())
-                .andExpect(content().string(containsString("Soccer Match")));
+                mockMvc.perform(get("/events").param("category", "Sports")
+                                .sessionAttr("email", "test@example.com"))
+                                .andExpect(status().isOk())
+                                .andExpect(content().string(containsString("Soccer Match")));
         }
 
         // Acceptance Criteria: Should filter events by date
         @Test
         void eventsPage_shouldFilterByDate() throws Exception {
-        LocalDateTime targetDate = LocalDateTime.of(2026, 12, 25, 14, 30);
-        Event christmas = createTestEvent("Christmas Party", "desc", "Club", "Social",
-                "Hall", targetDate, true, "user");
+                LocalDateTime targetDate = LocalDateTime.of(2026, 12, 25, 14, 30);
+                Event christmas = createTestEvent("Christmas Party", "desc", "Club", "Social",
+                                "Hall", targetDate, true, "user");
 
-        when(eventService.searchEvents(null, null, targetDate.toLocalDate())).thenReturn(List.of(christmas));
+                when(eventService.searchEvents(null, null, targetDate.toLocalDate())).thenReturn(List.of(christmas));
 
-        mockMvc.perform(get("/events").param("date", "2026-12-25"))
-                .andExpect(status().isOk())
-                .andExpect(content().string(containsString("Christmas Party")));
+                mockMvc.perform(get("/events").param("date", "2026-12-25")
+                                .sessionAttr("email", "test@example.com"))
+                                .andExpect(status().isOk())
+                                .andExpect(content().string(containsString("Christmas Party")));
         }
 
         // Acceptance Criteria: Should filter events by category and date combined
         @Test
         void eventsPage_shouldFilterByCategoryAndDate() throws Exception {
-        LocalDateTime date = LocalDateTime.now().plusDays(10);
-        Event event = createTestEvent("Tech Workshop", "desc", "Tech Club", "Academic",
-                "Lab", date, true, "user");
+                LocalDateTime date = LocalDateTime.now().plusDays(10);
+                Event event = createTestEvent("Tech Workshop", "desc", "Tech Club", "Academic",
+                                "Lab", date, true, "user");
 
-        when(eventService.searchEvents(null, "Academic", date.toLocalDate()))
-                .thenReturn(List.of(event));
+                when(eventService.searchEvents(null, "Academic", date.toLocalDate()))
+                                .thenReturn(List.of(event));
 
-        mockMvc.perform(get("/events")
-                .param("category", "Academic")
-                .param("date", date.toLocalDate().toString()))
-                .andExpect(status().isOk())
-                .andExpect(content().string(containsString("Tech Workshop")));
+                mockMvc.perform(get("/events")
+                                .param("category", "Academic")
+                                .param("date", date.toLocalDate().toString())
+                                .sessionAttr("email", "test@example.com"))
+                                .andExpect(status().isOk())
+                                .andExpect(content().string(containsString("Tech Workshop")));
         }
 
-        // Acceptance Criteria: Should show "No results found" when filter excludes all events
+        // Acceptance Criteria: Should show "No results found" when filter excludes all
+        // events
         @Test
         void eventsPage_shouldShowNoResults_whenFilterRemovesAll() throws Exception {
-        when(eventService.searchEvents(null, "Nonexistent", null)).thenReturn(List.of());
+                when(eventService.searchEvents(null, "Nonexistent", null)).thenReturn(List.of());
 
-        mockMvc.perform(get("/events").param("category", "Nonexistent"))
-                .andExpect(status().isOk())
-                .andExpect(content().string(containsString("No results found")));
+                mockMvc.perform(get("/events").param("category", "Nonexistent")
+                                .sessionAttr("email", "test@example.com"))
+                                .andExpect(status().isOk())
+                                .andExpect(content().string(containsString("No results found")));
         }
 
         // ===================== EVENT DETAILS =====================
@@ -696,25 +810,25 @@ public class EventControllerTest {
         // Acceptance Criteria: Should navigate to details page when event exists
         @Test
         void eventsPage_shouldNavigateToEventDetails_whenViewDetailsClicked() throws Exception {
-        when(eventService.getEventById(1L)).thenReturn(testEvent);
+                when(eventService.getEventById(1L)).thenReturn(testEvent);
 
-        mockMvc.perform(get("/events/1"))
-                .andExpect(status().isOk())
-                .andExpect(view().name("events/eventDetails/event-details"))
-                .andExpect(content().string(containsString("Test Event")))
-                .andExpect(content().string(containsString("Test description")));
+                mockMvc.perform(get("/events/1"))
+                                .andExpect(status().isOk())
+                                .andExpect(view().name("events/eventDetails/event-details"))
+                                .andExpect(content().string(containsString("Test Event")))
+                                .andExpect(content().string(containsString("Test description")));
         }
 
         // Acceptance Criteria: Event details page should render back button
         @Test
         void eventDetails_shouldRenderBackButton() throws Exception {
-        when(eventService.getEventById(1L)).thenReturn(testEvent);
+                when(eventService.getEventById(1L)).thenReturn(testEvent);
 
-        mockMvc.perform(get("/events/1"))
-                .andExpect(status().isOk())
-                .andExpect(content().string(containsString("back-button")));
-        }  
-        
+                mockMvc.perform(get("/events/1"))
+                                .andExpect(status().isOk())
+                                .andExpect(content().string(containsString("back-button")));
+        }
+
         // Tests for Event Feedback
         @Test
         void submitFeedback_shouldReturnEventNotFound_whenEventDoesNotExist() throws Exception {
@@ -886,6 +1000,25 @@ public class EventControllerTest {
                                 feedback.getUser().equals(userEmail) &&
                                 feedback.getRating() == 5 &&
                                 feedback.getComments().equals("Excellent event, learned a lot!")));
+        }
+
+        @Test
+        void submitFeedback_shouldRejectWhenCommentsNull() throws Exception {
+        Event event = createTestEvent("Test Event", "Description",
+                "Club", "Academic", "Location", testDate, true, "creator");
+        event.setId(1L);
+        String userEmail = "test@example.com";
+
+        when(eventService.getEventById(1L)).thenReturn(event);
+        when(feedbackService.userHasSubmittedFeedback(1L, userEmail)).thenReturn(false);
+        when(rsvpService.hasUserRsvped(1L, userEmail)).thenReturn(true);
+
+        mockMvc.perform(post("/events/1/feedback")
+                        .sessionAttr("email", userEmail)
+                        .param("rating", "4"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("events/eventDetails/event-details"))
+                .andExpect(model().attributeHasFieldErrors("feedback", "comments"));
         }
 
         @Test
@@ -1177,9 +1310,9 @@ public class EventControllerTest {
         @Test
         void getEventShareLink_shouldReturnCorrectUrl() throws Exception {
                 Long eventId = 123L;
-                String expectedUrl = "http://localhost:8080/events/" + eventId;
-
-                mockMvc.perform(get("http://localhost:8080/events/{id}/share-link", eventId))
+                // Controller includes the server port in the URL; MockMvc defaults to port 80
+                String expectedUrl = "http://localhost:80/events/" + eventId;
+                mockMvc.perform(get("/events/{id}/share-link", eventId))
                                 .andExpect(status().isOk())
                                 .andExpect(content().string(expectedUrl));
 
@@ -1187,111 +1320,318 @@ public class EventControllerTest {
 
         // ============== exportRsvpsCsv =================
 
-@Test
-void exportRsvpsCsv_shouldReturnCsv_whenAuthorizedAndEventExists() throws Exception {
-    long id = 55L;
+        @Test
+        void exportRsvpsCsv_shouldReturnCsv_whenAuthorizedAndEventExists() throws Exception {
+        long id = 55L;
 
-  
-    Event e = new Event();
-    e.setId(id);
-    e.setTitle("CSV Event");
-    e.setCreatedBy("owner");
-    when(eventService.getEventById(id)).thenReturn(e);
+        
+        Event e = new Event();
+        e.setId(id);
+        e.setTitle("CSV Event");
+        e.setCreatedBy("owner");
+        when(eventService.getEventById(id)).thenReturn(e);
 
-    var dt1 = LocalDateTime.of(2030, 1, 1, 10, 0, 0);
-    var dt2 = LocalDateTime.of(2030, 2, 2, 11, 30, 0);
+        var dt1 = LocalDateTime.of(2030, 1, 1, 10, 0, 0);
+        var dt2 = LocalDateTime.of(2030, 2, 2, 11, 30, 0);
 
-    Rsvp r1 = new Rsvp();
-    r1.setAttendeeName("=Alice");                    
-    r1.setAttendeeEmail("alice@example.com");
-    r1.setRsvpStatus("Going");
-    r1.setRsvpAt(dt1);
+        Rsvp r1 = new Rsvp();
+        r1.setAttendeeName("=Alice");                    
+        r1.setAttendeeEmail("alice@example.com");
+        r1.setRsvpStatus("Going");
+        r1.setRsvpAt(dt1);
 
-    Rsvp r2 = new Rsvp();
-    r2.setAttendeeName("Bob, Jr.");                  
-    r2.setAttendeeEmail("bob,smith@example.com");    
-    r2.setRsvpStatus("He said \"yes\"");              
-    r2.setRsvpAt(null);                               
+        Rsvp r2 = new Rsvp();
+        r2.setAttendeeName("Bob, Jr.");                  
+        r2.setAttendeeEmail("bob,smith@example.com");    
+        r2.setRsvpStatus("He said \"yes\"");              
+        r2.setRsvpAt(null);                               
 
-    Rsvp r3 = new Rsvp();
-    r3.setAttendeeName("Dana\nDoe");                
-    r3.setAttendeeEmail("+carol@example.com");        
-    r3.setRsvpStatus("@Maybe");                       
-    r3.setRsvpAt(dt2);
+        Rsvp r3 = new Rsvp();
+        r3.setAttendeeName("Dana\nDoe");                
+        r3.setAttendeeEmail("+carol@example.com");        
+        r3.setRsvpStatus("@Maybe");                       
+        r3.setRsvpAt(dt2);
 
-    when(rsvpService.findByEventId(id)).thenReturn(List.of(r1, r2, r3));
+        when(rsvpService.findByEventId(id)).thenReturn(List.of(r1, r2, r3));
 
-    String expected =
-            "Name,Email,Status,RSVP At\n" +
-            "'=Alice,alice@example.com,Going,2030-01-01T10:00:00\n" +
-            "\"Bob, Jr.\",\"bob,smith@example.com\",\"He said \"\"yes\"\"\",\n" +
-            "\"Dana\nDoe\",'+carol@example.com,'@Maybe,2030-02-02T11:30:00\n";
+        String expected =
+                "Name,Email,Status,RSVP At\n" +
+                "'=Alice,alice@example.com,Going,2030-01-01T10:00:00\n" +
+                "\"Bob, Jr.\",\"bob,smith@example.com\",\"He said \"\"yes\"\"\",\n" +
+                "\"Dana\nDoe\",'+carol@example.com,'@Maybe,2030-02-02T11:30:00\n";
 
-    mockMvc.perform(get("/events/{id}/rsvps/export", id)
-                    .sessionAttr("username", "owner"))
-            .andExpect(status().isOk())
-            .andExpect(header().string(HttpHeaders.CONTENT_TYPE, "text/csv; charset=UTF-8"))
-            .andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"event-55-rsvps.csv\""))
-            .andExpect(content().string(expected));
+        mockMvc.perform(get("/events/{id}/rsvps/export", id)
+                        .sessionAttr("username", "owner"))
+                .andExpect(status().isOk())
+                .andExpect(header().string(HttpHeaders.CONTENT_TYPE, "text/csv; charset=UTF-8"))
+                .andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"event-55-rsvps.csv\""))
+                .andExpect(content().string(expected));
 }
 
-@Test
-void exportRsvpsCsv_should404_whenEventNotFound() throws Exception {
-    long id = 777L;
-    when(eventService.getEventById(id)).thenReturn(null);
+        @Test
+        void exportRsvpsCsv_should404_whenEventNotFound() throws Exception {
+        long id = 777L;
+        when(eventService.getEventById(id)).thenReturn(null);
 
-    mockMvc.perform(get("/events/{id}/rsvps/export", id)
-                    .sessionAttr("username", "whoever"))
-            .andExpect(status().isNotFound())
-            .andExpect(header().string(HttpHeaders.CONTENT_TYPE, "text/plain; charset=UTF-8"))
-            .andExpect(content().string("Event " + id + " not found"));
+        mockMvc.perform(get("/events/{id}/rsvps/export", id)
+                        .sessionAttr("username", "whoever"))
+                .andExpect(status().isNotFound())
+                .andExpect(header().string(HttpHeaders.CONTENT_TYPE, "text/plain; charset=UTF-8"))
+                .andExpect(content().string("Event " + id + " not found"));
 }
 
-@Test
-void exportRsvpsCsv_should302Redirect_whenNotOwner() throws Exception {
-    long id = 88L;
-    Event e = new Event();
-    e.setId(id);
-    e.setCreatedBy("realOwner");
-    when(eventService.getEventById(id)).thenReturn(e);
+        @Test
+        void exportRsvpsCsv_should302Redirect_whenNotOwner() throws Exception {
+        long id = 88L;
+        Event e = new Event();
+        e.setId(id);
+        e.setCreatedBy("realOwner");
+        when(eventService.getEventById(id)).thenReturn(e);
 
-    mockMvc.perform(get("/events/{id}/rsvps/export", id)
-                    .sessionAttr("username", "intruder"))
-            .andExpect(status().isFound())
-            .andExpect(header().string(HttpHeaders.LOCATION, "/events/" + id + "?error=unauthorized"));
+        mockMvc.perform(get("/events/{id}/rsvps/export", id)
+                        .sessionAttr("username", "intruder"))
+                .andExpect(status().isFound())
+                .andExpect(header().string(HttpHeaders.LOCATION, "/events/" + id + "?error=unauthorized"));
 }
+
+        @Test
+        void exportRsvpsCsv_shouldRedirectUnauthorized_whenUserIsNull() throws Exception {
+        long id = 123L;
+        Event event = new Event();
+        event.setId(id);
+        event.setCreatedBy("owner");
+        when(eventService.getEventById(id)).thenReturn(event);
+
+        mockMvc.perform(get("/events/{id}/rsvps/export", id))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(header().string(HttpHeaders.LOCATION, "/events/" + id + "?error=unauthorized"));
+        }
 
 // ============== csvSafe (private static) =================
 
-@Test
-void csvSafe_shouldEscapeAndQuoteCorrectly() throws Exception {
-    Method csvSafe = EventController.class.getDeclaredMethod("csvSafe", String.class);
-    csvSafe.setAccessible(true);
+        @Test
+        void csvSafe_shouldEscapeAndQuoteCorrectly() throws Exception {
+        Method csvSafe = EventController.class.getDeclaredMethod("csvSafe", String.class);
+        csvSafe.setAccessible(true);
 
-    
-    assertEquals("", csvSafe.invoke(null, new Object[]{null}));
+        
+        assertEquals("", csvSafe.invoke(null, new Object[]{null}));
 
- 
-    assertEquals("plain", csvSafe.invoke(null, "plain"));
+        
+        assertEquals("plain", csvSafe.invoke(null, "plain"));
 
-    
-    assertEquals("'+risk", csvSafe.invoke(null, "+risk"));
-    assertEquals("'-risk", csvSafe.invoke(null, "-risk"));
-    assertEquals("'=risk", csvSafe.invoke(null, "=risk"));
-    assertEquals("'@risk", csvSafe.invoke(null, "@risk"));
+        
+        assertEquals("'+risk", csvSafe.invoke(null, "+risk"));
+        assertEquals("'-risk", csvSafe.invoke(null, "-risk"));
+        assertEquals("'=risk", csvSafe.invoke(null, "=risk"));
+        assertEquals("'@risk", csvSafe.invoke(null, "@risk"));
 
-    
-    assertEquals("\"a,b\"", csvSafe.invoke(null, "a,b"));
-
-
-    assertEquals("\"He said \"\"hi\"\"\"", csvSafe.invoke(null, "He said \"hi\""));
-
-    assertEquals("\"line1\nline2\"", csvSafe.invoke(null, "line1\nline2"));
+        
+        assertEquals("\"a,b\"", csvSafe.invoke(null, "a,b"));
 
 
-    assertEquals("\"'start, and \"\"quote\"\"\"",
-            csvSafe.invoke(null, "'start, and \"quote\""));
-}
+        assertEquals("\"He said \"\"hi\"\"\"", csvSafe.invoke(null, "He said \"hi\""));
+
+        assertEquals("\"line1\nline2\"", csvSafe.invoke(null, "line1\nline2"));
 
 
+        assertEquals("\"'start, and \"\"quote\"\"\"",
+                csvSafe.invoke(null, "'start, and \"quote\""));
+        }
+
+// ===================== RSVP PAGE =====================
+
+        @Test
+        void rsvpPage_shouldRedirectToLoginWhenEmailMissing() throws Exception {
+        mockMvc.perform(get("/events/1/rsvp"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/login"));
+        }
+
+        @Test
+        void rsvpPage_shouldReturnErrorWhenEventMissing() throws Exception {
+        when(eventService.getEventById(1L)).thenReturn(null);
+
+        mockMvc.perform(get("/events/1/rsvp").session(getSessionWithEmail()))
+                .andExpect(status().isOk())
+                .andExpect(view().name("error/event-not-found"))
+                .andExpect(model().attribute("id", 1L));
+        }
+
+        @Test
+        void rsvpPage_shouldShowFormWhenEventExistsAndNoRsvp() throws Exception {
+        Event event = new Event();
+        event.setId(1L);
+
+        when(eventService.getEventById(1L)).thenReturn(event);
+        when(rsvpService.getRsvpByEventAndEmail(1L, "test@example.com")).thenReturn(null);
+
+        mockMvc.perform(get("/events/1/rsvp").session(getSessionWithEmail()))
+                .andExpect(status().isOk())
+                .andExpect(view().name("events/eventRsvp/event-rsvp"))
+                .andExpect(model().attribute("event", event))
+                .andExpect(model().attribute("rsvp", nullValue()))
+                .andExpect(model().attribute("rsvpAction", "/events/1/rsvp/submit"));
+        }
+
+        @Test
+        void rsvpPage_shouldShowFormWhenEventExistsAndHasRsvp() throws Exception {
+        Event event = new Event();
+        event.setId(1L);
+        Rsvp rsvp = new Rsvp();
+        rsvp.setRsvpStatus("Going");
+
+        when(eventService.getEventById(1L)).thenReturn(event);
+        when(rsvpService.getRsvpByEventAndEmail(1L, "test@example.com")).thenReturn(rsvp);
+
+        mockMvc.perform(get("/events/1/rsvp").session(getSessionWithEmail()))
+                .andExpect(status().isOk())
+                .andExpect(view().name("events/eventRsvp/event-rsvp"))
+                .andExpect(model().attribute("event", event))
+                .andExpect(model().attribute("rsvp", rsvp))
+                .andExpect(model().attribute("rsvpAction", "/events/1/rsvp/update"));
+        }
+
+        // ===================== RSVP SUBMIT =====================
+
+        @Test
+        void submitRsvp_shouldRedirectToLoginWhenEmailMissing() throws Exception {
+        mockMvc.perform(post("/events/1/rsvp/submit").param("status", "YES"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/login"));
+        }
+
+        @Test
+        void submitRsvp_shouldReturnErrorPageWhenEventNotFound() throws Exception {
+        when(eventService.getEventById(1L)).thenReturn(null);
+
+        mockMvc.perform(post("/events/1/rsvp/submit")
+                        .param("status", "YES")
+                        .session(getSessionWithEmail()))
+                .andExpect(status().isOk())
+                .andExpect(view().name("error/event-not-found"))
+                .andExpect(model().attribute("id", 1L));
+        }
+
+        @Test
+        void submitRsvp_shouldSaveRsvpAndReturnConfirmation() throws Exception {
+        Event event = new Event();
+        when(eventService.getEventById(1L)).thenReturn(event);
+        when(rsvpService.saveRsvp(any(Rsvp.class))).thenReturn(new Rsvp());
+
+        mockMvc.perform(post("/events/1/rsvp/submit")
+                        .param("status", "YES")
+                        .session(getSessionWithEmail()))
+                .andExpect(status().isOk())
+                .andExpect(view().name("events/eventRsvp/event-rsvp-confirmation.html"))
+                .andExpect(model().attributeExists("event"));
+        }
+
+        // ===================== RSVP CANCEL =====================
+
+        @Test
+        void cancelRsvp_shouldRedirectToLoginWhenNoSessionEmail() throws Exception {
+        mockMvc.perform(post("/events/1/rsvp/cancel"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/login"));
+        }
+
+        @Test
+        void cancelRsvp_shouldCallServiceAndRedirectWhenEmailPresent() throws Exception {
+        doNothing().when(rsvpService).cancelRsvp(1L, "test@example.com");
+
+        mockMvc.perform(post("/events/1/rsvp/cancel").session(getSessionWithEmail()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/events/1?edited=true"));
+
+        verify(rsvpService).cancelRsvp(1L, "test@example.com");
+        }
+
+        // ===================== RSVP UPDATE =====================
+
+        @Test
+        void updateRsvp_shouldRedirectToLoginWhenNoEmail() throws Exception {
+        mockMvc.perform(post("/events/1/rsvp/update").param("status", "YES"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/login"));
+        }
+
+        @Test
+        void updateRsvp_shouldRedirectBackToRsvpWhenNoExistingRsvp() throws Exception {
+        Event event = new Event();
+        when(eventService.getEventById(1L)).thenReturn(event);
+        when(rsvpService.getRsvpByEventAndEmail(1L, "test@example.com")).thenReturn(null);
+
+        mockMvc.perform(post("/events/1/rsvp/update")
+                        .param("status", "YES")
+                        .session(getSessionWithEmail()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/events/1/rsvp"));
+        }
+
+        @Test
+        void updateRsvp_shouldUpdateExistingRsvp() throws Exception {
+        Event event = new Event();
+        Rsvp existing = new Rsvp();
+
+        when(eventService.getEventById(1L)).thenReturn(event);
+        when(rsvpService.getRsvpByEventAndEmail(1L, "test@example.com")).thenReturn(existing);
+
+        mockMvc.perform(post("/events/1/rsvp/update")
+                        .param("status", "MAYBE")
+                        .session(getSessionWithEmail()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/events/1"));
+
+        verify(rsvpService).updateRsvp(existing);
+        }
+
+        @Test
+        void csvSafe_shouldHandleEmptyString() throws Exception {
+        Method csvSafe = EventController.class.getDeclaredMethod("csvSafe", String.class);
+        csvSafe.setAccessible(true);
+
+        assertEquals("", csvSafe.invoke(null, ""));
+        }
+
+        @Test
+        void csvSafe_shouldNotQuote_whenNoSpecialChars() throws Exception {
+        Method csvSafe = EventController.class.getDeclaredMethod("csvSafe", String.class);
+        csvSafe.setAccessible(true);
+
+        assertEquals("simpletext", csvSafe.invoke(null, "simpletext"));
+        }
+
+        @Test
+        void csvSafe_shouldQuote_whenContainsComma() throws Exception {
+        Method csvSafe = EventController.class.getDeclaredMethod("csvSafe", String.class);
+        csvSafe.setAccessible(true);
+
+
+        assertEquals("\"hello,world\"", csvSafe.invoke(null, "hello,world"));
+        }
+
+        @Test
+        void csvSafe_shouldQuote_whenContainsNewline() throws Exception {
+        Method csvSafe = EventController.class.getDeclaredMethod("csvSafe", String.class);
+        csvSafe.setAccessible(true);
+
+        assertEquals("\"line1\nline2\"", csvSafe.invoke(null, "line1\nline2"));
+        }
+
+        @Test
+        void csvSafe_shouldQuote_whenContainsQuote() throws Exception {
+        Method csvSafe = EventController.class.getDeclaredMethod("csvSafe", String.class);
+        csvSafe.setAccessible(true);
+
+        assertEquals("\"he\"\"llo\"", csvSafe.invoke(null, "he\"llo"));
+        }
+
+        @Test
+        void csvSafe_shouldQuote_whenContainsCarriageReturn() throws Exception {
+        Method csvSafe = EventController.class.getDeclaredMethod("csvSafe", String.class);
+        csvSafe.setAccessible(true);
+
+        assertEquals("\"line1\rline2\"", csvSafe.invoke(null, "line1\rline2"));
+        }
 }

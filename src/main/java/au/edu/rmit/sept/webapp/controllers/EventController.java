@@ -5,6 +5,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Comparator;
+import java.util.Objects;
 
 import org.springframework.http.HttpHeaders;
 
@@ -120,7 +121,7 @@ public class EventController {
 
     public String eventRsvp(@PathVariable Long id, Model model, HttpSession session) {
         Event event = eventService.getEventById(id);
-        if (event == null) {
+            if (event == null) {
             model.addAttribute("id", id);
             return "error/event-not-found";
         }
@@ -142,8 +143,14 @@ public class EventController {
 
     @PostMapping("/events/{id}/rsvp/submit")
     public String submitRsvp(@PathVariable("id") Long id,
-            @RequestParam("status") String status,
-            Model model, HttpSession session) {
+                            @RequestParam("status") String status,
+                            Model model,
+                            HttpSession session) {
+        String email = (String) session.getAttribute("email");
+        if (email == null) {
+            return "redirect:/login";
+        }
+
         Event event = eventService.getEventById(id);
         if (event == null) {
             model.addAttribute("id", id);
@@ -153,13 +160,13 @@ public class EventController {
         Rsvp rsvp = new Rsvp();
         rsvp.setEventId(id);
         rsvp.setAttendeeName((String) session.getAttribute("username"));
-        rsvp.setAttendeeEmail((String) session.getAttribute("email"));
+        rsvp.setAttendeeEmail(email);
         rsvp.setRsvpStatus(status);
         rsvp.setRsvpAt(LocalDateTime.now());
 
-        Rsvp savedRsvp = rsvpService.saveRsvp(rsvp);
-
+        rsvpService.saveRsvp(rsvp);
         model.addAttribute("event", event);
+
         return "events/eventRsvp/event-rsvp-confirmation.html";
     }
 
@@ -441,7 +448,7 @@ public class EventController {
         }
 
         String currentUser = (String) session.getAttribute("username");
-        if (currentUser == null || !currentUser.equals(event.getCreatedBy())) {
+        if (currentUser == null || !Objects.equals(currentUser, event.getCreatedBy())) {
 
             return ResponseEntity.status(302)
                     .header(HttpHeaders.LOCATION, "/events/" + id + "?error=unauthorized")

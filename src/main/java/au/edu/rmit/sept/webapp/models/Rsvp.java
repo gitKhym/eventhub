@@ -11,6 +11,8 @@ public class Rsvp {
     private LocalDateTime rsvpAt;
     private String eventTitle;
 
+    private int tickets = 1;
+
     public Rsvp() {
     }
 
@@ -21,6 +23,7 @@ public class Rsvp {
         this.attendeeEmail = attendeeEmail;
         this.rsvpStatus = rsvpStatus;
         this.rsvpAt = rsvpAt;
+        this.tickets = tickets;
     }
 
     // Getters
@@ -41,6 +44,10 @@ public class Rsvp {
     }
     public LocalDateTime getRsvpAt() { 
         return rsvpAt; 
+    }
+
+    public int getTickets() {   
+        return tickets; 
     }
 
     public String getEventTitle() {
@@ -70,4 +77,9 @@ public class Rsvp {
     public void setEventTitle(String eventTitle) {
         this.eventTitle = eventTitle;
     }
+
+    public void setTickets(int tickets) {  
+        this.tickets = tickets; 
+    }
+    
 }
