@@ -15,10 +15,45 @@
 	<description>COSC2299 SEPT WebApplication</description>
 	<url/>
 	<licenses>
-		<license/>
+		<license>
+			<name>MIT License</name>
+			<url>https://opensource.org/licenses/MIT</url>
+			<distribution>repo</distribution>
+			<comments>MIT License for Bootstrap code</comments>
+		</license>
+		<license>
+			<name>Apache License 2.0</name>
+			<url>http://www.apache.org/licenses/LICENSE-2.0</url>
+			<distribution>repo</distribution>
+			<comments>Apache License for EventHub code</comments>
+		</license>
 	</licenses>
+
 	<developers>
-		<developer/>
+		<developer>
+			<id>s3972828</id>               
+			<name>Joy El-Hayek</name> 
+		</developer>
+		<developer>
+			<id>s3931404</id>               
+			<name>Saumya Anand</name> 
+		</developer>
+		<developer>
+			<id>s3968768</id>               
+			<name>William More</name> 
+		</developer>
+		<developer>
+			<id>s3928350</id>               
+			<name>Zen Jet Yew</name> 
+		</developer>
+		<developer>
+			<id>s3946625</id>               
+			<name>Mohammed Awad</name> 
+		</developer>
+		<developer>
+			<id>s4018445</id>               
+			<name>Khayam Alpay</name> 
+		</developer>
 	</developers>
 	<scm>
 		<connection/>
@@ -93,12 +128,6 @@
 			<groupId>org.flywaydb</groupId>
 			<artifactId>flyway-mysql</artifactId>
 		</dependency>
-
-		<!-- <dependency>
-			<groupId>org.flywaydb</groupId>
-			<artifactId>flyway-maven-plugin</artifactId>
-			<version>10.7.1</version>
-		</dependency> -->
 	</dependencies>
 		
 	<build>
@@ -111,8 +140,6 @@
 			<plugin>
 				<groupId>org.flywaydb</groupId>
 				<artifactId>flyway-maven-plugin</artifactId>
-				<!-- no version needed if you prefer Spring Boot's dependency management; 
-           otherwise align with the runtime (e.g., 10.10.0) -->
 			</plugin>
 			
 			<plugin>
