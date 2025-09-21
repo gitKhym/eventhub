@@ -67,6 +67,10 @@ public class RsvpRepositoryImpl implements RsvpRepository {
 
     @Override
     public Rsvp saveRsvp(Rsvp rsvp) {
+        if (existsRsvp(rsvp.getEventId(), rsvp.getAttendeeEmail())) {
+            return updateRsvp(rsvp);
+        }
+        
         String sql = "INSERT INTO rsvps (event_id, attendee_name, attendee_email, rsvp_status, rsvp_at) VALUES (?, ?, ?, ?, ?)";
         try {
             Connection connection = this.source.getConnection();
