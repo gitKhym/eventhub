@@ -1614,23 +1614,23 @@ public class EventControllerTest {
                                 .andExpect(redirectedUrl("/events/1/rsvp"));
         }
 
-        // @Test
-        // void updateRsvp_shouldUpdateExistingRsvp() throws Exception {
-        // Event event = new Event();
-        // Rsvp existing = new Rsvp();
+        @Test
+        void updateRsvp_shouldUpdateExistingRsvp() throws Exception {
+                Event event = new Event();
+                Rsvp existing = new Rsvp();
 
-        // when(eventService.getEventById(1L)).thenReturn(event);
-        // when(rsvpService.getRsvpByEventAndEmail(1L,
-        // "test@example.com")).thenReturn(existing);
+                when(eventService.getEventById(1L)).thenReturn(event);
+                when(rsvpService.getRsvpByEventAndEmail(1L,
+                                "test@example.com")).thenReturn(existing);
 
-        // mockMvc.perform(post("/events/1/rsvp/update")
-        // .param("status", "MAYBE")
-        // .session(getSessionWithEmail()))
-        // .andExpect(status().is3xxRedirection())
-        // .andExpect(redirectedUrl("/events/1?rsvpEdited=true"));
+                mockMvc.perform(post("/events/1/rsvp/update")
+                                .param("status", "MAYBE")
+                                .session(getSessionWithEmail()))
+                                .andExpect(status().is3xxRedirection())
+                                .andExpect(redirectedUrl("/events/1?rsvpEdited=true"));
 
-        // verify(rsvpService).updateRsvp(existing);
-        // }
+                verify(rsvpService).updateRsvp(existing);
+        }
 
         @Test
         void eventDetails_shouldShowRsvpCancelledMessage_whenRsvpCancelledParamIsTrue() throws Exception {
