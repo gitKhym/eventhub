@@ -5,7 +5,9 @@ import static org.hamcrest.Matchers.not;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import static org.hamcrest.Matchers.hasSize;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.stream.IntStream;
 import au.edu.rmit.sept.webapp.services.RsvpService;
@@ -232,4 +234,49 @@ public class HomeControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(view().name("welcome/welcome"));
     }
+
+    @Test
+    void home_shouldHandleNullUnpublishedEvents() throws Exception {
+        String email = "alice@test.com";
+
+        // eventService returns null
+        when(eventService.getUnpublishedEvents("alice")).thenReturn(null);
+        when(rsvpService.getRsvpsForUser(email)).thenReturn(Collections.emptyList());
+
+        mockMvc.perform(get("/").sessionAttr("email", email))
+                .andExpect(status().isOk())
+                .andExpect(view().name("welcome/welcome"))
+                .andExpect(model().attribute("unpublishedEvents", Collections.emptyList()));
+    }
+
+    @Test
+    void home_shouldHandleNullRsvpEvents() throws Exception {
+        String email = "bob@test.com";
+
+        when(eventService.getUnpublishedEvents("bob")).thenReturn(Collections.emptyList());
+        when(rsvpService.getRsvpsForUser(email)).thenReturn(null); // triggers your line
+
+        mockMvc.perform(get("/").sessionAttr("email", email))
+                .andExpect(status().isOk())
+                .andExpect(view().name("welcome/welcome"))
+                .andExpect(model().attribute("rsvpEvents", Collections.emptyList()));
+    }
+
+    @Test
+    void home_shouldTruncateListsToMaxThree() throws Exception {
+        String email = "carol@test.com";
+
+        List<Event> unpublished = List.of(new Event(), new Event(), new Event(), new Event());
+        List<Event> rsvps = List.of(new Event(), new Event(), new Event(), new Event(), new Event());
+
+        when(eventService.getUnpublishedEvents("carol")).thenReturn(unpublished);
+        when(rsvpService.getRsvpsForUser(email)).thenReturn(rsvps);
+
+        mockMvc.perform(get("/").sessionAttr("email", email))
+                .andExpect(status().isOk())
+                .andExpect(view().name("welcome/welcome"))
+                .andExpect(model().attribute("unpublishedEvents", hasSize(3)))
+                .andExpect(model().attribute("rsvpEvents", hasSize(3)));
+    }
+
 }

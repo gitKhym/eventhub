@@ -12,6 +12,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 
+import au.edu.rmit.sept.webapp.models.Event;
 import au.edu.rmit.sept.webapp.models.Rsvp;
 import au.edu.rmit.sept.webapp.repositories.RsvpRepository;
 
@@ -159,4 +160,28 @@ public class RsvpServiceImplTest {
         assertEquals("Going", result.get(0).getRsvpStatus());
         verify(rsvpRepository).findByOrganiserAndFilters("admin", "user", "Going");
     }
+
+    @Test
+    void getRsvpsForUser_shouldReturnEvents() {
+        Event event1 = new Event();
+        event1.setId(1L);
+        event1.setTitle("Test Event 1");
+
+        Event event2 = new Event();
+        event2.setId(2L);
+        event2.setTitle("Test Event 2");
+
+        List<Event> mockEvents = Arrays.asList(event1, event2);
+
+        when(rsvpRepository.findByUserEmail("user@example.com")).thenReturn(mockEvents);
+
+        List<Event> result = rsvpService.getRsvpsForUser("user@example.com");
+
+        assertEquals(2, result.size());
+        assertEquals("Test Event 1", result.get(0).getTitle());
+        assertEquals("Test Event 2", result.get(1).getTitle());
+
+        verify(rsvpRepository).findByUserEmail("user@example.com");
+    }
+
 }

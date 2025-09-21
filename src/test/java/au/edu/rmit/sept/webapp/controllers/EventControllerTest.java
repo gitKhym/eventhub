@@ -24,6 +24,10 @@ import static org.hamcrest.Matchers.nullValue;
 import java.lang.reflect.Method;
 import org.springframework.http.HttpHeaders;
 import org.springframework.mock.web.MockHttpSession;
+import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.hasProperty;
+import static org.hamcrest.Matchers.is;
 
 import au.edu.rmit.sept.webapp.models.Event;
 import au.edu.rmit.sept.webapp.models.Rsvp;
@@ -1633,6 +1637,23 @@ public class EventControllerTest {
         }
 
         @Test
+        void updateRsvp_shouldReturnErrorPage_whenEventNotFound() throws Exception {
+                // Arrange
+                Long missingId = 42L;
+                String email = "user@test.com";
+
+                when(eventService.getEventById(missingId)).thenReturn(null);
+
+                // Act & Assert
+                mockMvc.perform(post("/events/{id}/rsvp/update", missingId)
+                                .param("status", "GOING")
+                                .sessionAttr("email", email))
+                                .andExpect(status().isOk())
+                                .andExpect(view().name("error/event-not-found"))
+                                .andExpect(model().attribute("id", missingId));
+        }
+
+        @Test
         void eventDetails_shouldShowRsvpCancelledMessage_whenRsvpCancelledParamIsTrue() throws Exception {
                 Event event = createTestEvent("Test Event", "Description",
                                 "Club", "Academic", "Location", testDate, true, "creator");
@@ -1759,6 +1780,30 @@ public class EventControllerTest {
                 assertEquals(r, model.getAttribute("rsvp"));
                 // action should be update when RSVP exists
                 assertEquals("/events/11/rsvp/update", model.getAttribute("rsvpAction"));
+        }
+
+        @Test
+        void getRsvpEvents_shouldReturnEventsForUser() throws Exception {
+                // Arrange
+                String email = "user@test.com";
+                Event e1 = new Event();
+                e1.setId(1L);
+                e1.setTitle("E1");
+                Event e2 = new Event();
+                e2.setId(2L);
+                e2.setTitle("E2");
+
+                when(rsvpService.getRsvpsForUser(email)).thenReturn(List.of(e1, e2));
+
+                // Act & Assert
+                mockMvc.perform(get("/rsvpEvents")
+                                .sessionAttr("email", email))
+                                .andExpect(status().isOk())
+                                .andExpect(view().name("events/rsvpEvents"))
+                                .andExpect(model().attributeExists("rsvpEvents"))
+                                .andExpect(model().attribute("rsvpEvents", hasSize(2)))
+                                .andExpect(model().attribute("rsvpEvents", hasItem(
+                                                hasProperty("title", is("E1")))));
         }
 
 }
