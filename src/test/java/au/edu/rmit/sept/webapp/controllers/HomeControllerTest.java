@@ -45,7 +45,7 @@ public class HomeControllerTest {
         when(eventService.getUnpublishedEvents("alice")).thenReturn(List.of(e1, e2));
 
         mockMvc.perform(get("/")
-                .sessionAttr("username", "alice"))
+                .sessionAttr("email", "alice@example.com"))
                 .andExpect(status().isOk())
                 .andExpect(model().attributeExists("unpublishedEvents"))
                 .andExpect(model().attribute("unpublishedEvents", List.of(e1, e2)))
@@ -79,7 +79,7 @@ public class HomeControllerTest {
         when(eventService.getUnpublishedEvents("bob")).thenReturn(unpublished);
 
         mockMvc.perform(get("/")
-                .sessionAttr("username", "bob"))
+                .sessionAttr("email", "bob@example.com"))
                 .andExpect(status().isOk())
                 .andExpect(model().attributeExists("unpublishedEvents"))
                 .andExpect(model().attribute("unpublishedEvents",
@@ -115,13 +115,13 @@ public class HomeControllerTest {
         when(eventService.getUnpublishedEvents("alice")).thenReturn(List.of(e1, e2));
 
         mockMvc.perform(get("/")
-            .sessionAttr("username", "alice"))
-            .andExpect(status().isOk())
-            .andExpect(content().string(containsString("Your Unpublished Events")))
-            .andExpect(content().string(containsString("Unpublished A")))
-            .andExpect(content().string(containsString("Unpublished B")))
-            .andExpect(content().string(containsString("DRAFT")))
-            .andExpect(content().string(containsString("Edit &amp; Publish")));
+                .sessionAttr("email", "alice@example.com"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Your Unpublished Events")))
+                .andExpect(content().string(containsString("Unpublished A")))
+                .andExpect(content().string(containsString("Unpublished B")))
+                .andExpect(content().string(containsString("DRAFT")))
+                .andExpect(content().string(containsString("Edit &amp; Publish")));
     }
 
     @Test
@@ -151,7 +151,7 @@ public class HomeControllerTest {
         when(eventService.getUnpublishedEvents("bob")).thenReturn(unpublished);
 
         mockMvc.perform(get("/")
-                .sessionAttr("username", "bob"))
+                .sessionAttr("email", "bob@example.com"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Unpublished 1")))
                 .andExpect(content().string(containsString("Unpublished 2")))
@@ -166,7 +166,7 @@ public class HomeControllerTest {
         when(eventService.getUnpublishedEvents("charlie")).thenReturn(List.of());
 
         mockMvc.perform(get("/")
-                .sessionAttr("username", "charlie"))
+                .sessionAttr("email", "charlie@example.com"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("You have no unpublished events")))
                 .andExpect(content().string(containsString("Create one now!")));
@@ -196,7 +196,7 @@ public class HomeControllerTest {
         when(eventService.getUnpublishedEvents("alice")).thenReturn(List.of(e1));
 
         mockMvc.perform(get("/")
-                .sessionAttr("username", "alice"))
+                .sessionAttr("email", "alice@example.com"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Single Event")))
                 .andExpect(content().string(containsString("Create More Events...")));

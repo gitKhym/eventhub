@@ -1,5 +1,6 @@
 package au.edu.rmit.sept.webapp.services;
 
+import au.edu.rmit.sept.webapp.models.Event;
 import au.edu.rmit.sept.webapp.models.Rsvp;
 import java.util.List;
 
@@ -22,6 +23,7 @@ public interface RsvpService {
     public Rsvp getRsvpByEventAndEmail(Long eventId, String email);
 
     public Rsvp updateRsvp(Rsvp rsvp);
+    public List<Event> getRsvpsForUser(String email);
 
     List<Rsvp> getByOrganiser(String organiserUsername);
 
