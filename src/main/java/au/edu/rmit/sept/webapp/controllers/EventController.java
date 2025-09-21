@@ -357,7 +357,6 @@ public class EventController {
             @RequestParam("status") String status,
             HttpSession session,
             Model model) {
-
         String userEmail = (String) session.getAttribute("email");
         if (userEmail == null) {
             return "redirect:/login";
@@ -375,11 +374,10 @@ public class EventController {
         }
 
         existingRsvp.setRsvpStatus(status);
-        existingRsvp.setRsvpAt(LocalDateTime.now());
+        existingRsvp.setRsvpAt(java.time.LocalDateTime.now());
         rsvpService.updateRsvp(existingRsvp);
 
-        model.addAttribute("event", event);
-        return "events/eventRsvp/event-rsvp-confirmation.html";
+        return "redirect:/events/" + id + "?rsvpUpdated=true";
     }
 
     @GetMapping("/rsvpEvents")

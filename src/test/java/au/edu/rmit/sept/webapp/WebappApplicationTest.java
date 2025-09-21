@@ -13,7 +13,9 @@ class WebappApplicationTest {
 
     @Test
     void main_shouldRunWithoutException() {
-        String[] args = {}; // empty args
-        WebappApplication.main(args); // should not throw any exceptions
+        System.setProperty("spring.main.web-application-type", "none");
+        String[] args = {};
+        WebappApplication.main(args);
     }
+
 }

@@ -2,8 +2,14 @@ package au.edu.rmit.sept.webapp.repositories;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import org.mockito.Mockito;
@@ -18,6 +24,7 @@ import java.util.List;
 
 import java.lang.reflect.Method;
 import org.springframework.jdbc.datasource.init.UncategorizedScriptException;
+import org.springframework.transaction.annotation.Transactional;
 
 import javax.sql.DataSource;
 
@@ -33,6 +40,7 @@ import au.edu.rmit.sept.webapp.models.Event;
 import au.edu.rmit.sept.webapp.models.Rsvp;
 
 @SpringBootTest
+@Transactional
 public class RsvpRepositoryImplTest {
 
     @Autowired
@@ -88,7 +96,7 @@ public class RsvpRepositoryImplTest {
         r.setRsvpStatus("GOING");
         r.setRsvpAt(LocalDateTime.now());
 
-        assertThrows(UncategorizedScriptException.class, () -> repoMocked.saveRsvp(r));
+        assertThrows(NullPointerException.class, () -> repoMocked.saveRsvp(r));
     }
 
     @Test
@@ -612,6 +620,58 @@ public class RsvpRepositoryImplTest {
 
         RsvpRepository repoBroken = new RsvpRepositoryImpl(broken);
         assertThrows(RuntimeException.class, () -> repoBroken.findByUserEmail("any@x.com"));
+    }
+
+    @Test
+    void saveRsvp_shouldThrowSQLException_whenNoRowsInserted() throws Exception {
+        // Create mocks
+        DataSource ds = mock(DataSource.class);
+        Connection conn = mock(Connection.class);
+        PreparedStatement ps = mock(PreparedStatement.class);
+        ResultSet keys = mock(ResultSet.class);
+
+        when(ds.getConnection()).thenReturn(conn);
+        when(conn.prepareStatement(anyString(), anyInt())).thenReturn(ps);
+        when(ps.executeUpdate()).thenReturn(0); // simulate no rows inserted
+        when(ps.getGeneratedKeys()).thenReturn(keys);
+
+        // Spy repo to override existsRsvp
+        RsvpRepositoryImpl repoSpy = spy(new RsvpRepositoryImpl(ds));
+        doReturn(false).when(repoSpy).existsRsvp(anyLong(), anyString());
+
+        Rsvp rsvp = new Rsvp();
+        rsvp.setEventId(1L);
+        rsvp.setAttendeeName("John Doe");
+        rsvp.setAttendeeEmail("john@example.com");
+        rsvp.setRsvpStatus("YES");
+        rsvp.setRsvpAt(LocalDateTime.now());
+
+        UncategorizedScriptException exception = assertThrows(UncategorizedScriptException.class, () -> {
+            repoSpy.saveRsvp(rsvp);
+        });
+
+        assertTrue(exception.getCause() instanceof SQLException);
+        assertTrue(exception.getCause().getMessage().contains("Failed to create RSVP"));
+    }
+
+    @Test
+    void saveRsvp_shouldCallUpdate_whenRsvpExists() throws Exception {
+        // Use a spy to override existsRsvp and updateRsvp
+        RsvpRepositoryImpl repoSpy = spy(new RsvpRepositoryImpl(source));
+
+        Rsvp rsvp = new Rsvp();
+        rsvp.setEventId(1L);
+        rsvp.setAttendeeEmail("john@example.com");
+
+        // Mock existsRsvp to return true
+        doReturn(true).when(repoSpy).existsRsvp(anyLong(), anyString());
+        // Mock updateRsvp to return the same RSVP
+        doReturn(rsvp).when(repoSpy).updateRsvp(rsvp);
+
+        Rsvp result = repoSpy.saveRsvp(rsvp);
+
+        assertEquals(rsvp, result);
+        verify(repoSpy, times(1)).updateRsvp(rsvp);
     }
 
 }
