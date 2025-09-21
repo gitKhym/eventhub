@@ -31,12 +31,18 @@ import au.edu.rmit.sept.webapp.services.EventService;
 import au.edu.rmit.sept.webapp.services.FeedbackService;
 import au.edu.rmit.sept.webapp.services.RsvpService;
 
+import org.springframework.ui.ExtendedModelMap;
+import org.springframework.ui.Model;
+
 @SpringBootTest
 @AutoConfigureMockMvc
 public class EventControllerTest {
 
         @Autowired
         private MockMvc mockMvc;
+
+        @Autowired
+        private EventController eventController;
 
         @MockBean
         private EventService eventService;
@@ -1680,4 +1686,63 @@ public class EventControllerTest {
 
         assertEquals("\"line1\rline2\"", csvSafe.invoke(null, "line1\rline2"));
         }
+
+        // ========= DIRECT CALLS TO UNMAPPED eventRsvp(...) FOR COVERAGE =========
+
+        @Test
+        void eventRsvp_direct_shouldReturnNotFoundWhenEventMissing() {
+                when(eventService.getEventById(123L)).thenReturn(null);
+
+                Model model = new ExtendedModelMap();
+                MockHttpSession session = new MockHttpSession();
+                String view = eventController.eventRsvp(123L, model, session);
+
+                assertEquals("error/event-not-found", view);
+                assertEquals(123L, model.getAttribute("id"));
+        }
+
+        @Test
+        void eventRsvp_direct_shouldShowFormAndSubmitActionWhenNoExistingRsvp() {
+                Event e = new Event();
+                e.setId(10L);
+                when(eventService.getEventById(10L)).thenReturn(e);
+                when(rsvpService.getRsvpByEventAndEmail(10L, "test@example.com")).thenReturn(null);
+
+                Model model = new ExtendedModelMap();
+                MockHttpSession session = new MockHttpSession();
+                session.setAttribute("email", "test@example.com");
+
+                String view = eventController.eventRsvp(10L, model, session);
+
+                assertEquals("events/eventRsvp/event-rsvp", view);
+                assertEquals(e, model.getAttribute("event"));
+                // rsvp attribute should be null
+                assertEquals(null, model.getAttribute("rsvp"));
+                // action should be submit when no RSVP exists
+                assertEquals("/events/10/rsvp/submit", model.getAttribute("rsvpAction"));
+        }
+
+        @Test
+        void eventRsvp_direct_shouldShowFormAndUpdateActionWhenExistingRsvp() {
+                Event e = new Event();
+                e.setId(11L);
+                Rsvp r = new Rsvp();
+                r.setRsvpStatus("Going");
+
+                when(eventService.getEventById(11L)).thenReturn(e);
+                when(rsvpService.getRsvpByEventAndEmail(11L, "test@example.com")).thenReturn(r);
+
+                Model model = new ExtendedModelMap();
+                MockHttpSession session = new MockHttpSession();
+                session.setAttribute("email", "test@example.com");
+
+                String view = eventController.eventRsvp(11L, model, session);
+
+                assertEquals("events/eventRsvp/event-rsvp", view);
+                assertEquals(e, model.getAttribute("event"));
+                assertEquals(r, model.getAttribute("rsvp"));
+                // action should be update when RSVP exists
+                assertEquals("/events/11/rsvp/update", model.getAttribute("rsvpAction"));
+        }
+
 }
