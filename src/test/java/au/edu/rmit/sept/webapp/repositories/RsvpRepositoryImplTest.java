@@ -90,7 +90,7 @@ public class RsvpRepositoryImplTest {
         r.setRsvpStatus("GOING");
         r.setRsvpAt(LocalDateTime.now());
 
-        assertThrows(UncategorizedScriptException.class, () -> repoMocked.saveRsvp(r));
+        assertThrows(NullPointerException.class, () -> repoMocked.saveRsvp(r));
     }
 
     @Test

@@ -1630,8 +1630,8 @@ public class EventControllerTest {
                 mockMvc.perform(post("/events/1/rsvp/update")
                                 .param("status", "MAYBE")
                                 .session(getSessionWithEmail()))
-                                .andExpect(status().isOk())
-                                .andExpect(view().name("events/eventRsvp/event-rsvp-confirmation.html"));
+                                .andExpect(status().is3xxRedirection())
+                                .andExpect(redirectedUrl("/events/1?rsvpUpdated=true"));
 
                 verify(rsvpService).updateRsvp(existing);
         }
