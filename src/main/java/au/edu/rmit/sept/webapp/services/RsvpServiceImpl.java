@@ -1,5 +1,6 @@
 package au.edu.rmit.sept.webapp.services;
 
+import au.edu.rmit.sept.webapp.models.Event;
 import au.edu.rmit.sept.webapp.models.Rsvp;
 import au.edu.rmit.sept.webapp.repositories.RsvpRepository;
 
@@ -64,7 +65,10 @@ public class RsvpServiceImpl implements RsvpService {
         return rsvpRepository.findByEventId(eventId);
     }
 
-
+    @Override
+    public List<Event> getRsvpsForUser(String email) {
+        return rsvpRepository.findByUserEmail(email);
+    }
 
     @Override
     public List<Rsvp> getByOrganiser(String organiserUsername) {
