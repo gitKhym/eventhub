@@ -3,11 +3,13 @@ package au.edu.rmit.sept.webapp.repositories;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.LocalDate;
@@ -230,6 +232,168 @@ public class EventRepositoryImplTest {
                 }
         }
 
+        // Tests for findAll() SQLException handling
+        @Test
+        void findAll_shouldThrowRuntimeException_whenSQLExceptionOnConnection() {
+                DataSource mockDataSource = mock(DataSource.class);
+                EventRepository repository = new EventRepositoryImpl(mockDataSource);
+
+                try {
+                        when(mockDataSource.getConnection()).thenThrow(new SQLException("Database connection failed"));
+
+                        RuntimeException exception = assertThrows(RuntimeException.class, () -> {
+                                repository.findAll();
+                        });
+
+                        assertEquals("Error fetching all events", exception.getMessage());
+                        assertTrue(exception.getCause() instanceof SQLException);
+                        assertEquals("Database connection failed", exception.getCause().getMessage());
+                } catch (SQLException e) {
+                        fail("Setup failed");
+                }
+        }
+
+        @Test
+        void findAll_shouldThrowRuntimeException_whenSQLExceptionOnPrepareStatement() throws SQLException {
+                DataSource mockDataSource = mock(DataSource.class);
+                Connection mockConnection = mock(Connection.class);
+                EventRepository repository = new EventRepositoryImpl(mockDataSource);
+
+                when(mockDataSource.getConnection()).thenReturn(mockConnection);
+                when(mockConnection.prepareStatement(anyString()))
+                                .thenThrow(new SQLException("Failed to prepare statement"));
+
+                RuntimeException exception = assertThrows(RuntimeException.class, () -> {
+                        repository.findAll();
+                });
+
+                assertEquals("Error fetching all events", exception.getMessage());
+                assertTrue(exception.getCause() instanceof SQLException);
+                assertEquals("Failed to prepare statement", exception.getCause().getMessage());
+        }
+
+        @Test
+        void findAll_shouldThrowRuntimeException_whenSQLExceptionOnExecuteQuery() throws SQLException {
+                DataSource mockDataSource = mock(DataSource.class);
+                Connection mockConnection = mock(Connection.class);
+                PreparedStatement mockStatement = mock(PreparedStatement.class);
+                EventRepository repository = new EventRepositoryImpl(mockDataSource);
+
+                when(mockDataSource.getConnection()).thenReturn(mockConnection);
+                when(mockConnection.prepareStatement(anyString())).thenReturn(mockStatement);
+                when(mockStatement.executeQuery()).thenThrow(new SQLException("Query execution failed"));
+
+                RuntimeException exception = assertThrows(RuntimeException.class, () -> {
+                        repository.findAll();
+                });
+
+                assertEquals("Error fetching all events", exception.getMessage());
+                assertTrue(exception.getCause() instanceof SQLException);
+                assertEquals("Query execution failed", exception.getCause().getMessage());
+        }
+
+        // Tests for findById() SQLException handling
+        @Test
+        void findById_shouldThrowRuntimeException_whenSQLExceptionOnConnection() {
+                DataSource mockDataSource = mock(DataSource.class);
+                EventRepository repository = new EventRepositoryImpl(mockDataSource);
+
+                try {
+                        when(mockDataSource.getConnection()).thenThrow(new SQLException("Database connection failed"));
+
+                        RuntimeException exception = assertThrows(RuntimeException.class, () -> {
+                                repository.findById(1L);
+                        });
+
+                        assertEquals("Error finding event with id 1", exception.getMessage());
+                        assertTrue(exception.getCause() instanceof SQLException);
+                        assertEquals("Database connection failed", exception.getCause().getMessage());
+                } catch (SQLException e) {
+                        fail("Setup failed");
+                }
+        }
+
+        @Test
+        void findById_shouldThrowRuntimeException_whenSQLExceptionOnPrepareStatement() throws SQLException {
+                DataSource mockDataSource = mock(DataSource.class);
+                Connection mockConnection = mock(Connection.class);
+                EventRepository repository = new EventRepositoryImpl(mockDataSource);
+
+                when(mockDataSource.getConnection()).thenReturn(mockConnection);
+                when(mockConnection.prepareStatement(anyString()))
+                                .thenThrow(new SQLException("Failed to prepare statement"));
+
+                RuntimeException exception = assertThrows(RuntimeException.class, () -> {
+                        repository.findById(1L);
+                });
+
+                assertEquals("Error finding event with id 1", exception.getMessage());
+                assertTrue(exception.getCause() instanceof SQLException);
+                assertEquals("Failed to prepare statement", exception.getCause().getMessage());
+        }
+
+        @Test
+        void findById_shouldThrowRuntimeException_whenSQLExceptionOnSetParameter() throws SQLException {
+                DataSource mockDataSource = mock(DataSource.class);
+                Connection mockConnection = mock(Connection.class);
+                PreparedStatement mockStatement = mock(PreparedStatement.class);
+                EventRepository repository = new EventRepositoryImpl(mockDataSource);
+
+                when(mockDataSource.getConnection()).thenReturn(mockConnection);
+                when(mockConnection.prepareStatement(anyString())).thenReturn(mockStatement);
+                doThrow(new SQLException("Failed to set parameter")).when(mockStatement).setLong(1, 1L);
+
+                RuntimeException exception = assertThrows(RuntimeException.class, () -> {
+                        repository.findById(1L);
+                });
+
+                assertEquals("Error finding event with id 1", exception.getMessage());
+                assertTrue(exception.getCause() instanceof SQLException);
+                assertEquals("Failed to set parameter", exception.getCause().getMessage());
+        }
+
+        @Test
+        void findById_shouldThrowRuntimeException_whenSQLExceptionOnExecuteQuery() throws SQLException {
+                DataSource mockDataSource = mock(DataSource.class);
+                Connection mockConnection = mock(Connection.class);
+                PreparedStatement mockStatement = mock(PreparedStatement.class);
+                EventRepository repository = new EventRepositoryImpl(mockDataSource);
+
+                when(mockDataSource.getConnection()).thenReturn(mockConnection);
+                when(mockConnection.prepareStatement(anyString())).thenReturn(mockStatement);
+                when(mockStatement.executeQuery()).thenThrow(new SQLException("Query execution failed"));
+
+                RuntimeException exception = assertThrows(RuntimeException.class, () -> {
+                        repository.findById(1L);
+                });
+
+                assertEquals("Error finding event with id 1", exception.getMessage());
+                assertTrue(exception.getCause() instanceof SQLException);
+                assertEquals("Query execution failed", exception.getCause().getMessage());
+        }
+
+        @Test
+        void findById_shouldThrowRuntimeException_whenSQLExceptionOnResultSetNext() throws SQLException {
+                DataSource mockDataSource = mock(DataSource.class);
+                Connection mockConnection = mock(Connection.class);
+                PreparedStatement mockStatement = mock(PreparedStatement.class);
+                ResultSet mockResultSet = mock(ResultSet.class);
+                EventRepository repository = new EventRepositoryImpl(mockDataSource);
+
+                when(mockDataSource.getConnection()).thenReturn(mockConnection);
+                when(mockConnection.prepareStatement(anyString())).thenReturn(mockStatement);
+                when(mockStatement.executeQuery()).thenReturn(mockResultSet);
+                when(mockResultSet.next()).thenThrow(new SQLException("ResultSet navigation failed"));
+
+                RuntimeException exception = assertThrows(RuntimeException.class, () -> {
+                        repository.findById(1L);
+                });
+
+                assertEquals("Error finding event with id 1", exception.getMessage());
+                assertTrue(exception.getCause() instanceof SQLException);
+                assertEquals("ResultSet navigation failed", exception.getCause().getMessage());
+        }
+
         // Tests for deleteEvent - both exceptions
         @Test
         void deleteEvent_shouldThrowRuntimeException_whenSQLExceptionOnConnection() {
@@ -445,103 +609,105 @@ public class EventRepositoryImplTest {
 
         @Test
         void searchEvents_shouldReturnMatchingEventByKeyword() {
-        Event event = createTestEvent("Music Fest", "Annual concert", "Music Club",
-                "Social", "Hall", LocalDateTime.now().plusDays(5), true, "user1");
-        eventRepository.saveEvent(event);
+                Event event = createTestEvent("Music Fest", "Annual concert", "Music Club",
+                                "Social", "Hall", LocalDateTime.now().plusDays(5), true, "user1");
+                eventRepository.saveEvent(event);
 
-        List<Event> results = eventRepository.searchEvents("music", null, null);
+                List<Event> results = eventRepository.searchEvents("music", null, null);
 
-        assertEquals(1, results.size());
-        assertEquals("Music Fest", results.get(0).getTitle());
+                assertEquals(1, results.size());
+                assertEquals("Music Fest", results.get(0).getTitle());
         }
 
         @Test
         void searchEvents_shouldBeCaseInsensitive() {
-        Event event = createTestEvent("MUSIC FEST", "Uppercase title", "Club",
-                "Social", "Hall", LocalDateTime.now().plusDays(5), true, "user1");
-        eventRepository.saveEvent(event);
+                Event event = createTestEvent("MUSIC FEST", "Uppercase title", "Club",
+                                "Social", "Hall", LocalDateTime.now().plusDays(5), true, "user1");
+                eventRepository.saveEvent(event);
 
-        List<Event> results = eventRepository.searchEvents("music", null, null);
+                List<Event> results = eventRepository.searchEvents("music", null, null);
 
-        assertEquals(1, results.size());
-        assertEquals("MUSIC FEST", results.get(0).getTitle());
+                assertEquals(1, results.size());
+                assertEquals("MUSIC FEST", results.get(0).getTitle());
         }
 
         @Test
         void searchEvents_shouldFilterByCategory() {
-        Event academic = createTestEvent("Lecture", "Talk", "Science Club",
-                "Academic", "Room A", LocalDateTime.now().plusDays(2), true, "user1");
-        Event social = createTestEvent("Party", "Fun night", "Music Club",
-                "Social", "Hall", LocalDateTime.now().plusDays(2), true, "user1");
-        eventRepository.saveEvent(academic);
-        eventRepository.saveEvent(social);
+                Event academic = createTestEvent("Lecture", "Talk", "Science Club",
+                                "Academic", "Room A", LocalDateTime.now().plusDays(2), true, "user1");
+                Event social = createTestEvent("Party", "Fun night", "Music Club",
+                                "Social", "Hall", LocalDateTime.now().plusDays(2), true, "user1");
+                eventRepository.saveEvent(academic);
+                eventRepository.saveEvent(social);
 
-        List<Event> results = eventRepository.searchEvents(null, "Academic", null);
+                List<Event> results = eventRepository.searchEvents(null, "Academic", null);
 
-        assertEquals(1, results.size());
-        assertEquals("Lecture", results.get(0).getTitle());
+                assertEquals(1, results.size());
+                assertEquals("Lecture", results.get(0).getTitle());
         }
 
         @Test
         void searchEvents_shouldFilterByDate() {
-        LocalDateTime date1 = LocalDateTime.of(2026, 12, 25, 14, 30);
-        LocalDateTime date2 = LocalDateTime.of(2026, 12, 26, 14, 30);
+                LocalDateTime date1 = LocalDateTime.of(2026, 12, 25, 14, 30);
+                LocalDateTime date2 = LocalDateTime.of(2026, 12, 26, 14, 30);
 
-        Event e1 = createTestEvent("Christmas", "Xmas Party", "Club",
-                "Social", "Hall", date1, true, "user1");
-        Event e2 = createTestEvent("Boxing Day", "Shopping", "Club",
-                "Social", "Mall", date2, true, "user1");
-        eventRepository.saveEvent(e1);
-        eventRepository.saveEvent(e2);
+                Event e1 = createTestEvent("Christmas", "Xmas Party", "Club",
+                                "Social", "Hall", date1, true, "user1");
+                Event e2 = createTestEvent("Boxing Day", "Shopping", "Club",
+                                "Social", "Mall", date2, true, "user1");
+                eventRepository.saveEvent(e1);
+                eventRepository.saveEvent(e2);
 
-        List<Event> results = eventRepository.searchEvents(null, null, date1.toLocalDate());
+                List<Event> results = eventRepository.searchEvents(null, null, date1.toLocalDate());
 
-        assertEquals(1, results.size());
-        assertEquals("Christmas", results.get(0).getTitle());
+                assertEquals(1, results.size());
+                assertEquals("Christmas", results.get(0).getTitle());
         }
 
         @Test
         void searchEvents_shouldFilterByCategoryAndDateTogether() {
-        LocalDateTime date = LocalDateTime.of(2026, 12, 25, 14, 30);
+                LocalDateTime date = LocalDateTime.of(2026, 12, 25, 14, 30);
 
-        Event academic = createTestEvent("Tech Workshop", "Learn", "Tech Club",
-                "Academic", "Lab", date, true, "user1");
-        Event social = createTestEvent("Christmas Party", "Celebrate", "Club",
-                "Social", "Hall", date, true, "user1");
-        eventRepository.saveEvent(academic);
-        eventRepository.saveEvent(social);
+                Event academic = createTestEvent("Tech Workshop", "Learn", "Tech Club",
+                                "Academic", "Lab", date, true, "user1");
+                Event social = createTestEvent("Christmas Party", "Celebrate", "Club",
+                                "Social", "Hall", date, true, "user1");
+                eventRepository.saveEvent(academic);
+                eventRepository.saveEvent(social);
 
-        List<Event> results = eventRepository.searchEvents(null, "Academic", date.toLocalDate());
+                List<Event> results = eventRepository.searchEvents(null, "Academic", date.toLocalDate());
 
-        assertEquals(1, results.size());
-        assertEquals("Tech Workshop", results.get(0).getTitle());
+                assertEquals(1, results.size());
+                assertEquals("Tech Workshop", results.get(0).getTitle());
         }
 
         @Test
         void searchEvents_shouldReturnEmptyList_whenNoMatch() {
-        Event event = createTestEvent("General Meeting", "Weekly sync", "Club",
-                "Academic", "Room", LocalDateTime.now().plusDays(1), true, "user1");
-        eventRepository.saveEvent(event);
+                Event event = createTestEvent("General Meeting", "Weekly sync", "Club",
+                                "Academic", "Room", LocalDateTime.now().plusDays(1), true, "user1");
+                eventRepository.saveEvent(event);
 
-        List<Event> results = eventRepository.searchEvents("nonexistent", "Sports", LocalDate.now().plusDays(10));
+                List<Event> results = eventRepository.searchEvents("nonexistent", "Sports",
+                                LocalDate.now().plusDays(10));
 
-        assertTrue(results.isEmpty());
+                assertTrue(results.isEmpty());
         }
 
         @Test
         void searchEvents_shouldThrowRuntimeException_whenSQLExceptionOccurs() throws Exception {
-        DataSource mockDataSource = mock(DataSource.class);
-        EventRepository repository = new EventRepositoryImpl(mockDataSource);
+                DataSource mockDataSource = mock(DataSource.class);
+                EventRepository repository = new EventRepositoryImpl(mockDataSource);
 
-        when(mockDataSource.getConnection()).thenThrow(new SQLException("Connection failed"));
+                when(mockDataSource.getConnection()).thenThrow(new SQLException("Connection failed"));
 
-        RuntimeException exception = assertThrows(RuntimeException.class, () -> {
-                repository.searchEvents("music", null, null);
-        });
+                RuntimeException exception = assertThrows(RuntimeException.class, () -> {
+                        repository.searchEvents("music", null, null);
+                });
 
-        assertEquals("Error searching events", exception.getMessage());
-        assertTrue(exception.getCause() instanceof SQLException);
+                assertEquals("Error searching events", exception.getMessage());
+                assertTrue(exception.getCause() instanceof SQLException);
         }
+
         private Feedback createTestFeedback(Long eventId, String userEmail, String comment) {
                 Feedback feedback = new Feedback();
                 feedback.setEventID(eventId);
