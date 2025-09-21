@@ -8,8 +8,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.util.List;
 import java.util.stream.IntStream;
+import au.edu.rmit.sept.webapp.services.RsvpService;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentMatchers;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -28,6 +31,15 @@ public class HomeControllerTest {
 
     @MockBean
     private EventService eventService;
+
+    @MockBean
+    private RsvpService rsvpService;
+
+    @BeforeEach
+    void setupDefaults() {
+        when(rsvpService.getRsvpsForUser(ArgumentMatchers.anyString()))
+                .thenReturn(List.of());
+    }
 
     @Test
     void home_shouldIncludeUnpublishedEvents_forLoggedInUser() throws Exception {
