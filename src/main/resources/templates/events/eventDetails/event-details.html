@@ -18,6 +18,20 @@
       <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
     </div>
 
+    <!-- Success Message if RSVP to event has been edited -->
+    <div th:if="${rsvpEdited}" class="alert alert-success alert-dismissible fade show mb-3" role="alert">
+      <i class="bi bi-check-circle me-2"></i>
+      <span th:text="${rsvpEdited}">Success message</span>
+      <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+
+    <!-- Success Message if RSVP to event has been cancelled -->
+    <div th:if="${rsvpCancelled}" class="alert alert-success alert-dismissible fade show mb-3" role="alert">
+      <i class="bi bi-check-circle me-2"></i>
+      <span th:text="${rsvpCancelled}">Success message</span>
+      <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+
     <!-- Error Message for unauthorized access -->
     <div th:if="${param.error != null and param.error[0] == 'unauthorized'}"
       class="alert alert-danger alert-dismissible fade show mb-3" role="alert">
