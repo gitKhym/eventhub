@@ -13,9 +13,8 @@ class WebappApplicationTest {
 
     @Test
     void main_shouldRunWithoutException() {
-        System.setProperty("spring.main.web-application-type", "none");
-        String[] args = {};
-        WebappApplication.main(args);
+        // Local to this run only
+        WebappApplication.main(new String[] { "--spring.main.web-application-type=none" });
     }
 
 }
