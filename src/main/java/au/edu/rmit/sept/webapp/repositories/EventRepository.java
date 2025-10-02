@@ -19,4 +19,6 @@ public interface EventRepository {
 
     public List<Event> findUnpublishedEvents(String username);
 
+    public List<Event> findByCategory(String category);
+
 }
