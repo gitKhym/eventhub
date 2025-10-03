@@ -6,6 +6,8 @@ FROM base AS builder
 WORKDIR /opt/app
 COPY .mvn/ .mvn
 COPY mvnw pom.xml ./
+# Fix: Make mvnw executable
+RUN chmod +x ./mvnw
 RUN ./mvnw -q -B dependency:go-offline
 COPY src ./src
 RUN ./mvnw -q -B clean package -DskipTests
