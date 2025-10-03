@@ -2,7 +2,7 @@ version: "3.8"
 services:
   web:
     platform: "linux/amd64"
-    build: .
+    image: 637423384267.dkr.ecr.ap-southeast-2.amazonaws.com/eventhub:latest
     ports:
       - "8080:8080"
     environment:
