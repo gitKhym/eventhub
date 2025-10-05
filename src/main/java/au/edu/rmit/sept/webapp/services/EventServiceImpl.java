@@ -66,6 +66,11 @@ public class EventServiceImpl implements EventService {
     }
 
     @Override
+    public List<Event> getEventsByCreator(String username) {
+        return eventRepository.findByCreator(username);
+    }
+
+    @Override
     public RecommendedEvents getRecommendedEvents(String username) {
         User user = userRepository.findByUsername(username);
         if (user == null) {

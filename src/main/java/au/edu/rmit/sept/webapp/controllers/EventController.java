@@ -6,6 +6,11 @@ import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
 import java.util.Objects;
 
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.HashMap;
+import java.util.Map;
+
 import org.springframework.http.HttpHeaders;
 import java.util.List;
 
@@ -105,7 +110,15 @@ public class EventController {
         }
 
         String userEmail = (String) session.getAttribute("email");
-        boolean hasRsvped = rsvpService.hasUserRsvped(id, userEmail);
+        Rsvp rsvp = rsvpService.getRsvpByEventAndEmail(id, userEmail);
+        model.addAttribute("rsvp", rsvp);
+
+        if (rsvp != null && rsvp.getQrCode() != null) {
+            model.addAttribute("qrCodeBase64", Base64.getEncoder().encodeToString(rsvp.getQrCode()));
+            model.addAttribute("qrCodeLink", "/rsvp/" + rsvp.getRsvpId() + "/check-in");
+        }
+
+        boolean hasRsvped = rsvp != null;
         model.addAttribute("hasRsvped", hasRsvped);
 
         // Success message if feedback was submitted

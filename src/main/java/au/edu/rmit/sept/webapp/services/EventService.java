@@ -23,6 +23,8 @@ public interface EventService {
 
     public List<Event> getUnpublishedEvents(String username);
 
+    public List<Event> getEventsByCreator(String username);
+
     public RecommendedEvents getRecommendedEvents(String username);
 
 }
