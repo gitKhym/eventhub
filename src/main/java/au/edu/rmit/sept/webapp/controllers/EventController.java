@@ -24,6 +24,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import au.edu.rmit.sept.webapp.models.Event;
 import au.edu.rmit.sept.webapp.models.Feedback;
 import au.edu.rmit.sept.webapp.models.Rsvp;
+import au.edu.rmit.sept.webapp.models.RecommendedEvents;
 import au.edu.rmit.sept.webapp.services.EventService;
 import au.edu.rmit.sept.webapp.services.FeedbackService;
 import au.edu.rmit.sept.webapp.services.RsvpService;
@@ -388,6 +389,20 @@ public class EventController {
         model.addAttribute("rsvpEvents", rsvpEvents);
 
         return "events/rsvpEvents";
+    }
+
+    @GetMapping("/events/recommended")
+    public String getRecommendedEvents(Model model, HttpSession session) {
+        String username = (String) session.getAttribute("username");
+        if (username == null) {
+            return "redirect:/login";
+        }
+
+        RecommendedEvents recommendedEvents = eventService.getRecommendedEvents(username);
+        model.addAttribute("recommendedEvents", recommendedEvents.getRecommendedEvents());
+        model.addAttribute("categoryCounts", recommendedEvents.getCategoryCounts());
+
+        return "events/recommendedEvents";
     }
 
     @PostMapping("/events/{id}/feedback")
