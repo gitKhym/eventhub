@@ -77,30 +77,30 @@ public class AuthController {
 
     @PostMapping("/login")
     public String handleLogin(
-            @RequestParam String email,
+            @RequestParam String email,    // ✅ Uses email (unique)
             @RequestParam String password,
             Model model,
             HttpSession session) {
 
-        User user = userService.findByEmail(email);
-        if (user == null || !safeEquals(user.getPassword(), password)) {
-            model.addAttribute("loginError", "Invalid email or password.");
-            return "login/login";
-        }
+    User user = userService.findByEmail(email);  // ✅ Finds by email
+    if (user == null || !safeEquals(user.getPassword(), password)) {
+        model.addAttribute("loginError", "Invalid email or password.");
+        return "login/login";
+    }
 
-        session.setAttribute("username", user.getUsername());
-        session.setAttribute("email", user.getEmail());
-        session.setAttribute("role", user.getRole().name());
+    session.setAttribute("username", user.getUsername());
+    session.setAttribute("email", user.getEmail());
+    session.setAttribute("role", user.getRole().name());
 
-        // role-based redirects (same as your original)
-        switch (user.getRole()) {
-            case SUPERADMIN:
-                return "redirect:/superadmin/dashboard";
-            case ADMIN:
-                return "redirect:/admin/dashboard";
-            default:
-                return "redirect:/";
-        }
+    // ✅ Role-based redirects already implemented
+    switch (user.getRole()) {
+        case SUPERADMIN:
+            return "redirect:/superadmin/dashboard";
+        case ADMIN:
+            return "redirect:/admin/dashboard";  // This will redirect admin users
+        default:
+            return "redirect:/";
+    }
     }
 
     // --- Logout ---

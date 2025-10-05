@@ -1,13 +1,13 @@
 package au.edu.rmit.sept.webapp.services;
 
-import au.edu.rmit.sept.webapp.models.Role;
-import au.edu.rmit.sept.webapp.models.User;
-import au.edu.rmit.sept.webapp.repositories.UserRepository;
-
 import java.util.List;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+
+import au.edu.rmit.sept.webapp.models.Role;
+import au.edu.rmit.sept.webapp.models.User;
+import au.edu.rmit.sept.webapp.repositories.UserRepository;
 
 @Service
 public class UserServiceImpl implements UserService {
@@ -38,6 +38,11 @@ public class UserServiceImpl implements UserService {
     @Override
     public List<User> findByRole(Role role) {
         return users.findByRole(role);
+    }
+
+    @Override
+    public List<User> getAllUsers() {
+        return java.util.Collections.emptyList();
     }
 
     public User createAdmin(String username, String email, String password) {
