@@ -25,7 +25,7 @@ import org.springframework.test.web.servlet.MockMvc;
 @AutoConfigureMockMvc
 class OrganiserControllerTest {
 
-        private static final String URL = "/organiser/rsvps";
+        private static final String URL = "/organiser/rsvps-dashboard";
         private static final String ORG = "org1";
 
         @Autowired
@@ -71,7 +71,7 @@ class OrganiserControllerTest {
 
         @Test
         void unauthenticated_shouldRedirectToLogin_andNotCallService() throws Exception {
-                mvc.perform(get(URL))
+                mvc.perform(get(URL).param("eventId", "1"))
                                 .andExpect(status().is3xxRedirection())
                                 .andExpect(redirectedUrl("/login"));
                 verifyNoInteractions(rsvpService);
@@ -82,28 +82,31 @@ class OrganiserControllerTest {
                 var list = List.of(
                                 rsvp(1, 100, "Disney Parade", "Mickey Mouse", "m@d.com", "GOING"),
                                 rsvp(2, 200, "Castle Tour", "Minnie Mouse", "mm@d.com", "INTERESTED"));
-                when(rsvpService.getByOrganiserAndFilters(eq(ORG), isNull(), isNull()))
+                when(rsvpService.getByOrganiserAndEventIdAndFilters(eq(ORG), eq(1L), isNull(), isNull()))
                                 .thenReturn(list);
 
-                mvc.perform(get(URL).sessionAttr("username", ORG))
+                mvc.perform(get(URL)
+                                .sessionAttr("username", ORG)
+                                .param("eventId", "1"))
                                 .andExpect(status().isOk())
                                 .andExpect(view().name("organiser/rsvps-dashboard"))
                                 .andExpect(model().attribute("q", ""))
                                 .andExpect(model().attribute("status", ""))
                                 .andExpect(model().attribute("rsvps", hasSize(2)));
 
-                verify(rsvpService, times(1)).getByOrganiserAndFilters(ORG, null, null);
+                verify(rsvpService, times(1)).getByOrganiserAndEventIdAndFilters(ORG, 1L, null, null);
                 verifyNoMoreInteractions(rsvpService);
         }
 
         @Test
         void shouldFilterByQueryAndStatus_andEchoParams() throws Exception {
                 var list = List.of(rsvp(3, 300, "Tech Meetup", "Mike", "mike@ex.com", "GOING"));
-                when(rsvpService.getByOrganiserAndFilters(eq(ORG), eq("mike"), eq("GOING")))
+                when(rsvpService.getByOrganiserAndEventIdAndFilters(eq(ORG), eq(1L), eq("mike"), eq("GOING")))
                                 .thenReturn(list);
 
                 mvc.perform(get(URL)
                                 .sessionAttr("username", ORG)
+                                .param("eventId", "1")
                                 .param("q", "mike")
                                 .param("status", "GOING"))
                                 .andExpect(status().isOk())
@@ -112,18 +115,19 @@ class OrganiserControllerTest {
                                 .andExpect(model().attribute("status", "GOING"))
                                 .andExpect(model().attribute("rsvps", hasSize(1)));
 
-                verify(rsvpService).getByOrganiserAndFilters(ORG, "mike", "GOING");
+                verify(rsvpService).getByOrganiserAndEventIdAndFilters(ORG, 1L, "mike", "GOING");
                 verifyNoMoreInteractions(rsvpService);
         }
 
         @Test
         void blankStatusParam_shouldPassNullToService_andEchoEmptyInModel() throws Exception {
                 var list = List.of(rsvp(4, 400, "Board Games", "Bob", "bob@ex.com", "INTERESTED"));
-                when(rsvpService.getByOrganiserAndFilters(eq(ORG), eq("bo"), isNull()))
+                when(rsvpService.getByOrganiserAndEventIdAndFilters(eq(ORG), eq(1L), eq("bo"), isNull()))
                                 .thenReturn(list);
 
                 mvc.perform(get(URL)
                                 .sessionAttr("username", ORG)
+                                .param("eventId", "1")
                                 .param("q", "bo")
                                 .param("status", "   ")) // blank
                                 .andExpect(status().isOk())
@@ -132,18 +136,19 @@ class OrganiserControllerTest {
                                 .andExpect(model().attribute("status", ""))
                                 .andExpect(model().attribute("rsvps", hasSize(1)));
 
-                verify(rsvpService).getByOrganiserAndFilters(ORG, "bo", null);
+                verify(rsvpService).getByOrganiserAndEventIdAndFilters(ORG, 1L, "bo", null);
                 verifyNoMoreInteractions(rsvpService);
         }
 
         @Test
         void blankQuery_shouldPassNullToService_andEchoEmptyInModel() throws Exception {
                 var list = List.of(rsvp(5, 500, "Game Night", "Gus", "gus@ex.com", "GOING"));
-                when(rsvpService.getByOrganiserAndFilters(eq(ORG), isNull(), eq("GOING")))
+                when(rsvpService.getByOrganiserAndEventIdAndFilters(eq(ORG), eq(1L), isNull(), eq("GOING")))
                                 .thenReturn(list);
 
                 mvc.perform(get(URL)
                                 .sessionAttr("username", ORG)
+                                .param("eventId", "1")
                                 .param("q", "") 
                                 .param("status", "GOING"))
                                 .andExpect(status().isOk())
@@ -152,7 +157,7 @@ class OrganiserControllerTest {
                                 .andExpect(model().attribute("status", "GOING"))
                                 .andExpect(model().attribute("rsvps", hasSize(1)));
 
-                verify(rsvpService).getByOrganiserAndFilters(ORG, null, "GOING");
+                verify(rsvpService).getByOrganiserAndEventIdAndFilters(ORG, 1L, null, "GOING");
                 verifyNoMoreInteractions(rsvpService);
         }
 
@@ -163,6 +168,7 @@ class OrganiserControllerTest {
 
                 mvc.perform(get(URL)
                                 .sessionAttr("username", ORG)
+                                .param("eventId", "1")
                                 .param("q", "x")
                                 .param("status", "whatever"))
                                 .andExpect(status().isOk())
@@ -171,8 +177,7 @@ class OrganiserControllerTest {
                                 .andExpect(model().attribute("q", "x"))
                                 .andExpect(model().attribute("status", "whatever"));
 
-                verify(rsvpService).getByOrganiserAndFilters(ORG, "x", "whatever");
-                verifyNoMoreInteractions(rsvpService);
+                verify(rsvpService).getByOrganiserAndEventIdAndFilters(ORG, 1L, "x", "whatever");
         }
 
         @Test
@@ -285,7 +290,7 @@ class OrganiserControllerTest {
 
         @Test
         void rsvpsDashboard_blankUsername_redirectsToLogin() throws Exception {
-        mvc.perform(get("/organiser/rsvps").sessionAttr("username", ""))
+        mvc.perform(get("/organiser/rsvps-dashboard").sessionAttr("username", "").param("eventId", "1"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/login"));
 

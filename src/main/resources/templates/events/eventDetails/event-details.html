@@ -1,4 +1,4 @@
-<!doctype html>
+<!DOCTYPE html>
 <html
   xmlns:th="http://www.thymeleaf.org"
   xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
@@ -153,14 +153,8 @@
 
         <!-- Give Feedback button - only show to users who have RSVP'd when event date has passed -->
         <button
-          class="btn"
-          type="button"
-          data-bs-toggle="collapse"
-          data-bs-target="#feedbackFormSection"
-          aria-expanded="false"
-          aria-controls="feedbackFormSection"
-          th:if="${hasRsvped and eventHasPassed}"
-        >
+          th:if="${hasRsvped and eventHasPassed and !hasSubmittedFeedback}"
+          data-bs-toggle="collapse" data-bs-target="#feedbackFormSection">
           Give Feedback
         </button>
 
@@ -343,4 +337,3 @@
     </th:block>
   </body>
 </html>
-

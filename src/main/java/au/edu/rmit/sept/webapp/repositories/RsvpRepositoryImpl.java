@@ -253,7 +253,7 @@ public class RsvpRepositoryImpl implements RsvpRepository {
             }
             return rsvp;
         } catch (SQLException e) {
-            throw new RuntimeException("Error updating RSVP with id " + rsvp.getRsvpId(), e);
+            throw new RuntimeException("No RSVP found to update with id " + rsvp.getRsvpId(), e);
         }
     }
 
