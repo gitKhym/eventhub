@@ -6,6 +6,11 @@ import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
 import java.util.Objects;
 
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.HashMap;
+import java.util.Map;
+
 import org.springframework.http.HttpHeaders;
 import java.util.List;
 
@@ -24,6 +29,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import au.edu.rmit.sept.webapp.models.Event;
 import au.edu.rmit.sept.webapp.models.Feedback;
 import au.edu.rmit.sept.webapp.models.Rsvp;
+import au.edu.rmit.sept.webapp.models.RecommendedEvents;
 import au.edu.rmit.sept.webapp.services.EventService;
 import au.edu.rmit.sept.webapp.services.FeedbackService;
 import au.edu.rmit.sept.webapp.services.RsvpService;
@@ -104,7 +110,15 @@ public class EventController {
         }
 
         String userEmail = (String) session.getAttribute("email");
-        boolean hasRsvped = rsvpService.hasUserRsvped(id, userEmail);
+        Rsvp rsvp = rsvpService.getRsvpByEventAndEmail(id, userEmail);
+        model.addAttribute("rsvp", rsvp);
+
+        if (rsvp != null && rsvp.getQrCode() != null) {
+            model.addAttribute("qrCodeBase64", Base64.getEncoder().encodeToString(rsvp.getQrCode()));
+            model.addAttribute("qrCodeLink", "/rsvp/" + rsvp.getRsvpId() + "/check-in");
+        }
+
+        boolean hasRsvped = rsvp != null;
         model.addAttribute("hasRsvped", hasRsvped);
 
         // Success message if feedback was submitted
@@ -388,6 +402,20 @@ public class EventController {
         model.addAttribute("rsvpEvents", rsvpEvents);
 
         return "events/rsvpEvents";
+    }
+
+    @GetMapping("/events/recommended")
+    public String getRecommendedEvents(Model model, HttpSession session) {
+        String username = (String) session.getAttribute("username");
+        if (username == null) {
+            return "redirect:/login";
+        }
+
+        RecommendedEvents recommendedEvents = eventService.getRecommendedEvents(username);
+        model.addAttribute("recommendedEvents", recommendedEvents.getRecommendedEvents());
+        model.addAttribute("categoryCounts", recommendedEvents.getCategoryCounts());
+
+        return "events/recommendedEvents";
     }
 
     @PostMapping("/events/{id}/feedback")

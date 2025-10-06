@@ -282,4 +282,68 @@ public class EventRepositoryImpl implements EventRepository {
         return events;
     }
 
+    @Override
+    public List<Event> findByCreator(String username) {
+        if (username == null || username.trim().isEmpty()) {
+            return new ArrayList<>();
+        }
+
+        String sql = """
+                    SELECT * FROM events
+                    WHERE CREATED_BY = ?
+                    ORDER BY EVENT_DATE ASC
+                """;
+
+        List<Event> events = new ArrayList<>();
+
+        try (Connection connection = dataSource.getConnection();
+                PreparedStatement statement = connection.prepareStatement(sql)) {
+
+            statement.setString(1, username);
+
+            try (ResultSet rs = statement.executeQuery()) {
+                while (rs.next()) {
+                    events.add(mapRow(rs));
+                }
+            }
+
+        } catch (SQLException e) {
+            throw new RuntimeException("Error fetching events for creator: " + username, e);
+        }
+
+        return events;
+    }
+
+    @Override
+    public List<Event> findByCategory(String category) {
+        StringBuilder sql = new StringBuilder("SELECT * FROM events WHERE published = TRUE");
+        List<Object> params = new ArrayList<>();
+
+        if (category != null && !category.isBlank()) {
+            sql.append(" AND LOWER(category) = ?");
+            params.add(category.toLowerCase());
+        }
+
+        sql.append(" ORDER BY event_date ASC");
+
+        try (Connection connection = dataSource.getConnection();
+                PreparedStatement statement = connection.prepareStatement(sql.toString())) {
+
+            for (int i = 0; i < params.size(); i++) {
+                statement.setObject(i + 1, params.get(i));
+            }
+
+            try (ResultSet rs = statement.executeQuery()) {
+                List<Event> events = new ArrayList<>();
+                while (rs.next()) {
+                    events.add(mapRow(rs));
+                }
+                return events;
+            }
+
+        } catch (SQLException e) {
+            throw new RuntimeException("Error searching events", e);
+        }
+    }
+
 }
