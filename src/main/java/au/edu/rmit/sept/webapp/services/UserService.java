@@ -17,4 +17,6 @@ public interface UserService {
     public User createAdmin(String username, String email, String password);
 
     public List<User> getAllUsers();
+    
+    public List<User> getRegularUsers();
 }

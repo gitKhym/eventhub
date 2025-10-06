@@ -31,7 +31,6 @@ public class UserServiceImpl implements UserService {
 
     @Override
     public User save(User user) {
-        // TODO: hash password here before saving
         return users.save(user);
     }
 
@@ -42,7 +41,19 @@ public class UserServiceImpl implements UserService {
 
     @Override
     public List<User> getAllUsers() {
-        return java.util.Collections.emptyList();
+        return users.findAll();
+    }
+
+    @Override
+    public List<User> getRegularUsers() {
+        List<User> all = users.findAll();
+        List<User> regular = new java.util.ArrayList<>();
+        for (User u : all) {
+            if (u.getRole() != au.edu.rmit.sept.webapp.models.Role.ADMIN && u.getRole() != au.edu.rmit.sept.webapp.models.Role.SUPERADMIN) {
+                regular.add(u);
+            }
+        }
+        return regular;
     }
 
     public User createAdmin(String username, String email, String password) {

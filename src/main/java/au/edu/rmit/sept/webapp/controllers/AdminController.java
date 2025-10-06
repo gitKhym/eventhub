@@ -28,8 +28,8 @@ public class AdminController {
             return "redirect:/access-denied";
         }
 
-        model.addAttribute("events", eventService.getAllEvents());
-        model.addAttribute("users", userService.getAllUsers());
+    model.addAttribute("events", eventService.getAllEvents());
+    model.addAttribute("users", userService.getRegularUsers());
         
         return "admin/dashboard";
     }
