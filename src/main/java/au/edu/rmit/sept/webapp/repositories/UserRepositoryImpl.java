@@ -56,13 +56,11 @@ public class UserRepositoryImpl implements UserRepository {
 
     @Override
     public User save(User user) {
-        String sql = "INSERT INTO users (username, email, password, role, banned, banned_at, banned_by, banned_reason) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
-        try (Connection conn = dataSource.getConnection();
-                PreparedStatement stmt = conn.prepareStatement(sql)) {
+        String fullSql = "INSERT INTO users (username, email, password, role, banned, banned_at, banned_by, banned_reason) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
+        try (Connection conn = dataSource.getConnection(); PreparedStatement stmt = conn.prepareStatement(fullSql)) {
             stmt.setString(1, user.getUsername());
             stmt.setString(2, user.getEmail());
             stmt.setString(3, user.getPassword());
-            // Saving a user
             stmt.setString(4, user.getRole().name());
             stmt.setBoolean(5, Boolean.TRUE.equals(user.getBanned()));
             if (user.getBannedAt() != null) {
@@ -75,7 +73,17 @@ public class UserRepositoryImpl implements UserRepository {
             stmt.executeUpdate();
             return user;
         } catch (SQLException e) {
-            throw new RuntimeException("Error saving user", e);
+            String oldSql = "INSERT INTO users (username, email, password, role) VALUES (?, ?, ?, ?)";
+            try (Connection conn = dataSource.getConnection(); PreparedStatement stmt = conn.prepareStatement(oldSql)) {
+                stmt.setString(1, user.getUsername());
+                stmt.setString(2, user.getEmail());
+                stmt.setString(3, user.getPassword());
+                stmt.setString(4, user.getRole().name());
+                stmt.executeUpdate();
+                return user;
+            } catch (SQLException ex) {
+                throw new RuntimeException("Error saving user", ex);
+            }
         }
     }
 
@@ -102,7 +110,6 @@ public class UserRepositoryImpl implements UserRepository {
         user.setPassword(rs.getString("password"));
         // Reading a user
         user.setRole(Role.valueOf(rs.getString("role")));
-        // Map banned fields if present
         try {
             user.setBanned(rs.getBoolean("banned"));
             java.sql.Timestamp ts = rs.getTimestamp("banned_at");
@@ -110,15 +117,14 @@ public class UserRepositoryImpl implements UserRepository {
             user.setBannedBy(rs.getString("banned_by"));
             user.setBannedReason(rs.getString("banned_reason"));
         } catch (SQLException ignore) {
-            // columns might not exist in older schema; ignore
         }
         return user;
     }
 
     @Override
     public User update(User user) {
-        String sql = "UPDATE users SET email = ?, password = ?, role = ?, banned = ?, banned_at = ?, banned_by = ?, banned_reason = ? WHERE username = ?";
-        try (Connection conn = dataSource.getConnection(); PreparedStatement stmt = conn.prepareStatement(sql)) {
+        String fullSql = "UPDATE users SET email = ?, password = ?, role = ?, banned = ?, banned_at = ?, banned_by = ?, banned_reason = ? WHERE username = ?";
+        try (Connection conn = dataSource.getConnection(); PreparedStatement stmt = conn.prepareStatement(fullSql)) {
             stmt.setString(1, user.getEmail());
             stmt.setString(2, user.getPassword());
             stmt.setString(3, user.getRole().name());
@@ -130,7 +136,17 @@ public class UserRepositoryImpl implements UserRepository {
             stmt.executeUpdate();
             return user;
         } catch (SQLException e) {
-            throw new RuntimeException("Error updating user", e);
+            String oldSql = "UPDATE users SET email = ?, password = ?, role = ? WHERE username = ?";
+            try (Connection conn = dataSource.getConnection(); PreparedStatement stmt = conn.prepareStatement(oldSql)) {
+                stmt.setString(1, user.getEmail());
+                stmt.setString(2, user.getPassword());
+                stmt.setString(3, user.getRole().name());
+                stmt.setString(4, user.getUsername());
+                stmt.executeUpdate();
+                return user;
+            } catch (SQLException ex) {
+                throw new RuntimeException("Error updating user", ex);
+            }
         }
     }
 

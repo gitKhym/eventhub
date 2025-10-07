@@ -77,12 +77,12 @@ public class AuthController {
 
     @PostMapping("/login")
     public String handleLogin(
-            @RequestParam String email,    // ✅ Uses email (unique)
+            @RequestParam String email,   
             @RequestParam String password,
             Model model,
             HttpSession session) {
 
-    User user = userService.findByEmail(email);  // ✅ Finds by email
+    User user = userService.findByEmail(email);  
     if (user == null || !safeEquals(user.getPassword(), password)) {
         model.addAttribute("loginError", "Invalid email or password.");
         return "login/login";
@@ -98,7 +98,6 @@ public class AuthController {
     session.setAttribute("email", user.getEmail());
     session.setAttribute("role", user.getRole().name());
 
-    // ✅ Role-based redirects already implemented
     switch (user.getRole()) {
         case SUPERADMIN:
             return "redirect:/superadmin/dashboard";
