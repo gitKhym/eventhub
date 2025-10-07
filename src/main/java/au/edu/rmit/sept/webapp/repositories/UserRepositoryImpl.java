@@ -56,7 +56,7 @@ public class UserRepositoryImpl implements UserRepository {
 
     @Override
     public User save(User user) {
-        String sql = "INSERT INTO users (username, email, password, role) VALUES (?, ?, ?, ?)";
+        String sql = "INSERT INTO users (username, email, password, role, banned, banned_at, banned_by, banned_reason) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
         try (Connection conn = dataSource.getConnection();
                 PreparedStatement stmt = conn.prepareStatement(sql)) {
             stmt.setString(1, user.getUsername());
@@ -64,6 +64,14 @@ public class UserRepositoryImpl implements UserRepository {
             stmt.setString(3, user.getPassword());
             // Saving a user
             stmt.setString(4, user.getRole().name());
+            stmt.setBoolean(5, Boolean.TRUE.equals(user.getBanned()));
+            if (user.getBannedAt() != null) {
+                stmt.setTimestamp(6, java.sql.Timestamp.valueOf(user.getBannedAt()));
+            } else {
+                stmt.setTimestamp(6, null);
+            }
+            stmt.setString(7, user.getBannedBy());
+            stmt.setString(8, user.getBannedReason());
             stmt.executeUpdate();
             return user;
         } catch (SQLException e) {
@@ -94,7 +102,50 @@ public class UserRepositoryImpl implements UserRepository {
         user.setPassword(rs.getString("password"));
         // Reading a user
         user.setRole(Role.valueOf(rs.getString("role")));
+        // Map banned fields if present
+        try {
+            user.setBanned(rs.getBoolean("banned"));
+            java.sql.Timestamp ts = rs.getTimestamp("banned_at");
+            if (ts != null) user.setBannedAt(ts.toLocalDateTime());
+            user.setBannedBy(rs.getString("banned_by"));
+            user.setBannedReason(rs.getString("banned_reason"));
+        } catch (SQLException ignore) {
+            // columns might not exist in older schema; ignore
+        }
         return user;
+    }
+
+    @Override
+    public User update(User user) {
+        String sql = "UPDATE users SET email = ?, password = ?, role = ?, banned = ?, banned_at = ?, banned_by = ?, banned_reason = ? WHERE username = ?";
+        try (Connection conn = dataSource.getConnection(); PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setString(1, user.getEmail());
+            stmt.setString(2, user.getPassword());
+            stmt.setString(3, user.getRole().name());
+            stmt.setBoolean(4, Boolean.TRUE.equals(user.getBanned()));
+            if (user.getBannedAt() != null) stmt.setTimestamp(5, java.sql.Timestamp.valueOf(user.getBannedAt())); else stmt.setTimestamp(5, null);
+            stmt.setString(6, user.getBannedBy());
+            stmt.setString(7, user.getBannedReason());
+            stmt.setString(8, user.getUsername());
+            stmt.executeUpdate();
+            return user;
+        } catch (SQLException e) {
+            throw new RuntimeException("Error updating user", e);
+        }
+    }
+
+    @Override
+    public List<User> findBannedUsers() {
+        List<User> users = new ArrayList<>();
+        String sql = "SELECT * FROM users WHERE banned = TRUE";
+        try (Connection conn = dataSource.getConnection(); PreparedStatement stmt = conn.prepareStatement(sql); ResultSet rs = stmt.executeQuery()) {
+            while (rs.next()) {
+                users.add(mapResultSetToUser(rs));
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException("Error finding banned users", e);
+        }
+        return users;
     }
 
     @Override

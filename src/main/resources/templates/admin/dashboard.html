@@ -59,6 +59,21 @@
                                 <td th:text="${iterStat.index + 1}"></td>
                                 <td th:text="${user.username}"></td>
                                 <td th:text="${user.email}"></td>
+                                <td>
+                                    <span th:if="${user.banned}" class="badge bg-danger">Banned</span>
+                                    <span th:unless="${user.banned}" class="badge bg-success">Active</span>
+                                </td>
+                                <td>
+                                    <form th:action="@{/admin/ban}" method="post" th:if="${!user.banned}" style="display:inline-block;">
+                                        <input type="hidden" name="username" th:value="${user.username}" />
+                                        <input type="hidden" name="reason" value="Banned by admin" />
+                                        <button class="btn btn-sm btn-danger">Ban</button>
+                                    </form>
+                                    <form th:action="@{/admin/unban}" method="post" th:if="${user.banned}" style="display:inline-block;">
+                                        <input type="hidden" name="username" th:value="${user.username}" />
+                                        <button class="btn btn-sm btn-success">Unban</button>
+                                    </form>
+                                </td>
                             </tr>
                         </tbody>
                     </table>

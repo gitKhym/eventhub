@@ -61,4 +61,33 @@ public class UserServiceImpl implements UserService {
         return users.save(admin);
     }
 
+    @Override
+    public void banUser(String username, String adminUsername, String reason) {
+        User u = users.findByUsername(username);
+        if (u == null) throw new IllegalArgumentException("User not found");
+        if (Boolean.TRUE.equals(u.getBanned())) return;
+        u.setBanned(true);
+        u.setBannedAt(java.time.LocalDateTime.now());
+        u.setBannedBy(adminUsername);
+        u.setBannedReason(reason);
+        users.update(u);
+    }
+
+    @Override
+    public void unbanUser(String username, String adminUsername) {
+        User u = users.findByUsername(username);
+        if (u == null) throw new IllegalArgumentException("User not found");
+        if (!Boolean.TRUE.equals(u.getBanned())) return;
+        u.setBanned(false);
+        u.setBannedAt(null);
+        u.setBannedBy(adminUsername);
+        u.setBannedReason(null);
+        users.update(u);
+    }
+
+    @Override
+    public List<User> findBannedUsers() {
+        return users.findBannedUsers();
+    }
+
 }

@@ -36,14 +36,29 @@
                 <tr>
                     <th>Username</th>
                     <th>Email</th>
-                    <th>Password</th>
+                    <th>Status</th>
+                    <th>Actions</th>
                 </tr>
             </thead>
             <tbody>
                 <tr th:each="admin : ${admins}">
                     <td th:text="${admin.username}">username</td>
                     <td th:text="${admin.email}">email</td>
-                    <td th:text="${admin.password}">password</td>
+                    <td>
+                        <span th:if="${admin.banned}" class="badge bg-danger">Banned</span>
+                        <span th:unless="${admin.banned}" class="badge bg-success">Active</span>
+                    </td>
+                    <td>
+                        <form th:action="@{/admin/ban}" method="post" th:if="${!admin.banned}" style="display:inline-block;">
+                            <input type="hidden" name="username" th:value="${admin.username}" />
+                            <input type="hidden" name="reason" value="Banned by superadmin" />
+                            <button class="btn btn-sm btn-danger">Ban</button>
+                        </form>
+                        <form th:action="@{/admin/unban}" method="post" th:if="${admin.banned}" style="display:inline-block;">
+                            <input type="hidden" name="username" th:value="${admin.username}" />
+                            <button class="btn btn-sm btn-success">Unban</button>
+                        </form>
+                    </td>
                 </tr>
             </tbody>
         </table>

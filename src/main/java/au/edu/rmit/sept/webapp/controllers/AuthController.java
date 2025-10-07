@@ -39,7 +39,7 @@ public class AuthController {
         if (!isValidPassword(password)) {
             model.addAttribute("registrationError",
                     "Password must be at least 8 characters, contain a number, both lower and uppercase letters, and a special character.");
-            return "register/register"; // 200 with error (matches your tests style)
+            return "register/register";
         }
 
         // Uniqueness checks
@@ -88,6 +88,12 @@ public class AuthController {
         return "login/login";
     }
 
+    // Deny login for banned users
+    if (Boolean.TRUE.equals(user.getBanned())) {
+        model.addAttribute("loginError", "Your account has been banned. Contact support for more information.");
+        return "login/login";
+    }
+
     session.setAttribute("username", user.getUsername());
     session.setAttribute("email", user.getEmail());
     session.setAttribute("role", user.getRole().name());
@@ -97,7 +103,7 @@ public class AuthController {
         case SUPERADMIN:
             return "redirect:/superadmin/dashboard";
         case ADMIN:
-            return "redirect:/admin/dashboard";  // This will redirect admin users
+            return "redirect:/admin/dashboard";
         default:
             return "redirect:/";
     }
@@ -123,7 +129,6 @@ public class AuthController {
     private boolean safeEquals(String a, String b) {
         if (a == null || b == null)
             return false;
-        // constant-time-ish compare to avoid short-circuit timing (simple version)
         if (a.length() != b.length())
             return false;
         int r = 0;

@@ -19,4 +19,10 @@ public interface UserService {
     public List<User> getAllUsers();
     
     public List<User> getRegularUsers();
+
+    public void banUser(String username, String adminUsername, String reason);
+
+    public void unbanUser(String username, String adminUsername);
+
+    public List<User> findBannedUsers();
 }
