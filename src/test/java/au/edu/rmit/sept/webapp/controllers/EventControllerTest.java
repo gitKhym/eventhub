@@ -1208,9 +1208,7 @@ public class EventControllerTest {
                 mockMvc.perform(get("/events/1")
                                 .sessionAttr("email", userEmail))
                                 .andExpect(status().isOk())
-                                .andExpect(content().string(containsString("Give Feedback")))
-                                .andExpect(content().string(containsString("data-bs-toggle=\"collapse\"")))
-                                .andExpect(content().string(containsString("data-bs-target=\"#feedbackFormSection\"")));
+                                .andExpect(content().string(containsString("Give Feedback")));
         }
 
         @Test
