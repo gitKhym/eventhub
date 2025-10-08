@@ -1,10 +1,16 @@
 package au.edu.rmit.sept.webapp.controllers;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Objects;
+import java.util.UUID;
 
 import org.springframework.http.HttpHeaders;
 import java.util.List;
@@ -20,10 +26,14 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import au.edu.rmit.sept.webapp.models.Event;
+import au.edu.rmit.sept.webapp.models.EventImage;
 import au.edu.rmit.sept.webapp.models.Feedback;
 import au.edu.rmit.sept.webapp.models.Rsvp;
+import au.edu.rmit.sept.webapp.services.EventImageService;
 import au.edu.rmit.sept.webapp.services.EventService;
 import au.edu.rmit.sept.webapp.services.FeedbackService;
 import au.edu.rmit.sept.webapp.services.RsvpService;
@@ -36,12 +46,31 @@ public class EventController {
     private final EventService eventService;
     private final RsvpService rsvpService;
     private final FeedbackService feedbackService;
+    private final EventImageService eventImageService;
+
 
     @Autowired
-    public EventController(EventService service, RsvpService rsvpService, FeedbackService feedbackService) {
+    public EventController(EventService service, RsvpService rsvpService, FeedbackService feedbackService,
+            EventImageService eventImageService) {
         this.eventService = service;
         this.rsvpService = rsvpService;
         this.feedbackService = feedbackService;
+        this.eventImageService = eventImageService;
+    }
+
+    public EventController(EventService eventService,
+            RsvpService rsvpService,
+            FeedbackService feedbackService) {
+        this(eventService, rsvpService, feedbackService, new EventImageService() {
+            @Override
+            public void saveAll(java.util.List<au.edu.rmit.sept.webapp.models.EventImage> images) {
+                 }
+
+            @Override
+            public java.util.List<au.edu.rmit.sept.webapp.models.EventImage> getByEvent(Long eventId) {
+                return java.util.Collections.emptyList();
+            }
+        });
     }
 
     @GetMapping("/events")
@@ -525,4 +554,68 @@ public class EventController {
         return quote ? "\"" + v + "\"" : v;
 
     }
+
+private boolean isOrganiser(HttpSession session, Event event) {
+    String username = (String) session.getAttribute("username");
+    return username != null && username.equals(event.getCreatedBy());
+}
+
+@PostMapping("/events/{id}/images")
+public String uploadEventImages(@PathVariable Long id,
+                                @RequestParam("files") List<MultipartFile> files,
+                                HttpSession session,
+                                RedirectAttributes ra) throws Exception {
+    String username = (String) session.getAttribute("username");
+    if (username == null) return "redirect:/login";
+
+    Event event = eventService.getEventById(id);
+    if (event == null) return "redirect:/events?error=notfound";
+
+    if (!isOrganiser(session, event)) {
+        return "redirect:/events/" + id + "?error=unauthorized";
+    }
+
+    if (event.getDate().isAfter(LocalDateTime.now())) {
+        return "redirect:/events/" + id + "?error=not_past";
+    }
+
+    Path root = Paths.get(System.getProperty("user.dir")).resolve("uploads").resolve("events").resolve(String.valueOf(id));
+    Files.createDirectories(root);
+
+    List<EventImage> toSave = new ArrayList<>();
+    for (MultipartFile file : files) {
+        if (file.isEmpty()) continue;
+        String original = Path.of(file.getOriginalFilename()).getFileName().toString();
+        String safeName = UUID.randomUUID() + "_" + original.replaceAll("[\\s]+", "_");
+        Path target = root.resolve(safeName);
+        Files.copy(file.getInputStream(), target, StandardCopyOption.REPLACE_EXISTING);
+
+        EventImage img = new EventImage();
+        img.setEventId(id);
+        img.setFileName(original);
+        img.setFilePath("/uploads/events/" + id + "/" + safeName);
+        img.setUploadedBy(username);
+        img.setUploadedAt(LocalDateTime.now());
+        toSave.add(img);
+    }
+    if (!toSave.isEmpty()) {
+        eventImageService.saveAll(toSave);
+        ra.addFlashAttribute("successMessage", "Successfully uploaded images");
+        return "redirect:/events/" + id + "?imagesUploaded=true";
+    } else {
+        return "redirect:/events/" + id + "?error=no_files";
+    }
+}
+
+@GetMapping("/events/{id}/gallery")
+public String eventGallery(@PathVariable Long id, Model model) {
+    Event event = eventService.getEventById(id);
+    if (event == null)
+        return "redirect:/events?error=notfound";
+
+    model.addAttribute("event", event);
+    model.addAttribute("images", eventImageService.getByEvent(id));
+    return "events/eventGallery/eventGallery"; 
+}
+
 }
