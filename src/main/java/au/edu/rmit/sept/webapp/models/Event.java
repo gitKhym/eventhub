@@ -1,6 +1,7 @@
 package au.edu.rmit.sept.webapp.models;
 
 import java.time.LocalDateTime;
+import java.math.BigDecimal;
 
 public class Event {
     private Long eventId;
@@ -12,6 +13,8 @@ public class Event {
     private LocalDateTime date;
     private Boolean published = false;
     private String createdBy;
+    private boolean restricted;
+    private BigDecimal cost;
 
     public Event() {
     }
@@ -59,6 +62,14 @@ public class Event {
         return createdBy;
     }
 
+    public boolean isRestricted() {
+        return restricted;
+    }
+
+    public BigDecimal getCost() {
+        return cost;
+    }
+
     // Setters
     public void setId(Long id) {
         this.eventId = id;
@@ -94,5 +105,13 @@ public class Event {
 
     public void setCreatedBy(String createdBy) {
         this.createdBy = createdBy;
+    }
+
+    public void setRestricted(boolean restricted) {
+        this.restricted = restricted;
+    }
+
+    public void setCost(BigDecimal cost) {
+        this.cost = cost;
     }
 }

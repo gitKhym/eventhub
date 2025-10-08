@@ -3,6 +3,7 @@ package au.edu.rmit.sept.webapp.repositories;
 import au.edu.rmit.sept.webapp.models.Event;
 
 import org.springframework.stereotype.Repository;
+import java.math.BigDecimal;
 
 import javax.sql.DataSource;
 import java.sql.*;
@@ -63,8 +64,8 @@ public class EventRepositoryImpl implements EventRepository {
     public Event saveEvent(Event event) {
         String sql = """
                 INSERT INTO events
-                (title, event_description, club, category, event_location, event_date, published, created_by)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                (title, event_description, club, category, event_location, event_date, published, created_by, is_restricted, cost)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """;
 
         try (Connection connection = dataSource.getConnection();
@@ -78,6 +79,8 @@ public class EventRepositoryImpl implements EventRepository {
             statement.setTimestamp(6, Timestamp.valueOf(event.getDate()));
             statement.setBoolean(7, Boolean.TRUE.equals(event.getPublished()));
             statement.setString(8, event.getCreatedBy());
+            statement.setBoolean(9, event.isRestricted());
+            statement.setBigDecimal(10, event.getCost());
 
             int rowsInserted = statement.executeUpdate();
             if (rowsInserted == 0) {
@@ -153,6 +156,14 @@ public class EventRepositoryImpl implements EventRepository {
         event.setDate(rs.getTimestamp("event_date").toLocalDateTime());
         event.setPublished(rs.getBoolean("published"));
         event.setCreatedBy(rs.getString("created_by"));
+        event.setRestricted(rs.getBoolean("is_restricted"));
+        
+        BigDecimal cost = rs.getBigDecimal("cost");
+        if (rs.wasNull()) {
+            cost = BigDecimal.ZERO;
+        }
+        event.setCost(cost);
+        
         return event;
     }
 
@@ -166,7 +177,9 @@ public class EventRepositoryImpl implements EventRepository {
                     category = ?,
                     event_location = ?,
                     event_date = ?,
-                    published = ?
+                    published = ?,
+                    is_restricted = ?,
+                    cost = ?
                 WHERE event_id = ?
                 """;
 
@@ -180,7 +193,9 @@ public class EventRepositoryImpl implements EventRepository {
             statement.setString(5, event.getLocation());
             statement.setTimestamp(6, Timestamp.valueOf(event.getDate()));
             statement.setBoolean(7, Boolean.TRUE.equals(event.getPublished()));
-            statement.setLong(8, event.getId());
+            statement.setBoolean(8, event.isRestricted());
+            statement.setBigDecimal(9, event.getCost());
+            statement.setLong(10, event.getId());
 
             int rowsUpdated = statement.executeUpdate();
             if (rowsUpdated == 0) {
