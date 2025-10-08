@@ -5,6 +5,10 @@ public class User {
     private String email;
     private String password;
     private Role role;
+    private Boolean banned = false;
+    private java.time.LocalDateTime bannedAt;
+    private String bannedBy;
+    private String bannedReason;
 
     public User() {}
 
@@ -26,4 +30,16 @@ public class User {
 
     public Role getRole()         { return role; }
     public void setRole(Role role) { this.role = role; }
+
+    public Boolean getBanned() { return banned; }
+    public void setBanned(Boolean banned) { this.banned = banned; }
+
+    public java.time.LocalDateTime getBannedAt() { return bannedAt; }
+    public void setBannedAt(java.time.LocalDateTime bannedAt) { this.bannedAt = bannedAt; }
+
+    public String getBannedBy() { return bannedBy; }
+    public void setBannedBy(String bannedBy) { this.bannedBy = bannedBy; }
+
+    public String getBannedReason() { return bannedReason; }
+    public void setBannedReason(String bannedReason) { this.bannedReason = bannedReason; }
 }

@@ -15,4 +15,8 @@ public interface UserRepository {
     List<User> findAll();
 
     List<User> findByRole(Role role);
+
+    User update(User user);
+
+    List<User> findBannedUsers();
 }
