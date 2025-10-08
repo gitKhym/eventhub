@@ -115,6 +115,39 @@
         Edit
       </button>
 
+      <!-- Upload Images (only organiser & after event) -->
+      <form th:if="${session.username != null and session.username == event.createdBy and eventHasPassed}"
+        th:action="@{'/events/' + ${event.id} + '/images'}" method="post" enctype="multipart/form-data"
+        class="d-flex align-items-center gap-2" id="imageUploadForm">
+        <input id="eventImagesInput" type="file" name="files" accept="image/*" multiple hidden>
+        <button type="button" class="btn" onclick="document.getElementById('eventImagesInput').click()">
+          Upload Images
+        </button>
+      </form>
+
+      
+      
+      <script>
+        // Auto-submit when files are chosen
+        document.addEventListener('DOMContentLoaded', function () {
+          const input = document.getElementById('eventImagesInput');
+          const form = document.getElementById('imageUploadForm');
+          if (input && form) {
+            input.addEventListener('change', function () {
+              if (input.files && input.files.length > 0) form.submit();
+            });
+          }
+        });
+      </script>
+
+      <!-- View Gallery (visible to everyone; page exists even if empty) -->
+      <a class="btn" th:href="@{'/events/' + ${event.id} + '/gallery'}">
+        View Gallery
+      </a>
+
+
+
+
       <!-- Give Feedback button - only show to users who have RSVP'd when event date has passed -->
       <button 
         class="btn" 
