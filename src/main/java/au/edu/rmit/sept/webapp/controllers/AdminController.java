@@ -84,7 +84,7 @@ public class AdminController {
         } catch (Exception e) {
             redirectAttributes.addFlashAttribute("error", "Failed to unban user: " + e.getMessage());
         }
-        return "redirect:/admin/users";
+        return "redirect:/admin/manage-users";
     }
 
     @GetMapping("/manage-events")
