@@ -34,6 +34,7 @@ import au.edu.rmit.sept.webapp.models.Rsvp;
 import au.edu.rmit.sept.webapp.services.EventService;
 import au.edu.rmit.sept.webapp.services.FeedbackService;
 import au.edu.rmit.sept.webapp.services.RsvpService;
+import au.edu.rmit.sept.webapp.services.EventImageService;
 import au.edu.rmit.sept.webapp.services.TicketService;
 
 import org.springframework.ui.ExtendedModelMap;
@@ -57,6 +58,9 @@ public class EventControllerTest {
 
         @MockBean
         private FeedbackService feedbackService;
+
+        @MockBean
+        private EventImageService eventImageService;
 
         @MockBean
         private TicketService ticketService;
@@ -425,7 +429,7 @@ public class EventControllerTest {
 
         @Test
         void constructor_shouldInjectDependencies() {
-                EventController controller = new EventController(eventService, rsvpService, feedbackService, ticketService);
+                EventController controller = new EventController(eventService, rsvpService, feedbackService, eventImageService, ticketService);
                 // Controller is created successfully if no exceptions thrown
                 assertNotNull(controller);
         }

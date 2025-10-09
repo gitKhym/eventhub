@@ -68,21 +68,6 @@ public class EventController {
         this.rsvpService = rsvpService;
         this.feedbackService = feedbackService;
         this.eventImageService = eventImageService;
-    }
-
-    public EventController(EventService eventService,
-            RsvpService rsvpService,
-            FeedbackService feedbackService) {
-        this(eventService, rsvpService, feedbackService, new EventImageService() {
-            @Override
-            public void saveAll(java.util.List<au.edu.rmit.sept.webapp.models.EventImage> images) {
-                 }
-
-            @Override
-            public java.util.List<au.edu.rmit.sept.webapp.models.EventImage> getByEvent(Long eventId) {
-                return java.util.Collections.emptyList();
-            }
-        });
         this.ticketService = ticketService;
     }
 
