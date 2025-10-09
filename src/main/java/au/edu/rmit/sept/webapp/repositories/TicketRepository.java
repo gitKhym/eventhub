@@ -10,4 +10,5 @@ public interface TicketRepository {
     List<Ticket> findByUsername(String username);
     List<Ticket> findByEventId(Long eventId);
     void markAsAttended(Long ticketId);
+    List<Ticket> findByEventIdAndUsername(Long eventId, String username);
 }
