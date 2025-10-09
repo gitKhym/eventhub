@@ -24,7 +24,8 @@ public class EventServiceImpl implements EventService {
     private final UserRepository userRepository;
 
     @Autowired
-    public EventServiceImpl(EventRepository eventRepository, RsvpRepository rsvpRepository, UserRepository userRepository) {
+    public EventServiceImpl(EventRepository eventRepository, RsvpRepository rsvpRepository,
+            UserRepository userRepository) {
         this.eventRepository = eventRepository;
         this.rsvpRepository = rsvpRepository;
         this.userRepository = userRepository;
@@ -97,5 +98,10 @@ public class EventServiceImpl implements EventService {
         }
 
         return new RecommendedEvents(recommendedEvents, categoryCounts);
+    }
+
+    @Override
+    public boolean deleteEventAsAdmin(Long id, String adminUsername, String reason) {
+        return eventRepository.deleteEventAsAdmin(id, adminUsername, reason);
     }
 }
