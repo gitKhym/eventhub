@@ -379,8 +379,7 @@ public class EventRepositoryImpl implements EventRepository {
                 UPDATE events
                 SET deleted = TRUE,
                     deleted_by = ?,
-                    deletion_reason = ?,
-                    published = FALSE
+                    deletion_reason = ?
                 WHERE event_id = ?
                 """;
 
@@ -396,6 +395,24 @@ public class EventRepositoryImpl implements EventRepository {
 
         } catch (SQLException e) {
             throw new RuntimeException("Error marking event " + id + " as deleted by admin " + adminUsername, e);
+        }
+    }
+
+    @Override
+    public List<Event> findAllIncludingAdminDeleted() {
+        String sql = "SELECT * FROM events WHERE published = true ORDER BY event_date ASC";
+        try (Connection connection = dataSource.getConnection();
+                PreparedStatement statement = connection.prepareStatement(sql);
+                ResultSet rs = statement.executeQuery()) {
+
+            List<Event> events = new ArrayList<>();
+            while (rs.next()) {
+                events.add(mapRow(rs));
+            }
+            return events;
+
+        } catch (SQLException e) {
+            throw new RuntimeException("Error fetching all events", e);
         }
     }
 

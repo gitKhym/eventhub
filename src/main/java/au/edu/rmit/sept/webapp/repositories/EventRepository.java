@@ -25,4 +25,6 @@ public interface EventRepository {
 
     public boolean deleteEventAsAdmin(Long id, String adminUsername, String reason);
 
+    public List<Event> findAllIncludingAdminDeleted();
+
 }
