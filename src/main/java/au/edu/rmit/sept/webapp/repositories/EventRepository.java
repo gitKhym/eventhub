@@ -23,4 +23,6 @@ public interface EventRepository {
 
     public List<Event> findByCategory(String category);
 
+    public boolean deleteEventAsAdmin(Long id, String adminUsername, String reason);
+
 }
