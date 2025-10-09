@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+    layout:decorate="~{layout}">
+
+<head>
+    <title>Manage Events</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+</head>
+
+<body>
+    <main layout:fragment="content">
+        <div class="justify-content-between align-items-center mb-3">
+            <div th:replace="fragments/global/back-button :: back-button"></div>
+            <h2 class="fw-bold">Manage Events</h2>
+            <p>See and manage all events that are published.</p>
+            <p>You can delete any event you find inappropriate or flagged.</p>
+        </div>
+
+<!-- Event Management Section -->
+        <div id="eventManagement" class="mt-5">
+          <h2 class="h4 mb-3">Event Management</h2>
+          <div class="card shadow-sm">
+            <div class="card-body">
+              <div class="table-responsive">
+                <table class="table table-hover">
+                  <thead>
+                    <tr>
+                      <th>Event ID</th>
+                      <th>Name</th>
+                      <th>Date</th>
+                      <th>Location</th>
+                      <th>Created By</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr th:each="event : ${events}">
+                      <td th:text="${event.id}">1</td>
+                      <td th:text="${event.title}">Event Name</td>
+                      <td th:text="${#temporals.format(event.date, 'yyyy-MM-dd HH:mm')}">Date</td>
+                      <td th:text="${event.location}">Location</td>
+                      <td th:text="${event.createdBy}">Organiser</td>
+                    </tr>
+                    <tr th:if="${#lists.isEmpty(events)}">
+                      <td colspan="5" class="text-center text-muted">No events found</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+    </main>
+</body>
+
+</html>
