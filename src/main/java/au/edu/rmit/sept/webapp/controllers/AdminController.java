@@ -94,8 +94,31 @@ public class AdminController {
             return "redirect:/access-denied";
         }
 
-        model.addAttribute("events", eventService.getAllEvents());
+        model.addAttribute("events", eventService.getAllEventsIncludingAdminDeleted());
 
         return "admin/manage-events";
     }
+
+    @PostMapping("/delete")
+    public String deleteEvent(@RequestParam Long eventId,
+            @RequestParam(required = false) String reason,
+            HttpSession session,
+            RedirectAttributes redirectAttributes) {
+        String role = (String) session.getAttribute("role");
+        if (!"ADMIN".equals(role) && !"SUPERADMIN".equals(role)) {
+            return "redirect:/access-denied";
+        }
+
+        String adminUsername = (String) session.getAttribute("username");
+
+        try {
+            eventService.deleteEventAsAdmin(eventId, adminUsername, reason);
+            redirectAttributes.addFlashAttribute("success", "Event deleted successfully.");
+        } catch (Exception e) {
+            redirectAttributes.addFlashAttribute("error", "Failed to delete event: " + e.getMessage());
+        }
+
+        return "redirect:/admin/manage-events";
+    }
+
 }
