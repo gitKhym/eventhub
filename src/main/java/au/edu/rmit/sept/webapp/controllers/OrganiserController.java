@@ -122,6 +122,7 @@ public class OrganiserController {
         if (organiser == null || organiser.isBlank()) {
             return "redirect:/login";
         }
+        model.addAttribute("events", eventService.getEventsByCreator(organiser)); // this bit
         return "organiser/event-list";
     }
 }
