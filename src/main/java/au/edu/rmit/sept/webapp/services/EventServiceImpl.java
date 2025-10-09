@@ -104,4 +104,9 @@ public class EventServiceImpl implements EventService {
     public boolean deleteEventAsAdmin(Long id, String adminUsername, String reason) {
         return eventRepository.deleteEventAsAdmin(id, adminUsername, reason);
     }
+
+    @Override
+    public List<Event> getAllEventsIncludingAdminDeleted() {
+        return eventRepository.findAllIncludingAdminDeleted();
+    }
 }
