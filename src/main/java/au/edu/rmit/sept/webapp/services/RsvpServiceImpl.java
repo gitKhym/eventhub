@@ -1,5 +1,6 @@
 package au.edu.rmit.sept.webapp.services;
 
+import au.edu.rmit.sept.webapp.models.AttendeeRow;
 import au.edu.rmit.sept.webapp.models.Event;
 import au.edu.rmit.sept.webapp.models.Rsvp;
 import au.edu.rmit.sept.webapp.repositories.RsvpRepository;
@@ -8,6 +9,7 @@ import com.google.zxing.WriterException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import au.edu.rmit.sept.webapp.repositories.TicketRepository;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -23,10 +25,12 @@ public class RsvpServiceImpl implements RsvpService {
 
     @Value("${app.qr.secret:CHANGE_ME}")
     private String qrSecret;
+    private final TicketRepository ticketRepository; 
 
     @Autowired
-    public RsvpServiceImpl(RsvpRepository rsvpRepository) {
+    public RsvpServiceImpl(RsvpRepository rsvpRepository, TicketRepository ticketRepository) {
         this.rsvpRepository = rsvpRepository;
+        this.ticketRepository = ticketRepository; 
     }
 
     @Override
@@ -218,5 +222,37 @@ public class RsvpServiceImpl implements RsvpService {
     public void markAttended(Long eventId, String attendeeEmail) {
         rsvpRepository.updateAttended(eventId, attendeeEmail, true);
     }
+
+    @Override
+public List<AttendeeRow> getAttendeeRowsForEvent(
+        String organiserUsername, Long eventId, String q, String status, Boolean onlyCheckedIn) {
+
+    List<Rsvp> rsvps = rsvpRepository.findByOrganiserAndEventIdAndFilters(organiserUsername, eventId, q, status);
+
+    List<AttendeeRow> rows = new java.util.ArrayList<>();
+
+    for (Rsvp r : rsvps) {
+        int total = ticketRepository.countByEventAndUsername(eventId, r.getAttendeeEmail());
+        int checked = ticketRepository.countAttendedByEventAndUsername(eventId, r.getAttendeeEmail());
+
+        if (Boolean.TRUE.equals(onlyCheckedIn) && checked == 0 && !r.isAttended()) {
+            continue;
+        }
+
+        rows.add(new AttendeeRow(
+                r.getRsvpId(),
+                r.getEventId(),
+                r.getEventTitle(),
+                r.getAttendeeName(),
+                r.getAttendeeEmail(),
+                r.getRsvpStatus(),
+                r.getRsvpAt(),
+                r.isAttended(),
+                total,
+                checked
+        ));
+    }
+    return rows;
+}
 
 }
