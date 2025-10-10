@@ -122,11 +122,13 @@
       </a>
 
 
-      <!-- Give Feedback button - only show to users who have RSVP'd when event date has passed -->
-      <button th:if="${hasRsvped and eventHasPassed and !hasSubmittedFeedback}" data-bs-toggle="collapse"
-        data-bs-target="#feedbackFormSection">
-        Give Feedback
-      </button>
+        <!-- Give Feedback button - only show to users who have RSVP'd when event date has passed -->
+        <button
+        class="btn"
+          th:if="${hasRsvped and eventHasPassed and !hasSubmittedFeedback}"
+          data-bs-toggle="collapse" data-bs-target="#feedbackFormSection">
+          Give Feedback
+        </button>
 
       <!-- Share Event button -->
       <button class="btn" data-bs-toggle="modal" data-bs-target="#shareModal">

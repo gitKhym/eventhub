@@ -5,6 +5,8 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.sql.Connection;
@@ -708,6 +710,293 @@ public class EventRepositoryImplTest {
 
                 assertEquals("Error searching events", exception.getMessage());
                 assertTrue(exception.getCause() instanceof SQLException);
+        }
+
+        // Acceptance Criteria: Admin should be able to mark event as deleted with
+        // reason
+        @Test
+        void deleteEventAsAdmin_shouldMarkEventAsDeleted_whenSuccessful() throws Exception {
+                // Create admin user first
+                try (Connection conn = dataSource.getConnection();
+                                PreparedStatement stmt = conn.prepareStatement(
+                                                "INSERT INTO users (username, email, password, role) VALUES (?, ?, ?, ?)")) {
+                        stmt.setString(1, "admin");
+                        stmt.setString(2, "admin@example.com");
+                        stmt.setString(3, "adminpass");
+                        stmt.setString(4, "ADMIN");
+                        stmt.executeUpdate();
+                }
+
+                Event event = createTestEvent("Event to Admin Delete", "Description",
+                                "Test Club", "Academic", "Test Location",
+                                LocalDateTime.now().plusDays(5), true, "user1");
+                Event saved = eventRepository.saveEvent(event);
+
+                boolean result = eventRepository.deleteEventAsAdmin(saved.getId(), "admin", "Violates policy");
+
+                assertTrue(result);
+                // Event should still exist but marked as deleted
+                Event found = eventRepository.findByIdIncludingDeleted(saved.getId());
+                assertNotNull(found);
+                assertTrue(found.getDeleted());
+                assertEquals("admin", found.getDeletedBy());
+                assertEquals("Violates policy", found.getDeletionReason());
+        }
+
+        // Acceptance Criteria: Admin should be able to delete event without providing
+        // reason
+        @Test
+        void deleteEventAsAdmin_shouldMarkEventAsDeleted_whenNoReasonProvided() throws Exception {
+                // Create admin user first
+                try (Connection conn = dataSource.getConnection();
+                                PreparedStatement stmt = conn.prepareStatement(
+                                                "INSERT INTO users (username, email, password, role) VALUES (?, ?, ?, ?)")) {
+                        stmt.setString(1, "admin");
+                        stmt.setString(2, "admin@example.com");
+                        stmt.setString(3, "adminpass");
+                        stmt.setString(4, "ADMIN");
+                        stmt.executeUpdate();
+                }
+
+                Event event = createTestEvent("Event to Admin Delete", "Description",
+                                "Test Club", "Academic", "Test Location",
+                                LocalDateTime.now().plusDays(5), true, "user1");
+                Event saved = eventRepository.saveEvent(event);
+
+                boolean result = eventRepository.deleteEventAsAdmin(saved.getId(), "admin", null);
+
+                assertTrue(result);
+                Event found = eventRepository.findByIdIncludingDeleted(saved.getId());
+                assertNotNull(found);
+                assertTrue(found.getDeleted());
+                assertEquals("admin", found.getDeletedBy());
+                assertNull(found.getDeletionReason());
+        }
+
+        // Acceptance Criteria: Should return false when event does not exist
+        @Test
+        void deleteEventAsAdmin_shouldReturnFalse_whenEventNotExists() throws Exception {
+                // Create admin user first
+                try (Connection conn = dataSource.getConnection();
+                                PreparedStatement stmt = conn.prepareStatement(
+                                                "INSERT INTO users (username, email, password, role) VALUES (?, ?, ?, ?)")) {
+                        stmt.setString(1, "admin");
+                        stmt.setString(2, "admin@example.com");
+                        stmt.setString(3, "adminpass");
+                        stmt.setString(4, "ADMIN");
+                        stmt.executeUpdate();
+                }
+
+                boolean result = eventRepository.deleteEventAsAdmin(999L, "admin", "Reason");
+
+                assertFalse(result);
+        }
+
+        // Acceptance Criteria: Should throw RuntimeException when SQLException occurs
+        @Test
+        void deleteEventAsAdmin_shouldThrowRuntimeException_whenSQLExceptionOnConnection() {
+                DataSource mockDataSource = mock(DataSource.class);
+                EventRepository repository = new EventRepositoryImpl(mockDataSource);
+
+                try {
+                        when(mockDataSource.getConnection()).thenThrow(new SQLException("Connection failed"));
+
+                        RuntimeException exception = assertThrows(RuntimeException.class, () -> {
+                                repository.deleteEventAsAdmin(1L, "admin", "Reason");
+                        });
+
+                        assertEquals("Error marking event 1 as deleted by admin admin", exception.getMessage());
+                        assertTrue(exception.getCause() instanceof SQLException);
+                        assertEquals("Connection failed", exception.getCause().getMessage());
+                } catch (SQLException e) {
+                        fail("Setup failed");
+                }
+        }
+
+        // Acceptance Criteria: Should return all published events including admin
+        // deleted ones
+        @Test
+        void findAllIncludingAdminDeleted_shouldReturnAllPublishedEvents() throws Exception {
+                // Create admin user first
+                try (Connection conn = dataSource.getConnection();
+                                PreparedStatement stmt = conn.prepareStatement(
+                                                "INSERT INTO users (username, email, password, role) VALUES (?, ?, ?, ?)")) {
+                        stmt.setString(1, "admin");
+                        stmt.setString(2, "admin@example.com");
+                        stmt.setString(3, "adminpass");
+                        stmt.setString(4, "ADMIN");
+                        stmt.executeUpdate();
+                }
+
+                Event published = createTestEvent("Published Event", "desc",
+                                "Club", "Academic", "Location",
+                                LocalDateTime.now().plusDays(1), true, "user1");
+                Event unpublished = createTestEvent("Unpublished Event", "desc",
+                                "Club", "Social", "Location",
+                                LocalDateTime.now().plusDays(2), false, "user1");
+
+                Event saved1 = eventRepository.saveEvent(published);
+                eventRepository.saveEvent(unpublished);
+
+                // Mark one as admin deleted
+                eventRepository.deleteEventAsAdmin(saved1.getId(), "admin", "Test deletion");
+
+                List<Event> results = eventRepository.findAllIncludingAdminDeleted();
+
+                // Should include the admin-deleted event since it's still published
+                assertEquals(1, results.size());
+                assertEquals("Published Event", results.get(0).getTitle());
+        }
+
+        // Acceptance Criteria: Should return empty list when no published events exist
+        @Test
+        void findAllIncludingAdminDeleted_shouldReturnEmptyList_whenNoPublishedEvents() {
+                Event unpublished = createTestEvent("Unpublished Event", "desc",
+                                "Club", "Academic", "Location",
+                                LocalDateTime.now().plusDays(1), false, "user1");
+                eventRepository.saveEvent(unpublished);
+
+                List<Event> results = eventRepository.findAllIncludingAdminDeleted();
+
+                assertTrue(results.isEmpty());
+        }
+
+        // Acceptance Criteria: Should return events ordered by date ascending
+        @Test
+        void findAllIncludingAdminDeleted_shouldReturnEventsOrderedByDate() {
+                LocalDateTime date1 = LocalDateTime.of(2026, 12, 25, 14, 30);
+                LocalDateTime date2 = LocalDateTime.of(2026, 12, 20, 14, 30);
+                LocalDateTime date3 = LocalDateTime.of(2026, 12, 30, 14, 30);
+
+                Event event1 = createTestEvent("Event 1", "desc", "Club", "Academic",
+                                "Location", date1, true, "user1");
+                Event event2 = createTestEvent("Event 2", "desc", "Club", "Social",
+                                "Location", date2, true, "user1");
+                Event event3 = createTestEvent("Event 3", "desc", "Club", "Workshop",
+                                "Location", date3, true, "user1");
+
+                eventRepository.saveEvent(event1);
+                eventRepository.saveEvent(event2);
+                eventRepository.saveEvent(event3);
+
+                List<Event> results = eventRepository.findAllIncludingAdminDeleted();
+
+                assertEquals(3, results.size());
+                assertEquals("Event 2", results.get(0).getTitle()); // Earliest date
+                assertEquals("Event 1", results.get(1).getTitle());
+                assertEquals("Event 3", results.get(2).getTitle()); // Latest date
+        }
+
+        // Acceptance Criteria: Should throw RuntimeException when SQLException occurs
+        @Test
+        void findAllIncludingAdminDeleted_shouldThrowRuntimeException_whenSQLExceptionOnConnection() {
+                DataSource mockDataSource = mock(DataSource.class);
+                EventRepository repository = new EventRepositoryImpl(mockDataSource);
+
+                try {
+                        when(mockDataSource.getConnection()).thenThrow(new SQLException("Connection failed"));
+
+                        RuntimeException exception = assertThrows(RuntimeException.class, () -> {
+                                repository.findAllIncludingAdminDeleted();
+                        });
+
+                        assertEquals("Error fetching all events", exception.getMessage());
+                        assertTrue(exception.getCause() instanceof SQLException);
+                        assertEquals("Connection failed", exception.getCause().getMessage());
+                } catch (SQLException e) {
+                        fail("Setup failed");
+                }
+        }
+
+        @Test
+        void findAllIncludingAdminDeleted_shouldThrowRuntimeException_whenSQLExceptionOnPrepareStatement()
+                        throws SQLException {
+                DataSource mockDataSource = mock(DataSource.class);
+                Connection mockConnection = mock(Connection.class);
+                EventRepository repository = new EventRepositoryImpl(mockDataSource);
+
+                when(mockDataSource.getConnection()).thenReturn(mockConnection);
+                when(mockConnection.prepareStatement(anyString()))
+                                .thenThrow(new SQLException("Failed to prepare statement"));
+
+                RuntimeException exception = assertThrows(RuntimeException.class, () -> {
+                        repository.findAllIncludingAdminDeleted();
+                });
+
+                assertEquals("Error fetching all events", exception.getMessage());
+                assertTrue(exception.getCause() instanceof SQLException);
+                assertEquals("Failed to prepare statement", exception.getCause().getMessage());
+        }
+
+        @Test
+        void findAllIncludingAdminDeleted_shouldThrowRuntimeException_whenSQLExceptionOnExecuteQuery()
+                        throws SQLException {
+                DataSource mockDataSource = mock(DataSource.class);
+                Connection mockConnection = mock(Connection.class);
+                PreparedStatement mockStatement = mock(PreparedStatement.class);
+                EventRepository repository = new EventRepositoryImpl(mockDataSource);
+
+                when(mockDataSource.getConnection()).thenReturn(mockConnection);
+                when(mockConnection.prepareStatement(anyString())).thenReturn(mockStatement);
+                when(mockStatement.executeQuery()).thenThrow(new SQLException("Query execution failed"));
+
+                RuntimeException exception = assertThrows(RuntimeException.class, () -> {
+                        repository.findAllIncludingAdminDeleted();
+                });
+
+                assertEquals("Error fetching all events", exception.getMessage());
+                assertTrue(exception.getCause() instanceof SQLException);
+                assertEquals("Query execution failed", exception.getCause().getMessage());
+        }
+
+        @Test
+        void findByIdIncludingDeleted_shouldReturnNull_whenIdIsNull() {
+                Event result = eventRepository.findByIdIncludingDeleted(null);
+                assertNull(result, "Expected null when id is null");
+        }
+
+        @Test
+        void findByIdIncludingDeleted_shouldThrowRuntimeException_whenSqlFails() throws SQLException {
+                DataSource mockDataSource = mock(DataSource.class);
+                when(mockDataSource.getConnection()).thenThrow(new SQLException("DB not reachable"));
+
+                EventRepositoryImpl faultyRepo = new EventRepositoryImpl(mockDataSource);
+
+                RuntimeException exception = assertThrows(RuntimeException.class,
+                                () -> faultyRepo.findByIdIncludingDeleted(1L));
+
+                assertTrue(exception.getMessage().contains("Error finding event (including deleted)"),
+                                "Expected RuntimeException with proper error message");
+        }
+
+        @Test
+        void testFindByIdIncludingDeleted_ReturnsNull_WhenNoResult() throws Exception {
+                // Arrange
+                DataSource dataSource = mock(DataSource.class);
+                Connection connection = mock(Connection.class);
+                PreparedStatement statement = mock(PreparedStatement.class);
+                ResultSet resultSet = mock(ResultSet.class);
+
+                when(dataSource.getConnection()).thenReturn(connection);
+                when(connection.prepareStatement(anyString())).thenReturn(statement);
+                when(statement.executeQuery()).thenReturn(resultSet);
+
+                // simulate no rows found
+                when(resultSet.next()).thenReturn(false);
+
+                // Create new repository instance with mock datasource
+                EventRepository eventRepository = new EventRepositoryImpl(dataSource);
+
+                // Act
+                Event result = eventRepository.findByIdIncludingDeleted(123L);
+
+                // Assert
+                assertNull(result, "Expected null when no event is found");
+
+                // Verify correct interactions
+                verify(statement).setLong(1, 123L);
+                verify(resultSet).next();
+                verify(resultSet, never()).getLong(anyString()); // ensure mapRow not called
         }
 
         private Feedback createTestFeedback(Long eventId, String userEmail, String comment) {

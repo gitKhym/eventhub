@@ -22,7 +22,7 @@ public class EventRepositoryImpl implements EventRepository {
 
     @Override
     public List<Event> findAll() {
-        String sql = "SELECT * FROM events WHERE published = TRUE ORDER BY event_date ASC";
+        String sql = "SELECT * FROM events WHERE published = TRUE AND deleted = FALSE ORDER BY event_date ASC";
         try (Connection connection = dataSource.getConnection();
                 PreparedStatement statement = connection.prepareStatement(sql);
                 ResultSet rs = statement.executeQuery()) {
@@ -43,7 +43,7 @@ public class EventRepositoryImpl implements EventRepository {
         if (id == null) {
             return null;
         }
-        String sql = "SELECT * FROM events WHERE event_id = ?";
+        String sql = "SELECT * FROM events WHERE event_id = ? AND deleted = FALSE";
         try (Connection connection = dataSource.getConnection();
                 PreparedStatement statement = connection.prepareStatement(sql)) {
 
@@ -61,11 +61,33 @@ public class EventRepositoryImpl implements EventRepository {
     }
 
     @Override
+    public Event findByIdIncludingDeleted(Long id) {
+        if (id == null) {
+            return null;
+        }
+        String sql = "SELECT * FROM events WHERE event_id = ?";
+        try (Connection connection = dataSource.getConnection();
+                PreparedStatement statement = connection.prepareStatement(sql)) {
+
+            statement.setLong(1, id);
+            try (ResultSet rs = statement.executeQuery()) {
+                if (rs.next()) {
+                    return mapRow(rs);
+                }
+            }
+
+        } catch (SQLException e) {
+            throw new RuntimeException("Error finding event (including deleted) with id " + id, e);
+        }
+        return null;
+    }
+
+    @Override
     public Event saveEvent(Event event) {
         String sql = """
                 INSERT INTO events
-                (title, event_description, club, category, event_location, event_date, published, created_by, is_restricted, cost)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                (title, event_description, club, category, event_location, event_date, published, created_by, is_restricted, cost, deleted, deleted_by, deletion_reason)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """;
 
         try (Connection connection = dataSource.getConnection();
@@ -81,6 +103,9 @@ public class EventRepositoryImpl implements EventRepository {
             statement.setString(8, event.getCreatedBy());
             statement.setBoolean(9, event.isRestricted());
             statement.setBigDecimal(10, event.getCost());
+            statement.setBoolean(11, event.getDeleted());
+            statement.setString(12, event.getDeletedBy());
+            statement.setString(13, event.getDeletionReason());
 
             int rowsInserted = statement.executeUpdate();
             if (rowsInserted == 0) {
@@ -102,7 +127,7 @@ public class EventRepositoryImpl implements EventRepository {
 
     @Override
     public List<Event> searchEvents(String keyword, String category, LocalDate date) {
-        StringBuilder sql = new StringBuilder("SELECT * FROM events WHERE published = TRUE");
+        StringBuilder sql = new StringBuilder("SELECT * FROM events WHERE published = TRUE AND deleted = FALSE");
         List<Object> params = new ArrayList<>();
 
         if (keyword != null && !keyword.trim().isEmpty()) {
@@ -157,13 +182,16 @@ public class EventRepositoryImpl implements EventRepository {
         event.setPublished(rs.getBoolean("published"));
         event.setCreatedBy(rs.getString("created_by"));
         event.setRestricted(rs.getBoolean("is_restricted"));
-        
+        event.setDeleted(rs.getBoolean("deleted"));
+        event.setDeletedBy(rs.getString("deleted_by"));
+        event.setDeletionReason(rs.getString("deletion_reason"));
+
         BigDecimal cost = rs.getBigDecimal("cost");
         if (rs.wasNull()) {
             cost = BigDecimal.ZERO;
         }
         event.setCost(cost);
-        
+
         return event;
     }
 
@@ -179,7 +207,10 @@ public class EventRepositoryImpl implements EventRepository {
                     event_date = ?,
                     published = ?,
                     is_restricted = ?,
-                    cost = ?
+                    cost = ?,
+                    deleted = ?,
+                    deleted_by = ?,
+                    deletion_reason = ?
                 WHERE event_id = ?
                 """;
 
@@ -195,7 +226,10 @@ public class EventRepositoryImpl implements EventRepository {
             statement.setBoolean(7, Boolean.TRUE.equals(event.getPublished()));
             statement.setBoolean(8, event.isRestricted());
             statement.setBigDecimal(9, event.getCost());
-            statement.setLong(10, event.getId());
+            statement.setBoolean(10, event.getDeleted());
+            statement.setString(11, event.getDeletedBy());
+            statement.setString(12, event.getDeletionReason());
+            statement.setLong(13, event.getId());
 
             int rowsUpdated = statement.executeUpdate();
             if (rowsUpdated == 0) {
@@ -273,7 +307,7 @@ public class EventRepositoryImpl implements EventRepository {
 
         String sql = """
                     SELECT * FROM events
-                    WHERE PUBLISHED = false and CREATED_BY = ?
+                    WHERE PUBLISHED = false and deleted = FALSE and CREATED_BY = ?
                     ORDER BY EVENT_DATE ASC
                 """;
 
@@ -358,6 +392,49 @@ public class EventRepositoryImpl implements EventRepository {
 
         } catch (SQLException e) {
             throw new RuntimeException("Error searching events", e);
+        }
+    }
+
+    @Override
+    public boolean deleteEventAsAdmin(Long id, String adminUsername, String reason) {
+        String sql = """
+                UPDATE events
+                SET deleted = TRUE,
+                    deleted_by = ?,
+                    deletion_reason = ?
+                WHERE event_id = ?
+                """;
+
+        try (Connection connection = dataSource.getConnection();
+                PreparedStatement statement = connection.prepareStatement(sql)) {
+
+            statement.setString(1, adminUsername);
+            statement.setString(2, reason);
+            statement.setLong(3, id);
+
+            int rowsUpdated = statement.executeUpdate();
+            return rowsUpdated > 0; // return true if an event was actually marked deleted
+
+        } catch (SQLException e) {
+            throw new RuntimeException("Error marking event " + id + " as deleted by admin " + adminUsername, e);
+        }
+    }
+
+    @Override
+    public List<Event> findAllIncludingAdminDeleted() {
+        String sql = "SELECT * FROM events WHERE published = true ORDER BY event_date ASC";
+        try (Connection connection = dataSource.getConnection();
+                PreparedStatement statement = connection.prepareStatement(sql);
+                ResultSet rs = statement.executeQuery()) {
+
+            List<Event> events = new ArrayList<>();
+            while (rs.next()) {
+                events.add(mapRow(rs));
+            }
+            return events;
+
+        } catch (SQLException e) {
+            throw new RuntimeException("Error fetching all events", e);
         }
     }
 

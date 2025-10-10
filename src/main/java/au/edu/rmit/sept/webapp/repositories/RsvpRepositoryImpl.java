@@ -70,7 +70,7 @@ public class RsvpRepositoryImpl implements RsvpRepository {
         if (existsRsvp(rsvp.getEventId(), rsvp.getAttendeeEmail())) {
             return updateRsvp(rsvp);
         }
-        
+
         String sql = "INSERT INTO rsvps (event_id, attendee_name, attendee_email, rsvp_status, rsvp_at) VALUES (?, ?, ?, ?, ?)";
         try {
             Connection connection = this.source.getConnection();
@@ -318,9 +318,9 @@ public class RsvpRepositoryImpl implements RsvpRepository {
         }
     }
 
-    
     @Override
-    public List<Rsvp> findByOrganiserAndEventIdAndFilters(String organiserUsername, Long eventId, String q, String status) {
+    public List<Rsvp> findByOrganiserAndEventIdAndFilters(String organiserUsername, Long eventId, String q,
+            String status) {
         StringBuilder sql = new StringBuilder("""
                     SELECT r.*, e.title AS event_title
                     FROM rsvps r
@@ -357,21 +357,22 @@ public class RsvpRepositoryImpl implements RsvpRepository {
             throw new RuntimeException("Error filtering RSVPs for organiser " + organiserUsername, e);
         }
     }
-    
+
     @Override
     public List<Event> findByUserEmail(String email) {
         String sql = """
-            SELECT DISTINCT e.* 
-            FROM events e
-            INNER JOIN rsvps r ON e.event_id = r.event_id
-            WHERE LOWER(r.attendee_email) = LOWER(?)
-            ORDER BY e.event_date ASC
-        """;
+                    SELECT DISTINCT e.*
+                    FROM events e
+                    INNER JOIN rsvps r ON e.event_id = r.event_id
+                    WHERE LOWER(r.attendee_email) = LOWER(?)
+                    AND e.deleted = FALSE
+                    ORDER BY e.event_date ASC
+                """;
 
         List<Event> events = new ArrayList<>();
 
         try (Connection connection = source.getConnection();
-            PreparedStatement statement = connection.prepareStatement(sql)) {
+                PreparedStatement statement = connection.prepareStatement(sql)) {
 
             statement.setString(1, email.trim());
 

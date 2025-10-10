@@ -15,6 +15,9 @@ public class Event {
     private String createdBy;
     private boolean restricted;
     private BigDecimal cost;
+    private Boolean deleted = false;
+    private String deletedBy;
+    private String deletionReason;
 
     public Event() {
     }
@@ -70,6 +73,18 @@ public class Event {
         return cost;
     }
 
+    public boolean getDeleted() {
+        return deleted;
+    }
+
+    public String getDeletedBy() {
+        return deletedBy;
+    }
+
+    public String getDeletionReason() {
+        return deletionReason;
+    }
+
     // Setters
     public void setId(Long id) {
         this.eventId = id;
@@ -113,5 +128,17 @@ public class Event {
 
     public void setCost(BigDecimal cost) {
         this.cost = cost;
+    }
+
+    public void setDeleted(boolean deleted) {
+        this.deleted = deleted;
+    }
+
+    public void setDeletedBy(String deletedBy) {
+        this.deletedBy = deletedBy;
+    }
+
+    public void setDeletionReason(String deletionReason) {
+        this.deletionReason = deletionReason;
     }
 }
