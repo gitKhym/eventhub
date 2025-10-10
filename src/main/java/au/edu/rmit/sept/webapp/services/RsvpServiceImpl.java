@@ -213,4 +213,10 @@ public class RsvpServiceImpl implements RsvpService {
         final Long eventId, rsvpId; final String email, sig;
         Parsed(Long e, Long r, String m, String s) { eventId = e; rsvpId = r; email = m; sig = s; }
     }
+
+    @Override
+    public void markAttended(Long eventId, String attendeeEmail) {
+        rsvpRepository.updateAttended(eventId, attendeeEmail, true);
+    }
+
 }
