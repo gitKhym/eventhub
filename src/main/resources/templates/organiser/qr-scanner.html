@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+    layout:decorate="~{layout}">
+
+<head>
+    <title>QR Scanner</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <style>
+        #video {
+            width: 100%;
+            max-width: 520px;
+            border-radius: 12px;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.3);
+        }
+
+        #scan-result {
+            margin-top: 1rem;
+            max-width: 520px;
+        }
+
+        .frame-ok {
+            outline: 6px solid rgba(25, 135, 84, 0.7);
+        }
+
+        /* green */
+        .frame-error {
+            outline: 6px solid rgba(220, 53, 69, 0.7);
+        }
+
+        /* red */
+    </style>
+</head>
+
+<body>
+    <main layout:fragment="content">
+        <div th:replace="fragments/global/back-button :: back-button"></div>
+
+        <h2 class="fw-bold mb-2">Scan attendee QR</h2>
+        <p class="text-muted mb-3">
+            Event ID: <span th:text="${eventId}"></span>
+        </p>
+
+        <div class="alert alert-info" id="https-tip" style="display:none;">
+            Tip: camera access needs HTTPS or <code>http://localhost</code>.
+        </div>
+
+        <video id="video" autoplay playsinline></video>
+        <div id="scan-result"></div>
+
+        
+    </main>
+
+    <th:block layout:fragment="scripts">
+        <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+
+        <script th:inline="javascript">
+            document.addEventListener("DOMContentLoaded", () => {
+                const eventId = /*[[${eventId}]]*/ 0;
+                const DASHBOARD_URL = `/organiser/rsvps-dashboard?eventId=${eventId}`;
+
+                const video = document.getElementById("video");
+                const resultBox = document.getElementById("scan-result");
+                const httpsTip = document.getElementById("https-tip");
+
+                if (location.protocol !== "https:" &&
+                    location.hostname !== "localhost" &&
+                    location.hostname !== "127.0.0.1") {
+                    httpsTip.style.display = "";
+                    resultBox.innerHTML =
+                        "<div class='alert alert-danger'>Camera blocked: run on HTTPS or localhost.</div>";
+                    return;
+                }
+
+                const canvas = document.createElement("canvas");
+                const ctx = canvas.getContext("2d");
+
+                let lastPayload = null;
+                let lastScanTime = 0;
+                let verifying = false;     
+                let redirecting = false;   
+
+                function flashFrame(ok) {
+                    video.classList.remove("frame-ok", "frame-error");
+                    video.classList.add(ok ? "frame-ok" : "frame-error");
+                    setTimeout(() => video.classList.remove("frame-ok", "frame-error"), 250);
+                }
+
+                function show(msg, ok, persistMs = 1500) {
+                    resultBox.innerHTML = `<div class="alert ${ok ? "alert-success" : "alert-danger"}">${msg}</div>`;
+                    if (!ok) {
+                        setTimeout(() => { if (!redirecting) resultBox.innerHTML = ""; }, persistMs);
+                    }
+                }
+
+                async function startCamera() {
+                    try {
+                        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+                        video.srcObject = stream;
+                        requestAnimationFrame(scanFrame);
+                    } catch (err) {
+                        show("Cannot access camera: " + err.message, false, 4000);
+                    }
+                }
+
+                async function verify(payload) {
+                    verifying = true;
+                    try {
+                        const resp = await fetch(`/organiser/events/${eventId}/scanner/verify`, {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ payload })
+                        });
+                        const data = await resp.json();
+                        const ok = !!data.ok;
+
+                        flashFrame(ok);
+                        if (ok) {
+                            show(data.message || "Check-in successful ✅", true);
+                            redirecting = true;
+                            setTimeout(() => { window.location.href = DASHBOARD_URL; }, 1000);
+                        } else {
+                            show(data.message || "Invalid QR ❌", false, 1500);
+                            // allow re-scanning of the same code after a moment
+                            setTimeout(() => { lastPayload = null; }, 1200);
+                        }
+                    } catch (e) {
+                        flashFrame(false);
+                        show("Network error verifying QR.", false, 2000);
+                        setTimeout(() => { lastPayload = null; }, 1200);
+                    } finally {
+                        verifying = false;
+                    }
+                }
+
+                function scanFrame() {
+                    if (redirecting) return; 
+
+                    if (video.readyState === video.HAVE_ENOUGH_DATA) {
+                        canvas.width = video.videoWidth;
+                        canvas.height = video.videoHeight;
+                        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+                        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                        const code = jsQR(imageData.data, canvas.width, canvas.height);
+
+                        if (code && code.data && !verifying && (Date.now() - lastScanTime > 1200)) {
+                            lastScanTime = Date.now();
+
+                            if (code.data !== lastPayload) {
+                                lastPayload = code.data;
+                                verify(code.data);
+                            }
+                        }
+                    }
+                    requestAnimationFrame(scanFrame);
+                }
+
+                startCamera();
+            });
+        </script>
+    </th:block>
+</body>
+
+</html>
