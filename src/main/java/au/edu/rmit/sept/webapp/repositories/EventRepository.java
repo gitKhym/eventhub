@@ -19,4 +19,12 @@ public interface EventRepository {
 
     public List<Event> findUnpublishedEvents(String username);
 
+    public List<Event> findByCreator(String username);
+
+    public List<Event> findByCategory(String category);
+
+    public boolean deleteEventAsAdmin(Long id, String adminUsername, String reason);
+
+    public List<Event> findAllIncludingAdminDeleted();
+
 }

@@ -29,4 +29,8 @@ public interface RsvpRepository {
 
     List<Rsvp> findByOrganiserAndFilters(String organiserUsername, String q, String status);
 
+    List<Rsvp> findByOrganiserAndEventIdAndFilters(String organiserUsername, Long eventId, String q, String status);
+
+    int countByEventIdAndAttended(Long eventId, boolean attended);
+
 }

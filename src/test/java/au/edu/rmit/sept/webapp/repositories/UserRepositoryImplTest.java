@@ -386,7 +386,7 @@ public class UserRepositoryImplTest {
         u.setBannedBy("testadmin");
         u.setBannedReason("test reason");
 
-        userRepository.update(u);
+        userRepository.updateUserStatus(u);
 
         User updated = userRepository.findByUsername("user1");
         assertNotNull(updated);

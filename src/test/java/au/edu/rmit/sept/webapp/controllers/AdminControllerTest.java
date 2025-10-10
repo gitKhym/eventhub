@@ -43,16 +43,14 @@ class AdminControllerTest {
     @Test
     void dashboard_asAdmin_rendersDashboard() throws Exception {
         when(eventService.getAllEvents()).thenReturn(List.of());
-        when(userService.getRegularUsers()).thenReturn(List.of(user("u1", "u1@test.com", Role.USER)));
 
         mvc.perform(get("/admin/dashboard").sessionAttr("role", ADMIN_ROLE))
                 .andExpect(status().isOk())
                 .andExpect(view().name("admin/dashboard"))
                 .andExpect(model().attributeExists("events"))
-                .andExpect(model().attributeExists("users"));
+                .andExpect(model().attributeDoesNotExist("users"));
 
         verify(eventService).getAllEvents();
-        verify(userService).getRegularUsers();
         verifyNoMoreInteractions(eventService, userService);
     }
 
@@ -72,7 +70,7 @@ class AdminControllerTest {
                 .sessionAttr("role", ADMIN_ROLE)
                 .sessionAttr("username", "adminuser"))
                 .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/admin/dashboard"));
+                .andExpect(redirectedUrl("/admin/manage-users"));
 
         verify(userService).banUser("u1", "adminuser", "test");
         verifyNoMoreInteractions(userService);
@@ -90,7 +88,7 @@ class AdminControllerTest {
     void unban_asAdmin_callsServiceAndRedirects() throws Exception {
         mvc.perform(post("/admin/unban").param("username", "u1").sessionAttr("role", ADMIN_ROLE)
                 .sessionAttr("username", "adminuser"))
-                .andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/admin/dashboard"));
+                .andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/admin/manage-users"));
 
         verify(userService).unbanUser("u1", "adminuser");
         verifyNoMoreInteractions(userService);
@@ -110,7 +108,7 @@ class AdminControllerTest {
 
         mvc.perform(post("/admin/ban").param("username", "u1").param("reason", "r").sessionAttr("role", ADMIN_ROLE)
                 .sessionAttr("username", "adminuser"))
-                .andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/admin/dashboard"));
+                .andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/admin/manage-users"));
 
         verify(userService).banUser("u1", "adminuser", "r");
     }
