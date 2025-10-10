@@ -240,4 +240,35 @@ public class OrganiserController {
         w.flush(); 
     }
 
+    @GetMapping("/my-events")
+    public String myEvents(@RequestParam(name = "page", defaultValue = "1") int page,
+            HttpSession session, Model model) {
+        String organiser = (String) session.getAttribute("username");
+        if (organiser == null || organiser.isBlank())
+            return "redirect:/login";
+
+        final int size = 6;
+
+        var all = eventService.getEventsByCreator(organiser); // returns List<Event>
+        int total = all == null ? 0 : all.size();
+        int totalPages = Math.max(1, (int) Math.ceil(total / (double) size));
+
+        page = Math.max(1, Math.min(page, totalPages));
+
+        int from = Math.min((page - 1) * size, Math.max(0, total));
+        int to = Math.min(from + size, total);
+        var slice = (total == 0) ? java.util.List.<au.edu.rmit.sept.webapp.models.Event>of() : all.subList(from, to);
+
+        model.addAttribute("organiser", organiser);
+        model.addAttribute("events", slice);
+        model.addAttribute("total", total);
+        model.addAttribute("page", page);
+        model.addAttribute("size", size);
+        model.addAttribute("totalPages", totalPages);
+        model.addAttribute("hasPrev", page > 1);
+        model.addAttribute("hasNext", page < totalPages);
+
+        return "organiser/my-events";
+    }
+
 }
