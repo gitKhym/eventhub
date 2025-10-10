@@ -37,4 +37,6 @@ public interface RsvpService {
     
     boolean validateAndCheckIn(Long eventScopedId, String qrPayload);
 
+    void markAttended(Long eventId, String attendeeEmail);
+
 }
