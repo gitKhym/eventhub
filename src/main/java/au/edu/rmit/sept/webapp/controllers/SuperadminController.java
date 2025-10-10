@@ -65,4 +65,22 @@ public class SuperadminController {
     public String accessDenied() {
         return "superadmin/access-denied";
     }
+
+    @GetMapping("/create-admin")
+    public String showCreateAdminForm(HttpSession session, Model model) {
+        String role = (String) session.getAttribute("role");
+        if (!"SUPERADMIN".equals(role)) {
+            return "redirect:/superadmin/access-denied";
+        }
+        return "superadmin/create-admin";
+    }    
+
+    @GetMapping("/manage-admins")
+    public String showManageAdmins(Model model) {
+        List<User> admins = userService.findByRole(Role.ADMIN);
+        model.addAttribute("admins", admins);
+        return "superadmin/manage-admins";
+    }
+
+
 }
