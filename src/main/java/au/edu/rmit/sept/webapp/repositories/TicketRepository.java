@@ -11,4 +11,15 @@ public interface TicketRepository {
     List<Ticket> findByEventId(Long eventId);
     void markAsAttended(Long ticketId);
     List<Ticket> findByEventIdAndUsername(Long eventId, String username);
+    
+    int countByEvent(Long eventId);
+    
+    int countAttendedByEvent(Long eventId);
+
+    int countByEventAndUsername(Long eventId, String username);
+
+    int countAttendedByEventAndUsername(Long eventId, String username);
+
+    void updateQr(Long ticketId, byte[] qr);
+
 }
