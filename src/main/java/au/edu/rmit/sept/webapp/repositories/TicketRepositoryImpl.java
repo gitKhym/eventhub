@@ -158,4 +158,100 @@ public class TicketRepositoryImpl implements TicketRepository {
         }
         return tickets;
     }
+
+    @Override
+    public void updateQr(Long ticketId, byte[] qr) {
+        String sql = "UPDATE tickets SET qr_code = ? WHERE ticket_id = ?";
+
+        try (Connection connection = dataSource.getConnection();
+                PreparedStatement statement = connection.prepareStatement(sql)) {
+
+            if (qr != null) {
+                statement.setBytes(1, qr);
+            } else {
+                statement.setNull(1, Types.BLOB);
+            }
+            statement.setLong(2, ticketId);
+
+            int rows = statement.executeUpdate();
+            if (rows == 0) {
+                throw new SQLException("Failed to update QR for ticket: " + ticketId);
+            }
+
+        } catch (SQLException e) {
+            throw new RuntimeException("Error updating QR for ticket " + ticketId, e);
+        }
+    }
+
+    @Override
+    public int countByEvent(Long eventId) {
+        String sql = "SELECT COUNT(*) FROM tickets WHERE event_id = ?";
+
+        try (Connection connection = dataSource.getConnection();
+                PreparedStatement statement = connection.prepareStatement(sql)) {
+
+            statement.setLong(1, eventId);
+            try (ResultSet rs = statement.executeQuery()) {
+                if (rs.next()) {
+                    return rs.getInt(1);
+                }
+            }
+
+        } catch (SQLException e) {
+            throw new RuntimeException("Error counting tickets for event " + eventId, e);
+        }
+        return 0;
+    }
+
+    @Override
+    public int countAttendedByEvent(Long eventId) {
+        String sql = "SELECT COUNT(*) FROM tickets WHERE event_id = ? AND attended = TRUE";
+
+        try (Connection connection = dataSource.getConnection();
+                PreparedStatement statement = connection.prepareStatement(sql)) {
+
+            statement.setLong(1, eventId);
+            try (ResultSet rs = statement.executeQuery()) {
+                if (rs.next()) {
+                    return rs.getInt(1);
+                }
+            }
+
+        } catch (SQLException e) {
+            throw new RuntimeException("Error counting attended tickets for event " + eventId, e);
+        }
+        return 0;
+    }
+
+    @Override
+    public int countByEventAndUsername(Long eventId, String username) {
+        String sql = "SELECT COUNT(*) FROM tickets WHERE event_id = ? AND username = ?";
+        try (Connection c = dataSource.getConnection();
+                PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setLong(1, eventId);
+            ps.setString(2, username);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getInt(1) : 0;
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException("Error counting tickets for event " + eventId + " and user " + username, e);
+        }
+    }
+
+    @Override
+    public int countAttendedByEventAndUsername(Long eventId, String username) {
+        String sql = "SELECT COUNT(*) FROM tickets WHERE event_id = ? AND username = ? AND attended = TRUE";
+        try (Connection c = dataSource.getConnection();
+                PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setLong(1, eventId);
+            ps.setString(2, username);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getInt(1) : 0;
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException("Error counting attended tickets for event " + eventId + " and user " + username,
+                    e);
+        }
+    }
+
 }
