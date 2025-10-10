@@ -20,12 +20,21 @@
       <div th:if="${successMessage}" class="alert alert-success" th:text="${successMessage}"></div>
       <div th:if="${errorMessage}" class="alert alert-danger" th:text="${errorMessage}"></div>
 
-
-      <div class="d-flex justify-content-end mb-3">
+      <div class="d-flex justify-content-end mb-3 gap-2">
+        <a class="btn btn-secondary" th:href="@{'/organiser/events/' + ${eventId} + '/attendees?onlyCheckedIn=true'}">
+          View Attendees
+        </a>
+      
+        <a class="btn btn-outline-secondary"
+          th:href="@{'/organiser/events/' + ${eventId} + '/attendees.csv?onlyCheckedIn=true'}">
+          Export Attendees
+        </a>
+      
         <a class="btn btn-primary text-white fw-bold" th:href="@{'/organiser/events/' + ${eventId} + '/scanner'}">
           Open Scanner
         </a>
       </div>
+
       
       <div class="card shadow-sm mb-3">
         <div class="card-body">
