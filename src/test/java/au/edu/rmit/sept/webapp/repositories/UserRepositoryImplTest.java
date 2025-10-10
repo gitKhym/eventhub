@@ -1,8 +1,11 @@
 package au.edu.rmit.sept.webapp.repositories;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.sql.Connection;
@@ -394,4 +397,390 @@ public class UserRepositoryImplTest {
         assertEquals("newpass", updated.getPassword());
         assertEquals(Role.USER, updated.getRole());
     }
+
+    @Test
+    void save_shouldSetTimestampAndExecuteUpdate() throws SQLException {
+
+        DataSource spyDataSource = mock(DataSource.class);
+        Connection mockConnection = mock(Connection.class);
+        PreparedStatement mockStmt = mock(PreparedStatement.class);
+
+        when(spyDataSource.getConnection()).thenReturn(mockConnection);
+        when(mockConnection.prepareStatement(anyString())).thenReturn(mockStmt);
+        when(mockStmt.executeUpdate()).thenReturn(1);
+
+        User user = new User("testuser", "test@example.com", "password", Role.USER);
+        user.setBanned(true);
+        user.setBannedAt(java.time.LocalDateTime.of(2025, 10, 10, 10, 0));
+        user.setBannedBy("admin");
+        user.setBannedReason("violation");
+
+        User result = new UserRepositoryImpl(spyDataSource).save(user);
+
+        assertEquals(user, result);
+
+        verify(mockStmt).setString(1, "testuser");
+        verify(mockStmt).setString(2, "test@example.com");
+        verify(mockStmt).setString(3, "password");
+        verify(mockStmt).setString(4, "USER");
+        verify(mockStmt).setBoolean(5, true);
+        verify(mockStmt).setTimestamp(eq(6), any(java.sql.Timestamp.class));
+        verify(mockStmt).setString(7, "admin");
+        verify(mockStmt).setString(8, "violation");
+        verify(mockStmt).executeUpdate();
+    }
+
+    @Test
+    void save_shouldSetNullTimestampWhenBannedAtIsNull() throws SQLException {
+        DataSource spyDataSource = mock(DataSource.class);
+        Connection mockConnection = mock(Connection.class);
+        PreparedStatement mockStmt = mock(PreparedStatement.class);
+
+        when(spyDataSource.getConnection()).thenReturn(mockConnection);
+        when(mockConnection.prepareStatement(anyString())).thenReturn(mockStmt);
+        when(mockStmt.executeUpdate()).thenReturn(1);
+
+        User user = new User("testuser", "test@example.com", "password", Role.USER);
+        user.setBanned(true); // bannedAt null
+
+        new UserRepositoryImpl(spyDataSource).save(user);
+
+        verify(mockStmt).setTimestamp(6, null);
+        verify(mockStmt).executeUpdate();
+    }
+
+    @Test
+    void save_shouldThrowRuntimeExceptionWhenSQLExceptionOccurs() throws SQLException {
+        DataSource mockDataSource = mock(DataSource.class);
+        Connection mockConnection = mock(Connection.class);
+        PreparedStatement mockStmt = mock(PreparedStatement.class);
+
+        when(mockDataSource.getConnection()).thenReturn(mockConnection);
+        when(mockConnection.prepareStatement(anyString())).thenReturn(mockStmt);
+        // Make BOTH the full SQL and fallback SQL fail
+        when(mockStmt.executeUpdate()).thenThrow(new SQLException("DB down"));
+
+        User user = new User("u", "e@example.com", "pass", Role.USER);
+
+        RuntimeException ex = assertThrows(RuntimeException.class,
+                () -> new UserRepositoryImpl(mockDataSource).save(user));
+        assertEquals("Error saving user", ex.getMessage());
+        assertTrue(ex.getCause() instanceof SQLException);
+        assertEquals("DB down", ex.getCause().getMessage());
+    }
+
+    @Test
+    void updateUserStatus_shouldSetTimestampAndExecuteUpdate() throws SQLException {
+        DataSource spyDataSource = mock(DataSource.class);
+        Connection mockConnection = mock(Connection.class);
+        PreparedStatement mockStmt = mock(PreparedStatement.class);
+
+        when(spyDataSource.getConnection()).thenReturn(mockConnection);
+        when(mockConnection.prepareStatement(anyString())).thenReturn(mockStmt);
+        when(mockStmt.executeUpdate()).thenReturn(1);
+
+        User user = new User("testuser", "new@example.com", "pass2", Role.ADMIN);
+        user.setBanned(true);
+        user.setBannedAt(java.time.LocalDateTime.of(2025, 10, 10, 12, 0));
+        user.setBannedBy("admin");
+        user.setBannedReason("reason");
+
+        User result = new UserRepositoryImpl(spyDataSource).updateUserStatus(user);
+
+        assertEquals(user, result);
+
+        verify(mockStmt).setString(1, "new@example.com");
+        verify(mockStmt).setString(2, "pass2");
+        verify(mockStmt).setString(3, "ADMIN");
+        verify(mockStmt).setBoolean(4, true);
+        verify(mockStmt).setTimestamp(eq(5), any(java.sql.Timestamp.class));
+        verify(mockStmt).setString(6, "admin");
+        verify(mockStmt).setString(7, "reason");
+        verify(mockStmt).setString(8, "testuser");
+        verify(mockStmt).executeUpdate();
+    }
+
+    @Test
+    void updateUserStatus_shouldSetNullTimestampWhenBannedAtIsNull() throws SQLException {
+        DataSource spyDataSource = mock(DataSource.class);
+        Connection mockConnection = mock(Connection.class);
+        PreparedStatement mockStmt = mock(PreparedStatement.class);
+
+        when(spyDataSource.getConnection()).thenReturn(mockConnection);
+        when(mockConnection.prepareStatement(anyString())).thenReturn(mockStmt);
+        when(mockStmt.executeUpdate()).thenReturn(1);
+
+        User user = new User("testuser", "new@example.com", "pass2", Role.ADMIN);
+        user.setBanned(true); // bannedAt null
+
+        new UserRepositoryImpl(spyDataSource).updateUserStatus(user);
+
+        verify(mockStmt).setTimestamp(5, null);
+        verify(mockStmt).executeUpdate();
+    }
+
+    @Test
+    void updateUserStatus_shouldThrowRuntimeExceptionWhenSQLExceptionOccurs() throws SQLException {
+        DataSource mockDataSource = mock(DataSource.class);
+        Connection mockConnection = mock(Connection.class);
+        PreparedStatement mockStmt = mock(PreparedStatement.class);
+
+        when(mockDataSource.getConnection()).thenReturn(mockConnection);
+        when(mockConnection.prepareStatement(anyString())).thenReturn(mockStmt);
+        // Make BOTH the full SQL and fallback SQL fail
+        when(mockStmt.executeUpdate()).thenThrow(new SQLException("DB down"));
+
+        User user = new User("u", "e@example.com", "pass", Role.USER);
+
+        RuntimeException ex = assertThrows(RuntimeException.class,
+                () -> new UserRepositoryImpl(mockDataSource).updateUserStatus(user));
+        assertEquals("Error updating user", ex.getMessage());
+        assertTrue(ex.getCause() instanceof SQLException);
+        assertEquals("DB down", ex.getCause().getMessage());
+    }
+
+    // Tests for findBannedUsers()
+    @Test
+    void findBannedUsers_shouldReturnBannedUsers() throws SQLException {
+        // Ban one user
+        User user = userRepository.findByUsername("user1");
+        assertNotNull(user);
+        user.setBanned(true);
+        user.setBannedAt(java.time.LocalDateTime.now());
+        user.setBannedBy("admin");
+        user.setBannedReason("test ban");
+        userRepository.updateUserStatus(user);
+
+        List<User> bannedUsers = userRepository.findBannedUsers();
+
+        assertTrue(bannedUsers.stream().anyMatch(u -> "user1".equals(u.getUsername())));
+        assertTrue(bannedUsers.stream().allMatch(User::getBanned));
+    }
+
+    @Test
+    void findBannedUsers_shouldReturnEmptyListWhenNoBannedUsers() throws SQLException {
+        // Ensure no users are banned
+        try (Connection conn = dataSource.getConnection();
+                PreparedStatement stmt = conn.prepareStatement("UPDATE users SET banned = FALSE")) {
+            stmt.executeUpdate();
+        }
+
+        List<User> bannedUsers = userRepository.findBannedUsers();
+        assertTrue(bannedUsers.isEmpty());
+    }
+
+    @Test
+    void findBannedUsers_shouldThrowRuntimeException_whenSQLExceptionOccurs() throws SQLException {
+        DataSource mockDataSource = mock(DataSource.class);
+        UserRepository repository = new UserRepositoryImpl(mockDataSource);
+
+        when(mockDataSource.getConnection()).thenThrow(new SQLException("Database connection failed"));
+
+        RuntimeException exception = assertThrows(RuntimeException.class, () -> {
+            repository.findBannedUsers();
+        });
+
+        assertEquals("Error finding banned users", exception.getMessage());
+        assertTrue(exception.getCause() instanceof SQLException);
+        assertEquals("Database connection failed", exception.getCause().getMessage());
+    }
+
+    @Test
+    void findBannedUsers_shouldThrowRuntimeException_whenPreparedStatementFails() throws SQLException {
+        DataSource mockDataSource = mock(DataSource.class);
+        Connection mockConnection = mock(Connection.class);
+        UserRepository repository = new UserRepositoryImpl(mockDataSource);
+
+        when(mockDataSource.getConnection()).thenReturn(mockConnection);
+        when(mockConnection.prepareStatement(anyString()))
+                .thenThrow(new SQLException("Statement preparation failed"));
+
+        RuntimeException exception = assertThrows(RuntimeException.class, () -> {
+            repository.findBannedUsers();
+        });
+
+        assertEquals("Error finding banned users", exception.getMessage());
+        assertTrue(exception.getCause() instanceof SQLException);
+        assertEquals("Statement preparation failed", exception.getCause().getMessage());
+    }
+
+    @Test
+    void findBannedUsers_shouldThrowRuntimeException_whenResultSetFails() throws SQLException {
+        DataSource mockDataSource = mock(DataSource.class);
+        Connection mockConnection = mock(Connection.class);
+        PreparedStatement mockStatement = mock(PreparedStatement.class);
+        ResultSet mockResultSet = mock(ResultSet.class);
+        UserRepository repository = new UserRepositoryImpl(mockDataSource);
+
+        when(mockDataSource.getConnection()).thenReturn(mockConnection);
+        when(mockConnection.prepareStatement(anyString())).thenReturn(mockStatement);
+        when(mockStatement.executeQuery()).thenReturn(mockResultSet);
+        when(mockResultSet.next()).thenThrow(new SQLException("ResultSet error"));
+
+        RuntimeException exception = assertThrows(RuntimeException.class, () -> {
+            repository.findBannedUsers();
+        });
+
+        assertEquals("Error finding banned users", exception.getMessage());
+        assertTrue(exception.getCause() instanceof SQLException);
+        assertEquals("ResultSet error", exception.getCause().getMessage());
+    }
+
+    // Tests for save() fallback logic
+    @Test
+    void save_shouldUseFallbackSql_whenFullSqlFails() throws SQLException {
+        DataSource mockDataSource = mock(DataSource.class);
+        Connection mockConnection1 = mock(Connection.class);
+        Connection mockConnection2 = mock(Connection.class);
+        PreparedStatement mockStmt1 = mock(PreparedStatement.class);
+        PreparedStatement mockStmt2 = mock(PreparedStatement.class);
+
+        // First connection for full SQL (will fail)
+        when(mockDataSource.getConnection())
+                .thenReturn(mockConnection1)
+                .thenReturn(mockConnection2);
+
+        // Full SQL fails with SQLException
+        when(mockConnection1.prepareStatement(anyString())).thenReturn(mockStmt1);
+        when(mockStmt1.executeUpdate()).thenThrow(new SQLException("Column not found"));
+
+        // Fallback SQL succeeds
+        when(mockConnection2.prepareStatement(anyString())).thenReturn(mockStmt2);
+        when(mockStmt2.executeUpdate()).thenReturn(1);
+
+        User user = new User("testuser", "test@example.com", "password", Role.USER);
+        User result = new UserRepositoryImpl(mockDataSource).save(user);
+
+        assertEquals(user, result);
+
+        // Verify fallback SQL was called with correct parameters
+        verify(mockStmt2).setString(1, "testuser");
+        verify(mockStmt2).setString(2, "test@example.com");
+        verify(mockStmt2).setString(3, "password");
+        verify(mockStmt2).setString(4, "USER");
+        verify(mockStmt2).executeUpdate();
+    }
+
+    // Tests for mapResultSetToUser() with null timestamp
+    @Test
+    void findByUsername_shouldHandleNullBannedAtTimestamp() throws SQLException {
+        // Insert user with banned=true but banned_at=null
+        try (Connection conn = dataSource.getConnection();
+                PreparedStatement stmt = conn.prepareStatement(
+                        "INSERT INTO users (username, email, password, role, banned, banned_at) VALUES (?, ?, ?, ?, ?, ?)")) {
+            stmt.setString(1, "nulltimeuser");
+            stmt.setString(2, "nulltime@example.com");
+            stmt.setString(3, "pass");
+            stmt.setString(4, Role.USER.name());
+            stmt.setBoolean(5, true);
+            stmt.setTimestamp(6, null);
+            stmt.executeUpdate();
+        }
+
+        User user = userRepository.findByUsername("nulltimeuser");
+
+        assertNotNull(user);
+        assertEquals("nulltimeuser", user.getUsername());
+        assertTrue(user.getBanned());
+        assertNull(user.getBannedAt()); // Should be null
+    }
+
+    // Tests for mapResultSetToUser() SQLException handling
+    @Test
+    void findByUsername_shouldIgnoreSQLException_whenReadingBannedFields() throws SQLException {
+        // Create a user in a database that doesn't have banned columns
+        // This simulates the old schema where banned fields don't exist
+        // We'll use the fallback save which doesn't set banned fields
+        DataSource mockDataSource = mock(DataSource.class);
+        Connection mockConnection = mock(Connection.class);
+        PreparedStatement mockStmt = mock(PreparedStatement.class);
+        ResultSet mockResultSet = mock(ResultSet.class);
+        UserRepository repository = new UserRepositoryImpl(mockDataSource);
+
+        when(mockDataSource.getConnection()).thenReturn(mockConnection);
+        when(mockConnection.prepareStatement(anyString())).thenReturn(mockStmt);
+        when(mockStmt.executeQuery()).thenReturn(mockResultSet);
+
+        // ResultSet returns user data
+        when(mockResultSet.next()).thenReturn(true).thenReturn(false);
+        when(mockResultSet.getString("username")).thenReturn("testuser");
+        when(mockResultSet.getString("email")).thenReturn("test@example.com");
+        when(mockResultSet.getString("password")).thenReturn("password");
+        when(mockResultSet.getString("role")).thenReturn("USER");
+
+        // Simulate SQLException when trying to read banned fields (old schema)
+        when(mockResultSet.getBoolean("banned")).thenThrow(new SQLException("Column 'banned' not found"));
+
+        // Should not throw - should ignore the SQLException and return user with basic
+        // fields
+        User user = repository.findByUsername("testuser");
+
+        assertNotNull(user);
+        assertEquals("testuser", user.getUsername());
+        assertEquals("test@example.com", user.getEmail());
+        assertEquals(Role.USER, user.getRole());
+        // Banned fields should be default/null since SQLException was ignored
+    }
+
+    @Test
+    void findAll_shouldIgnoreSQLException_whenReadingBannedFieldsForMultipleUsers() throws SQLException {
+        DataSource mockDataSource = mock(DataSource.class);
+        Connection mockConnection = mock(Connection.class);
+        PreparedStatement mockStmt = mock(PreparedStatement.class);
+        ResultSet mockResultSet = mock(ResultSet.class);
+        UserRepository repository = new UserRepositoryImpl(mockDataSource);
+
+        when(mockDataSource.getConnection()).thenReturn(mockConnection);
+        when(mockConnection.prepareStatement(anyString())).thenReturn(mockStmt);
+        when(mockStmt.executeQuery()).thenReturn(mockResultSet);
+
+        // Two users in result set
+        when(mockResultSet.next()).thenReturn(true).thenReturn(true).thenReturn(false);
+
+        // First user
+        when(mockResultSet.getString("username")).thenReturn("user1").thenReturn("user2");
+        when(mockResultSet.getString("email")).thenReturn("user1@example.com").thenReturn("user2@example.com");
+        when(mockResultSet.getString("password")).thenReturn("pass1").thenReturn("pass2");
+        when(mockResultSet.getString("role")).thenReturn("USER").thenReturn("ADMIN");
+
+        // Simulate SQLException when trying to read banned fields
+        when(mockResultSet.getBoolean("banned")).thenThrow(new SQLException("Column 'banned' not found"));
+
+        List<User> users = repository.findAll();
+
+        assertEquals(2, users.size());
+        assertEquals("user1", users.get(0).getUsername());
+        assertEquals("user2", users.get(1).getUsername());
+    }
+
+    @Test
+    void mapResultSetToUser_shouldHandleNonNullTimestampConversion() throws SQLException {
+        // Insert user with a specific banned_at timestamp
+        java.time.LocalDateTime specificTime = java.time.LocalDateTime.of(2025, 5, 15, 14, 30, 0);
+
+        try (Connection conn = dataSource.getConnection();
+                PreparedStatement stmt = conn.prepareStatement(
+                        "INSERT INTO users (username, email, password, role, banned, banned_at, banned_by, banned_reason) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")) {
+            stmt.setString(1, "timeuser");
+            stmt.setString(2, "time@example.com");
+            stmt.setString(3, "pass");
+            stmt.setString(4, Role.USER.name());
+            stmt.setBoolean(5, true);
+            stmt.setTimestamp(6, java.sql.Timestamp.valueOf(specificTime));
+            stmt.setString(7, "admin");
+            stmt.setString(8, "test reason");
+            stmt.executeUpdate();
+        }
+
+        User user = userRepository.findByUsername("timeuser");
+
+        assertNotNull(user);
+        assertEquals("timeuser", user.getUsername());
+        assertTrue(user.getBanned());
+        assertNotNull(user.getBannedAt());
+        assertEquals(specificTime, user.getBannedAt());
+        assertEquals("admin", user.getBannedBy());
+        assertEquals("test reason", user.getBannedReason());
+    }
+
 }
