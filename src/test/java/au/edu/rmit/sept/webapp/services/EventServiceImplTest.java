@@ -14,13 +14,24 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 
 import au.edu.rmit.sept.webapp.models.Event;
+import au.edu.rmit.sept.webapp.models.RecommendedEvents;
+import au.edu.rmit.sept.webapp.models.Role;
+import au.edu.rmit.sept.webapp.models.User;
 import au.edu.rmit.sept.webapp.repositories.EventRepository;
+import au.edu.rmit.sept.webapp.repositories.RsvpRepository;
+import au.edu.rmit.sept.webapp.repositories.UserRepository;
 
 @SpringBootTest
 public class EventServiceImplTest {
 
     @MockBean
     private EventRepository eventRepository;
+
+    @MockBean
+    private RsvpRepository rsvpRepository;
+
+    @MockBean
+    private UserRepository userRepository;
 
     @Autowired
     private EventService eventService;
@@ -200,5 +211,53 @@ public class EventServiceImplTest {
         assertEquals(1, results.size());
         assertEquals("Tech Workshop", results.get(0).getTitle());
         verify(eventRepository).searchEvents(null, "Academic", testDate.toLocalDate());
+    }
+
+    @Test
+    void getRecommendedEvents_shouldReturnEmptyList_whenUserNotFound() {
+        when(userRepository.findByUsername("nonexistent")).thenReturn(null);
+
+        RecommendedEvents result = eventService.getRecommendedEvents("nonexistent");
+
+        assertTrue(result.getRecommendedEvents().isEmpty());
+        assertTrue(result.getCategoryCounts().isEmpty());
+        verify(userRepository).findByUsername("nonexistent");
+    }
+
+    @Test
+    void getRecommendedEvents_shouldReturnEmptyList_whenNoRsvps() {
+        User user = new User("testuser", "test@test.com", "password", Role.USER);
+        when(userRepository.findByUsername("testuser")).thenReturn(user);
+        when(rsvpRepository.findByUserEmail(user.getEmail())).thenReturn(List.of());
+
+        RecommendedEvents result = eventService.getRecommendedEvents("testuser");
+
+        assertTrue(result.getRecommendedEvents().isEmpty());
+        assertTrue(result.getCategoryCounts().isEmpty());
+        verify(userRepository).findByUsername("testuser");
+        verify(rsvpRepository).findByUserEmail(user.getEmail());
+    }
+
+    @Test
+    void getRecommendedEvents_shouldReturnRecommendedEvents_whenRsvpsExist() {
+        User user = new User("testuser", "test@test.com", "password", Role.USER);
+        Event rsvpdEvent = createTestEvent("RSVPd Event", "desc", "Club", "Music", "Hall",
+                testDate, true, "user1");
+        Event recommendedEvent = createTestEvent("Recommended Event", "desc", "Club", "Music", "Hall",
+                testDate.plusDays(1), true, "user1");
+
+        when(userRepository.findByUsername("testuser")).thenReturn(user);
+        when(rsvpRepository.findByUserEmail(user.getEmail())).thenReturn(List.of(rsvpdEvent));
+        when(eventRepository.findByCategory("Music")).thenReturn(List.of(rsvpdEvent, recommendedEvent));
+
+        RecommendedEvents result = eventService.getRecommendedEvents("testuser");
+
+        assertEquals(1, result.getRecommendedEvents().size());
+        assertEquals("Recommended Event", result.getRecommendedEvents().get(0).getTitle());
+        assertEquals(1, result.getCategoryCounts().size());
+        assertEquals(1L, result.getCategoryCounts().get("Music"));
+        verify(userRepository).findByUsername("testuser");
+        verify(rsvpRepository).findByUserEmail(user.getEmail());
+        verify(eventRepository).findByCategory("Music");
     }
 }

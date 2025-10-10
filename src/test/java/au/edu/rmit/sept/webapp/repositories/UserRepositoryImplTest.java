@@ -372,4 +372,26 @@ public class UserRepositoryImplTest {
         assertTrue(exception.getCause() instanceof SQLException);
         assertEquals("ResultSet error", exception.getCause().getMessage());
     }
+
+    @Test
+    void updateUser_shouldModifyFields() throws SQLException {
+        User u = userRepository.findByUsername("user1");
+        assertNotNull(u);
+
+        u.setEmail("user1_changed@example.com");
+        u.setPassword("newpass");
+        u.setRole(Role.USER);
+        u.setBanned(true);
+        u.setBannedAt(java.time.LocalDateTime.now());
+        u.setBannedBy("testadmin");
+        u.setBannedReason("test reason");
+
+        userRepository.update(u);
+
+        User updated = userRepository.findByUsername("user1");
+        assertNotNull(updated);
+        assertEquals("user1_changed@example.com", updated.getEmail());
+        assertEquals("newpass", updated.getPassword());
+        assertEquals(Role.USER, updated.getRole());
+    }
 }

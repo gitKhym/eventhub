@@ -3,27 +3,10 @@
 <head>
     <title>Superadmin Dashboard</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
-    <style>
-        body {
-            background-color: #f8f9fa;
-        }
-        .navbar-brand {
-            font-weight: bold;
-            color: #ffc107 !important;
-        }
-    </style>
+
 </head>
-<body>
-<nav class="navbar navbar-expand-lg navbar-light bg-white shadow-sm">
-    <div class="container">
-        <a class="navbar-brand fw-bold bg-black px-3 py-1 rounded-2" th:href="@{/}">
-            <span class="text-white">Event</span><span class="text-warning">Hub</span>
-        </a>
-        <div class="ms-auto d-flex gap-2">
-            <a th:href="@{/logout}" class="btn btn-outline-warning fw-semibold">Logout</a>
-        </div>
-    </div>
-</nav>
+<div>
+<div th:replace="~{fragments/global/navbar :: navbar}"></div>
 <div class="container py-5">
     <h2 class="mb-4">Superadmin Dashboard</h2>
     <div th:if="${success}" class="alert alert-success" th:text="${success}"></div>
@@ -46,7 +29,6 @@
         </form>
     </div>
 
-    <!-- Admins List -->
     <div class="card shadow-sm p-4">
         <h5 class="mb-3">Current Admins</h5>
         <table class="table table-bordered table-striped">
@@ -54,18 +36,35 @@
                 <tr>
                     <th>Username</th>
                     <th>Email</th>
-                    <th>Password</th>
+                    <th>Status</th>
+                    <th>Actions</th>
                 </tr>
             </thead>
             <tbody>
                 <tr th:each="admin : ${admins}">
                     <td th:text="${admin.username}">username</td>
                     <td th:text="${admin.email}">email</td>
-                    <td th:text="${admin.password}">password</td>
+                    <td>
+                        <span th:if="${admin.banned}" class="badge bg-danger">Banned</span>
+                        <span th:unless="${admin.banned}" class="badge bg-success">Active</span>
+                    </td>
+                    <td>
+                        <form th:action="@{/admin/ban}" method="post" th:if="${!admin.banned}" style="display:inline-block;">
+                            <input type="hidden" name="username" th:value="${admin.username}" />
+                            <input type="hidden" name="reason" value="Banned by superadmin" />
+                            <button class="btn btn-sm btn-danger">Ban</button>
+                        </form>
+                        <form th:action="@{/admin/unban}" method="post" th:if="${admin.banned}" style="display:inline-block;">
+                            <input type="hidden" name="username" th:value="${admin.username}" />
+                            <button class="btn btn-sm btn-success">Unban</button>
+                        </form>
+                    </td>
                 </tr>
             </tbody>
         </table>
     </div>
 </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 </body>
 </html>

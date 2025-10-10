@@ -29,4 +29,14 @@ public interface RsvpService {
 
     List<Rsvp> getByOrganiserAndFilters(String organiserUsername, String q, String status);
 
+    List<Rsvp> getByOrganiserAndEventIdAndFilters(String organiserUsername, Long eventId, String q, String status);
+
+    void checkInRsvp(Long rsvpId);
+
+    Rsvp getRsvpById(Long rsvpId);
+    
+    boolean validateAndCheckIn(Long eventScopedId, String qrPayload);
+
+    void markAttended(Long eventId, String attendeeEmail);
+
 }

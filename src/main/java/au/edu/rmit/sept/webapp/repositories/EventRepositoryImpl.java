@@ -3,6 +3,7 @@ package au.edu.rmit.sept.webapp.repositories;
 import au.edu.rmit.sept.webapp.models.Event;
 
 import org.springframework.stereotype.Repository;
+import java.math.BigDecimal;
 
 import javax.sql.DataSource;
 import java.sql.*;
@@ -63,8 +64,8 @@ public class EventRepositoryImpl implements EventRepository {
     public Event saveEvent(Event event) {
         String sql = """
                 INSERT INTO events
-                (title, event_description, club, category, event_location, event_date, published, created_by)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                (title, event_description, club, category, event_location, event_date, published, created_by, is_restricted, cost)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """;
 
         try (Connection connection = dataSource.getConnection();
@@ -78,6 +79,8 @@ public class EventRepositoryImpl implements EventRepository {
             statement.setTimestamp(6, Timestamp.valueOf(event.getDate()));
             statement.setBoolean(7, Boolean.TRUE.equals(event.getPublished()));
             statement.setString(8, event.getCreatedBy());
+            statement.setBoolean(9, event.isRestricted());
+            statement.setBigDecimal(10, event.getCost());
 
             int rowsInserted = statement.executeUpdate();
             if (rowsInserted == 0) {
@@ -153,6 +156,14 @@ public class EventRepositoryImpl implements EventRepository {
         event.setDate(rs.getTimestamp("event_date").toLocalDateTime());
         event.setPublished(rs.getBoolean("published"));
         event.setCreatedBy(rs.getString("created_by"));
+        event.setRestricted(rs.getBoolean("is_restricted"));
+        
+        BigDecimal cost = rs.getBigDecimal("cost");
+        if (rs.wasNull()) {
+            cost = BigDecimal.ZERO;
+        }
+        event.setCost(cost);
+        
         return event;
     }
 
@@ -166,7 +177,9 @@ public class EventRepositoryImpl implements EventRepository {
                     category = ?,
                     event_location = ?,
                     event_date = ?,
-                    published = ?
+                    published = ?,
+                    is_restricted = ?,
+                    cost = ?
                 WHERE event_id = ?
                 """;
 
@@ -180,7 +193,9 @@ public class EventRepositoryImpl implements EventRepository {
             statement.setString(5, event.getLocation());
             statement.setTimestamp(6, Timestamp.valueOf(event.getDate()));
             statement.setBoolean(7, Boolean.TRUE.equals(event.getPublished()));
-            statement.setLong(8, event.getId());
+            statement.setBoolean(8, event.isRestricted());
+            statement.setBigDecimal(9, event.getCost());
+            statement.setLong(10, event.getId());
 
             int rowsUpdated = statement.executeUpdate();
             if (rowsUpdated == 0) {
@@ -280,6 +295,70 @@ public class EventRepositoryImpl implements EventRepository {
         }
 
         return events;
+    }
+
+    @Override
+    public List<Event> findByCreator(String username) {
+        if (username == null || username.trim().isEmpty()) {
+            return new ArrayList<>();
+        }
+
+        String sql = """
+                    SELECT * FROM events
+                    WHERE CREATED_BY = ?
+                    ORDER BY EVENT_DATE ASC
+                """;
+
+        List<Event> events = new ArrayList<>();
+
+        try (Connection connection = dataSource.getConnection();
+                PreparedStatement statement = connection.prepareStatement(sql)) {
+
+            statement.setString(1, username);
+
+            try (ResultSet rs = statement.executeQuery()) {
+                while (rs.next()) {
+                    events.add(mapRow(rs));
+                }
+            }
+
+        } catch (SQLException e) {
+            throw new RuntimeException("Error fetching events for creator: " + username, e);
+        }
+
+        return events;
+    }
+
+    @Override
+    public List<Event> findByCategory(String category) {
+        StringBuilder sql = new StringBuilder("SELECT * FROM events WHERE published = TRUE");
+        List<Object> params = new ArrayList<>();
+
+        if (category != null && !category.isBlank()) {
+            sql.append(" AND LOWER(category) = ?");
+            params.add(category.toLowerCase());
+        }
+
+        sql.append(" ORDER BY event_date ASC");
+
+        try (Connection connection = dataSource.getConnection();
+                PreparedStatement statement = connection.prepareStatement(sql.toString())) {
+
+            for (int i = 0; i < params.size(); i++) {
+                statement.setObject(i + 1, params.get(i));
+            }
+
+            try (ResultSet rs = statement.executeQuery()) {
+                List<Event> events = new ArrayList<>();
+                while (rs.next()) {
+                    events.add(mapRow(rs));
+                }
+                return events;
+            }
+
+        } catch (SQLException e) {
+            throw new RuntimeException("Error searching events", e);
+        }
     }
 
 }

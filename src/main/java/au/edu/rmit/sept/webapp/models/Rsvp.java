@@ -10,6 +10,8 @@ public class Rsvp {
     private String rsvpStatus;
     private LocalDateTime rsvpAt;
     private String eventTitle;
+    private byte[] qrCode;
+    private boolean attended;
 
     private int tickets = 1;
 
@@ -80,6 +82,22 @@ public class Rsvp {
 
     public void setTickets(int tickets) {  
         this.tickets = tickets; 
+    }
+
+    public byte[] getQrCode() {
+        return qrCode;
+    }
+
+    public void setQrCode(byte[] qrCode) {
+        this.qrCode = qrCode;
+    }
+
+    public boolean isAttended() {
+        return attended;
+    }
+
+    public void setAttended(boolean attended) {
+        this.attended = attended;
     }
     
 }

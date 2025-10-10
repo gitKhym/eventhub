@@ -16,6 +16,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.PreparedStatement;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
+import static org.hamcrest.Matchers.*;
 
 @SpringBootTest
 @AutoConfigureMockMvc  
@@ -328,5 +330,48 @@ public void helpers_shouldCoverNullAndEqualPaths() {
     org.junit.jupiter.api.Assertions.assertTrue(se3);
     org.junit.jupiter.api.Assertions.assertTrue(se4);
 }
+
+    @Test
+    public void register_shouldSetSessionAttributes() throws Exception {
+        String u = uniq();
+        String username = "sessuser_" + u;
+        String email = username + "@test.com";
+        String pass = "SessPass1!";
+
+        mockMvc.perform(post("/register")
+                .param("username", username)
+                .param("email", email)
+                .param("password", pass))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/"))
+                .andExpect(request().sessionAttribute("username", is(username)))
+                .andExpect(request().sessionAttribute("email", is(email)))
+                .andExpect(request().sessionAttribute("role", is("USER")));
+    }
+
+    @Test
+    public void login_shouldSetSessionAttributes() throws Exception {
+        String u = uniq();
+        String username = "login_sess_" + u;
+        String email = username + "@test.com";
+        String pass = "LoginPass1!";
+
+        // register first
+        mockMvc.perform(post("/register")
+                .param("username", username)
+                .param("email", email)
+                .param("password", pass))
+                .andExpect(status().is3xxRedirection());
+
+        // login
+        mockMvc.perform(post("/login")
+                .param("email", email)
+                .param("password", pass))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/"))
+                .andExpect(request().sessionAttribute("username", is(username)))
+                .andExpect(request().sessionAttribute("email", is(email)))
+                .andExpect(request().sessionAttribute("role", is("USER")));
+    }
 
 }

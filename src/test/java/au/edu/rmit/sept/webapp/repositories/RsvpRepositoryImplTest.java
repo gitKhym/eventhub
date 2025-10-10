@@ -408,13 +408,14 @@ public class RsvpRepositoryImplTest {
         long e = insertDummyEvent("X", "d", "c", "k", "loc", LocalDateTime.now().plusDays(2), true, "tester");
 
         Rsvp r = new Rsvp();
+        r.setRsvpId(999L);
         r.setEventId(e);
         r.setAttendeeEmail("missing@user.com");
         r.setRsvpStatus("INTERESTED");
         r.setRsvpAt(LocalDateTime.now());
 
         RuntimeException ex = assertThrows(RuntimeException.class, () -> repo.updateRsvp(r));
-        assertTrue(ex.getMessage().contains("Error updating RSVP"));
+        assertEquals("No RSVP found to update with id " + r.getRsvpId(), ex.getMessage());
     }
 
     @Test
