@@ -113,7 +113,8 @@ public class UserRepositoryImpl implements UserRepository {
         try {
             user.setBanned(rs.getBoolean("banned"));
             java.sql.Timestamp ts = rs.getTimestamp("banned_at");
-            if (ts != null) user.setBannedAt(ts.toLocalDateTime());
+            if (ts != null)
+                user.setBannedAt(ts.toLocalDateTime());
             user.setBannedBy(rs.getString("banned_by"));
             user.setBannedReason(rs.getString("banned_reason"));
         } catch (SQLException ignore) {
@@ -122,14 +123,17 @@ public class UserRepositoryImpl implements UserRepository {
     }
 
     @Override
-    public User update(User user) {
+    public User updateUserStatus(User user) {
         String fullSql = "UPDATE users SET email = ?, password = ?, role = ?, banned = ?, banned_at = ?, banned_by = ?, banned_reason = ? WHERE username = ?";
         try (Connection conn = dataSource.getConnection(); PreparedStatement stmt = conn.prepareStatement(fullSql)) {
             stmt.setString(1, user.getEmail());
             stmt.setString(2, user.getPassword());
             stmt.setString(3, user.getRole().name());
-            stmt.setBoolean(4, Boolean.TRUE.equals(user.getBanned()));
-            if (user.getBannedAt() != null) stmt.setTimestamp(5, java.sql.Timestamp.valueOf(user.getBannedAt())); else stmt.setTimestamp(5, null);
+            stmt.setBoolean(4, user.getBanned());
+            if (user.getBannedAt() != null)
+                stmt.setTimestamp(5, java.sql.Timestamp.valueOf(user.getBannedAt()));
+            else
+                stmt.setTimestamp(5, null);
             stmt.setString(6, user.getBannedBy());
             stmt.setString(7, user.getBannedReason());
             stmt.setString(8, user.getUsername());
@@ -154,7 +158,9 @@ public class UserRepositoryImpl implements UserRepository {
     public List<User> findBannedUsers() {
         List<User> users = new ArrayList<>();
         String sql = "SELECT * FROM users WHERE banned = TRUE";
-        try (Connection conn = dataSource.getConnection(); PreparedStatement stmt = conn.prepareStatement(sql); ResultSet rs = stmt.executeQuery()) {
+        try (Connection conn = dataSource.getConnection();
+                PreparedStatement stmt = conn.prepareStatement(sql);
+                ResultSet rs = stmt.executeQuery()) {
             while (rs.next()) {
                 users.add(mapResultSetToUser(rs));
             }

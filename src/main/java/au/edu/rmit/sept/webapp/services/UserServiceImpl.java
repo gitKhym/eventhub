@@ -49,7 +49,8 @@ public class UserServiceImpl implements UserService {
         List<User> all = users.findAll();
         List<User> regular = new java.util.ArrayList<>();
         for (User u : all) {
-            if (u.getRole() != au.edu.rmit.sept.webapp.models.Role.ADMIN && u.getRole() != au.edu.rmit.sept.webapp.models.Role.SUPERADMIN) {
+            if (u.getRole() != au.edu.rmit.sept.webapp.models.Role.ADMIN
+                    && u.getRole() != au.edu.rmit.sept.webapp.models.Role.SUPERADMIN) {
                 regular.add(u);
             }
         }
@@ -64,25 +65,29 @@ public class UserServiceImpl implements UserService {
     @Override
     public void banUser(String username, String adminUsername, String reason) {
         User u = users.findByUsername(username);
-        if (u == null) throw new IllegalArgumentException("User not found");
-        if (Boolean.TRUE.equals(u.getBanned())) return;
+        if (u == null)
+            throw new IllegalArgumentException("User not found");
+        if (Boolean.TRUE.equals(u.getBanned()))
+            return;
         u.setBanned(true);
         u.setBannedAt(java.time.LocalDateTime.now());
         u.setBannedBy(adminUsername);
         u.setBannedReason(reason);
-        users.update(u);
+        users.updateUserStatus(u);
     }
 
     @Override
     public void unbanUser(String username, String adminUsername) {
         User u = users.findByUsername(username);
-        if (u == null) throw new IllegalArgumentException("User not found");
-        if (!Boolean.TRUE.equals(u.getBanned())) return;
+        if (u == null)
+            throw new IllegalArgumentException("User not found");
+        if (!Boolean.TRUE.equals(u.getBanned()))
+            return;
         u.setBanned(false);
         u.setBannedAt(null);
         u.setBannedBy(adminUsername);
         u.setBannedReason(null);
-        users.update(u);
+        users.updateUserStatus(u);
     }
 
     @Override
