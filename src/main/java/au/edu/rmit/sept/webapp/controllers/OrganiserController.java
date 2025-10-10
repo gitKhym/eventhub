@@ -7,15 +7,21 @@ import au.edu.rmit.sept.webapp.services.RsvpService;
 import au.edu.rmit.sept.webapp.services.EventService;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 @Controller
 @RequestMapping("/organiser")
@@ -99,22 +105,7 @@ public class OrganiserController {
         return "organiser/feedback-dashboard";
     }
 
-    @GetMapping("/rsvp/{rsvpId}/check-in")
-    public String checkInRsvp(@PathVariable("rsvpId") Long rsvpId, RedirectAttributes redirectAttributes) {
-        Rsvp rsvp = rsvpService.getRsvpById(rsvpId);
-        if (rsvp != null) {
-            if (!rsvp.isAttended()) {
-                rsvpService.checkInRsvp(rsvpId);
-                redirectAttributes.addFlashAttribute("successMessage", "Check-in successful for " + rsvp.getAttendeeName());
-            } else {
-                redirectAttributes.addFlashAttribute("errorMessage", "User " + rsvp.getAttendeeName() + " has already been checked in.");
-            }
-            return "redirect:/organiser/rsvps-dashboard?eventId=" + rsvp.getEventId();
-        } else {
-            redirectAttributes.addFlashAttribute("errorMessage", "Invalid RSVP ID.");
-            return "redirect:/organiser";
-        }
-    }
+    
 
     @GetMapping("/events-for-rsvps")
     public String eventsForRsvps(HttpSession session, Model model) {
@@ -124,5 +115,32 @@ public class OrganiserController {
         }
         model.addAttribute("events", eventService.getEventsByCreator(organiser)); // this bit
         return "organiser/event-list";
+    }
+
+    @GetMapping("/events/{eventId}/scanner")
+    public String scannerPage(@PathVariable Long eventId, HttpSession session, Model model) {
+        String organiser = (String) session.getAttribute("username");
+        if (organiser == null || organiser.isBlank()) return "redirect:/login";
+        model.addAttribute("eventId", eventId);
+        return "organiser/qr-scanner";
+    }
+
+    @PostMapping(path = "/events/{eventId}/scanner/verify", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    @ResponseBody
+    public Map<String, Object> verifyScan(@PathVariable Long eventId,
+                                          @RequestBody Map<String, String> body,
+                                          HttpSession session) {
+        Map<String, Object> resp = new HashMap<>();
+        String organiser = (String) session.getAttribute("username");
+        if (organiser == null || organiser.isBlank()) {
+            resp.put("ok", false);
+            resp.put("message", "Not authenticated.");
+            return resp;
+        }
+        String payload = body.get("payload");
+        boolean ok = rsvpService.validateAndCheckIn(eventId, payload);
+        resp.put("ok", ok);
+        resp.put("message", ok ? "Check-in successful." : "Invalid QR or wrong event.");
+        return resp;
     }
 }

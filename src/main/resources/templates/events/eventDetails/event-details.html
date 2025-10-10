@@ -222,23 +222,25 @@
     <!-- Share Modal -->
     <div th:replace="~{fragments/global/share-modal :: share-modal}"></div>
 
-    <!-- QR Code Modal -->
-    <div class="modal fade" id="qrCodeModal" tabindex="-1">
-      <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content">
-          <div class="modal-header">
-            <h5 class="modal-title" id="qrCodeModalLabel">Your QR Code</h5>
-            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-          </div>
-          <div class="modal-body text-center">
-            <img th:if="${qrCodeBase64}" th:src="'data:image/png;base64,' + ${qrCodeBase64}" alt="Your RSVP QR Code"
-              class="img-fluid" />
-            <p class="mt-2">Present this at the event to check in.</p>
-            <p class="small text-muted" th:if="${qrCodeLink}" th:text="${qrCodeLink}"></p>
+    <!-- QR Code Modal (regular events) -->
+      <div class="modal fade" id="qrCodeModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+          <div class="modal-content">
+            <div class="modal-header">
+              <h5 class="modal-title" id="qrCodeModalLabel">Your QR Code</h5>
+              <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body text-center">
+              <img th:if="${qrCodeBase64}"
+                   th:src="'data:image/png;base64,' + ${qrCodeBase64}"
+                   alt="Your RSVP QR Code"
+                   class="img-fluid" />
+              <p class="mt-2">Present this at the event to check in.</p>
+              <!-- NOTE: No qrCodeLink printed (secure scanner-based flow) -->
+            </div>
           </div>
         </div>
       </div>
-    </div>
     <!-- Tickets Modal for Restricted Events -->
     <div class="modal fade" id="ticketsModal" tabindex="-1">
       <div class="modal-dialog modal-dialog-centered modal-lg">
@@ -266,18 +268,18 @@
                     </p>
                   </div>
                   <div class="col-md-4 text-center">
-                    <img th:if="${ticket.qrCodeBase64}" th:src="'data:image/png;base64,' + ${ticket.qrCodeBase64}"
-                      alt="Ticket QR Code" class="img-fluid" style="max-width: 120px;">
-                    <p class="small text-muted mt-2">
-                      <a th:href="@{'/events/' + ${event.id} + '/tickets/' + ${ticket.ticketId} + '/scan'}"
-                        class="text-decoration-none" target="_blank">
-                        Scan Ticket URL
-                      </a>
-                    </p>
+                      <img th:if="${ticket.qrCodeBase64}"
+                           th:src="'data:image/png;base64,' + ${ticket.qrCodeBase64}"
+                           alt="Ticket QR Code"
+                           class="img-fluid" style="max-width: 120px;">
+                      <p class="small text-muted mt-2">
+                        <!-- No scan URL; organiser scans this QR with the event-scoped scanner -->
+                        Present this ticket QR at entry.
+                      </p>
+                    </div>
                   </div>
                 </div>
               </div>
-            </div>
 
             <!-- Message if no tickets found -->
             <div th:if="${tickets == null or tickets.empty}" class="text-center py-4">

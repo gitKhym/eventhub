@@ -137,7 +137,6 @@ public class EventController {
 
         if (rsvp != null && rsvp.getQrCode() != null) {
             model.addAttribute("qrCodeBase64", Base64.getEncoder().encodeToString(rsvp.getQrCode()));
-            model.addAttribute("qrCodeLink", "/rsvp/" + rsvp.getRsvpId() + "/check-in");
         }
 
         boolean hasRsvped = rsvp != null;
