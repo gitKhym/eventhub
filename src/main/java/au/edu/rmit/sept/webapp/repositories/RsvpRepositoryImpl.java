@@ -420,4 +420,20 @@ public class RsvpRepositoryImpl implements RsvpRepository {
         }
         return 0;
     }
+
+    @Override
+    public void updateAttended(Long eventId, String attendeeEmail, boolean attended) {
+        String sql = "UPDATE rsvps SET attended = ? WHERE event_id = ? AND attendee_email = ?";
+        try (Connection c = source.getConnection();
+                PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setBoolean(1, attended);
+            ps.setLong(2, eventId);
+            ps.setString(3, attendeeEmail);
+            ps.executeUpdate();
+        } catch (SQLException e) {
+            throw new RuntimeException("Error updating RSVP.attended for event " + eventId + " and " + attendeeEmail,
+                    e);
+        }
+    }
+
 }
