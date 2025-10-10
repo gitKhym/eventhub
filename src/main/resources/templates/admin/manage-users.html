@@ -16,6 +16,10 @@
             <p>You can ban or unban any users of your choosing.</p>
         </div>
 
+        <!-- Flash messages -->
+        <div th:if="${success}" class="alert alert-success" th:text="${success}"></div>
+        <div th:if="${error}" class="alert alert-danger" th:text="${error}"></div>
+
         <!-- User Management Section -->
         <div id="userManagement" class="mt-5">
           <div class="card shadow-sm">
