@@ -35,6 +35,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import au.edu.rmit.sept.webapp.models.Ticket;
 import au.edu.rmit.sept.webapp.services.TicketService;
 import au.edu.rmit.sept.webapp.utils.QrCodeGenerator;
 import com.google.zxing.WriterException;
@@ -140,6 +141,26 @@ public class EventController {
 
         boolean hasRsvped = rsvp != null;
         model.addAttribute("hasRsvped", hasRsvped);
+
+        if (event.isRestricted() && userEmail != null) {
+            List<Ticket> userTickets = ticketService.getTicketsByEventAndUser(id, userEmail);
+            
+            List<Map<String, Object>> ticketsWithQrCodes = new ArrayList<>();
+            for (Ticket ticket : userTickets) {
+                Map<String, Object> ticketData = new HashMap<>();
+                ticketData.put("ticketId", ticket.getTicketId());
+                ticketData.put("eventId", ticket.getEventId());
+                ticketData.put("username", ticket.getUsername());
+                ticketData.put("attended", ticket.isAttended());
+                
+                if (ticket.getQrCode() != null) {
+                    String qrCodeBase64 = Base64.getEncoder().encodeToString(ticket.getQrCode());
+                    ticketData.put("qrCodeBase64", qrCodeBase64);
+                }
+                ticketsWithQrCodes.add(ticketData);
+            }
+            model.addAttribute("tickets", ticketsWithQrCodes);
+        }
 
         // Success message if feedback was submitted
         if ("true".equals(feedbackSubmitted)) {
@@ -682,17 +703,8 @@ public String eventGallery(@PathVariable Long id, Model model) {
             Rsvp savedRsvp = rsvpService.saveRsvp(rsvp);
 
             for (int i = 0; i < tickets; i++) {
-                // Generate unique QR code data
-                String qrData = String.format(
-                    "Event: %s|User: %s|Ticket: %d/%d|RSVP: %d",
-                    event.getTitle(), email, i + 1, tickets, savedRsvp.getRsvpId()
-                );
-                
-                // Generate QR code
-                byte[] qrCode = QrCodeGenerator.generateQRCodeImage(qrData, 250, 250);
-                
-                // Create and save ticket
-                ticketService.createTicket(id, email, qrCode);
+                // Create and save ticket (QR code is generated automatically in TicketService)
+                ticketService.createTicket(id, email);
             }
 
             // Clear session attributes
@@ -736,5 +748,39 @@ public String eventGallery(@PathVariable Long id, Model model) {
         model.addAttribute("totalCost", totalCost);
 
         return "events/payment";
+    }
+
+    @GetMapping("/events/{eventId}/tickets/{ticketId}/scan")
+    public String scanTicket(@PathVariable Long eventId, 
+                            @PathVariable Long ticketId,
+                            RedirectAttributes redirectAttributes) {
+        
+        try {
+            Ticket ticket = ticketService.getTicketById(ticketId);
+            
+            if (ticket == null) {
+                redirectAttributes.addFlashAttribute("error", "Ticket not found");
+                return "redirect:/events/" + eventId;
+            }
+            
+            if (!ticket.getEventId().equals(eventId)) {
+                redirectAttributes.addFlashAttribute("error", "Invalid ticket for this event");
+                return "redirect:/events/" + eventId;
+            }
+            
+            if (ticket.isAttended()) {
+                redirectAttributes.addFlashAttribute("info", "Ticket already scanned");
+                return "redirect:/events/" + eventId;
+            }
+            
+            ticketService.markTicketAsAttended(ticketId);
+            
+            redirectAttributes.addFlashAttribute("ticketScanned", true);
+            
+        } catch (Exception e) {
+            redirectAttributes.addFlashAttribute("error", "Error scanning ticket: " + e.getMessage());
+        }
+        
+        return "redirect:/events/" + eventId;
     }
 }

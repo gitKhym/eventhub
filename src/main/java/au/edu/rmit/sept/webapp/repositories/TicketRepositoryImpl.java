@@ -135,4 +135,27 @@ public class TicketRepositoryImpl implements TicketRepository {
         ticket.setAttended(rs.getBoolean("attended"));
         return ticket;
     }
+
+    @Override
+    public List<Ticket> findByEventIdAndUsername(Long eventId, String username) {
+        String sql = "SELECT * FROM tickets WHERE event_id = ? AND username = ? ORDER BY ticket_id";
+        List<Ticket> tickets = new ArrayList<>();
+        
+        try (Connection connection = dataSource.getConnection();
+            PreparedStatement statement = connection.prepareStatement(sql)) {
+            
+            statement.setLong(1, eventId);
+            statement.setString(2, username);
+            
+            try (ResultSet rs = statement.executeQuery()) {
+                while (rs.next()) {
+                    tickets.add(mapRow(rs));
+                }
+            }
+            
+        } catch (SQLException e) {
+            throw new RuntimeException("Error finding tickets for event: " + eventId + " and user: " + username, e);
+        }
+        return tickets;
+    }
 }
