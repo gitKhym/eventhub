@@ -61,6 +61,28 @@ public class EventRepositoryImpl implements EventRepository {
     }
 
     @Override
+    public Event findByIdIncludingDeleted(Long id) {
+        if (id == null) {
+            return null;
+        }
+        String sql = "SELECT * FROM events WHERE event_id = ?";
+        try (Connection connection = dataSource.getConnection();
+                PreparedStatement statement = connection.prepareStatement(sql)) {
+
+            statement.setLong(1, id);
+            try (ResultSet rs = statement.executeQuery()) {
+                if (rs.next()) {
+                    return mapRow(rs);
+                }
+            }
+
+        } catch (SQLException e) {
+            throw new RuntimeException("Error finding event (including deleted) with id " + id, e);
+        }
+        return null;
+    }
+
+    @Override
     public Event saveEvent(Event event) {
         String sql = """
                 INSERT INTO events
@@ -161,8 +183,8 @@ public class EventRepositoryImpl implements EventRepository {
         event.setCreatedBy(rs.getString("created_by"));
         event.setRestricted(rs.getBoolean("is_restricted"));
         event.setDeleted(rs.getBoolean("deleted"));
-        event.setDeletedBy("deleted_by");
-        event.setDeletionReason("deletion_reason");
+        event.setDeletedBy(rs.getString("deleted_by"));
+        event.setDeletionReason(rs.getString("deletion_reason"));
 
         BigDecimal cost = rs.getBigDecimal("cost");
         if (rs.wasNull()) {

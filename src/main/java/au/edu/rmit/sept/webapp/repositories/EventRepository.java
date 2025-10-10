@@ -27,4 +27,6 @@ public interface EventRepository {
 
     public List<Event> findAllIncludingAdminDeleted();
 
+    public Event findByIdIncludingDeleted(Long id);
+
 }
