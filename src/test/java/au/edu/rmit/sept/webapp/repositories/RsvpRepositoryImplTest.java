@@ -9,7 +9,6 @@ import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -795,35 +794,85 @@ public class RsvpRepositoryImplTest {
     }
 
     @Test
-void countByEventIdAndAttended_shouldReturnZero_whenResultSetHasNoRows() throws Exception {
-    // Mock a DataSource that returns a PreparedStatement whose ResultSet has NO rows
-    DataSource ds = mock(DataSource.class);
-    Connection conn = mock(Connection.class);
-    PreparedStatement ps = mock(PreparedStatement.class);
-    ResultSet rs = mock(ResultSet.class);
+    void countByEventIdAndAttended_shouldReturnZero_whenResultSetHasNoRows() throws Exception {
+        // Mock a DataSource that returns a PreparedStatement whose ResultSet has NO rows
+        DataSource ds = mock(DataSource.class);
+        Connection conn = mock(Connection.class);
+        PreparedStatement ps = mock(PreparedStatement.class);
+        ResultSet rs = mock(ResultSet.class);
 
-    when(ds.getConnection()).thenReturn(conn);
-    when(conn.prepareStatement(anyString())).thenReturn(ps);
-    // Bind parameters OK
-    doNothing().when(ps).setLong(anyInt(), anyLong());
-    doNothing().when(ps).setBoolean(anyInt(), anyBoolean());
-    when(ps.executeQuery()).thenReturn(rs);
+        when(ds.getConnection()).thenReturn(conn);
+        when(conn.prepareStatement(anyString())).thenReturn(ps);
+        // Bind parameters OK
+        doNothing().when(ps).setLong(anyInt(), anyLong());
+        doNothing().when(ps).setBoolean(anyInt(), anyBoolean());
+        when(ps.executeQuery()).thenReturn(rs);
 
-    // Critical: NO rows -> rs.next() returns false
-    when(rs.next()).thenReturn(false);
+        // Critical: NO rows -> rs.next() returns false
+        when(rs.next()).thenReturn(false);
 
-    RsvpRepositoryImpl repo = new RsvpRepositoryImpl(ds);
+        RsvpRepositoryImpl repo = new RsvpRepositoryImpl(ds);
 
-    int outTrue = repo.countByEventIdAndAttended(999L, true);
-    int outFalse = repo.countByEventIdAndAttended(999L, false);
+        int outTrue = repo.countByEventIdAndAttended(999L, true);
+        int outFalse = repo.countByEventIdAndAttended(999L, false);
 
-    assertEquals(0, outTrue, "Should return 0 when no rows are present");
-    assertEquals(0, outFalse, "Should return 0 when no rows are present");
+        assertEquals(0, outTrue, "Should return 0 when no rows are present");
+        assertEquals(0, outFalse, "Should return 0 when no rows are present");
 
-    // sanity on interactions
-    verify(conn, atLeastOnce()).prepareStatement(anyString());
-    verify(ps, atLeastOnce()).executeQuery();
-    verify(rs, atLeastOnce()).next();
-}
+        // sanity on interactions
+        verify(conn, atLeastOnce()).prepareStatement(anyString());
+        verify(ps, atLeastOnce()).executeQuery();
+        verify(rs, atLeastOnce()).next();
+    }
 
+    @Test
+    void shouldReturnCountWhenResultExists() throws Exception {
+        DataSource ds = mock(DataSource.class);
+        Connection conn = mock(Connection.class);
+        PreparedStatement ps = mock(PreparedStatement.class);
+        ResultSet rs = mock(ResultSet.class);
+
+        when(ds.getConnection()).thenReturn(conn);
+        when(conn.prepareStatement(anyString())).thenReturn(ps);
+        when(ps.executeQuery()).thenReturn(rs);
+        when(rs.next()).thenReturn(true);
+        when(rs.getInt(1)).thenReturn(5);
+
+        RsvpRepositoryImpl repo = new RsvpRepositoryImpl(ds);
+        int count = repo.countTotalRsvpsByOrganiser("Moey");
+
+        assertEquals(5, count);
+        verify(ps).setString(1, "Moey");
+    }
+
+    @Test
+    void shouldReturnZeroWhenNoResults() throws Exception {
+        DataSource ds = mock(DataSource.class);
+        Connection conn = mock(Connection.class);
+        PreparedStatement ps = mock(PreparedStatement.class);
+        ResultSet rs = mock(ResultSet.class);
+
+        when(ds.getConnection()).thenReturn(conn);
+        when(conn.prepareStatement(anyString())).thenReturn(ps);
+        when(ps.executeQuery()).thenReturn(rs);
+        when(rs.next()).thenReturn(false);
+
+        RsvpRepositoryImpl repo = new RsvpRepositoryImpl(ds);
+        int count = repo.countTotalRsvpsByOrganiser("Moey");
+
+        assertEquals(0, count);
+    }
+
+    @Test
+    void shouldThrowRuntimeExceptionOnSqlError() throws Exception {
+        DataSource ds = mock(DataSource.class);
+        when(ds.getConnection()).thenThrow(new SQLException("DB error"));
+
+        RsvpRepositoryImpl repo = new RsvpRepositoryImpl(ds);
+
+        RuntimeException ex = assertThrows(RuntimeException.class,
+                () -> repo.countTotalRsvpsByOrganiser("Moey"));
+
+        assertTrue(ex.getMessage().contains("Error counting RSVPs"));
+    }
 }
