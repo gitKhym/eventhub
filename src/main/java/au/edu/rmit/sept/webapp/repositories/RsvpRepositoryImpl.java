@@ -205,14 +205,39 @@ public class RsvpRepositoryImpl implements RsvpRepository {
 
     @Override
     public void deleteRsvp(Long eventId, String email) {
-        String sql = "DELETE FROM rsvps WHERE event_id = ? AND attendee_email = ?";
-        try (Connection c = source.getConnection();
-                PreparedStatement ps = c.prepareStatement(sql)) {
-            ps.setLong(1, eventId);
-            ps.setString(2, email);
-            ps.executeUpdate();
+        String deleteTicketsSql = "DELETE FROM tickets WHERE event_id = ? AND username = ?";
+        String deleteRsvpSql = "DELETE FROM rsvps WHERE event_id = ? AND attendee_email = ?";
+
+        try (Connection connection = source.getConnection()) {
+            // Start transaction
+            connection.setAutoCommit(false);
+
+            try {
+                // 1. Delete tickets for this RSVP
+                try (PreparedStatement ticketStmt = connection.prepareStatement(deleteTicketsSql)) {
+                    ticketStmt.setLong(1, eventId);
+                    ticketStmt.setString(2, email);
+                    ticketStmt.executeUpdate();
+                }
+
+                // 2. Delete the RSVP itself
+                try (PreparedStatement rsvpStmt = connection.prepareStatement(deleteRsvpSql)) {
+                    rsvpStmt.setLong(1, eventId);
+                    rsvpStmt.setString(2, email);
+                    rsvpStmt.executeUpdate();
+                }
+
+                // Commit transaction
+                connection.commit();
+
+            } catch (SQLException e) {
+                // Rollback if anything fails
+                connection.rollback();
+                throw e;
+            }
+
         } catch (SQLException e) {
-            throw new RuntimeException("Error deleting RSVP for event " + eventId, e);
+            throw new RuntimeException("Error deleting RSVP and associated tickets for event " + eventId, e);
         }
     }
 
