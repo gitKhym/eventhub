@@ -35,7 +35,7 @@ import au.edu.rmit.sept.webapp.services.EventService;
 import au.edu.rmit.sept.webapp.services.FeedbackService;
 import au.edu.rmit.sept.webapp.services.RsvpService;
 import au.edu.rmit.sept.webapp.services.EventImageService;
-import au.edu.rmit.sept.webapp.services.TicketService;
+import au.edu.rmit.sept.webapp.services.TicketServiceImpl;
 
 import org.springframework.ui.ExtendedModelMap;
 import org.springframework.ui.Model;
@@ -63,7 +63,7 @@ public class EventControllerTest {
         private EventImageService eventImageService;
 
         @MockBean
-        private TicketService ticketService;
+        private TicketServiceImpl ticketService;
 
         private Event testEvent;
         private LocalDateTime testDate;

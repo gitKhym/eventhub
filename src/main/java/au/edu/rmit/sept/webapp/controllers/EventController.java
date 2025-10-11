@@ -36,7 +36,7 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import au.edu.rmit.sept.webapp.models.Ticket;
-import au.edu.rmit.sept.webapp.services.TicketService;
+import au.edu.rmit.sept.webapp.services.TicketServiceImpl;
 import au.edu.rmit.sept.webapp.utils.QrCodeGenerator;
 import com.google.zxing.WriterException;
 import java.io.IOException;
@@ -60,11 +60,11 @@ public class EventController {
     private final FeedbackService feedbackService;
     private final EventImageService eventImageService;
 
-    private final TicketService ticketService;
+    private final TicketServiceImpl ticketService;
 
     @Autowired
     public EventController(EventService service, RsvpService rsvpService, FeedbackService feedbackService,
-            EventImageService eventImageService, TicketService ticketService) {
+            EventImageService eventImageService, TicketServiceImpl ticketService) {
         this.eventService = service;
         this.rsvpService = rsvpService;
         this.feedbackService = feedbackService;

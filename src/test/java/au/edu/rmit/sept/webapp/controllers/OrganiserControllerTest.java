@@ -19,7 +19,7 @@ import au.edu.rmit.sept.webapp.models.Rsvp;
 import au.edu.rmit.sept.webapp.services.EventService;
 import au.edu.rmit.sept.webapp.services.FeedbackService;
 import au.edu.rmit.sept.webapp.services.RsvpService;
-import au.edu.rmit.sept.webapp.services.TicketService;
+import au.edu.rmit.sept.webapp.services.TicketServiceImpl;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -35,7 +35,7 @@ import org.springframework.http.MediaType;
 
 import au.edu.rmit.sept.webapp.models.Event;
 import au.edu.rmit.sept.webapp.services.EventService;
-import au.edu.rmit.sept.webapp.services.TicketService;
+import au.edu.rmit.sept.webapp.services.TicketServiceImpl;
 // inner row type returned by service:
 import au.edu.rmit.sept.webapp.models.AttendeeRow;
 
@@ -56,7 +56,7 @@ class OrganiserControllerTest {
 private EventService eventService;
 
 @MockBean
-private TicketService ticketService;
+private TicketServiceImpl ticketService;
 
         
         @MockBean
