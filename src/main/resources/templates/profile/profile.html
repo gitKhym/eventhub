@@ -63,11 +63,18 @@
                                 th:with="firstDayOfMonth=${T(java.time.LocalDate).of(currentYear, currentMonth, 1)},
                                          dayOfMonth=${week * 7 + day - firstDayOfMonth.dayOfWeek.value % 7 + 1},
                                          date=${dayOfMonth > 0 && dayOfMonth <= yearMonth.lengthOfMonth() ? firstDayOfMonth.plusDays(dayOfMonth - 1) : null}">
-                                <div th:if="${date != null}" class="p-2 border-bottom">
+                                <div th:if="${date != null}" th:classappend="${date == T(java.time.LocalDate).now() ? ' bg-info bg-opacity-25 rounded' : ''}"
+                                     class="p-2 border-bottom" style="min-height:80px;">
+                                    <!-- Day Number -->
                                     <strong th:text="${date.dayOfMonth}"></strong>
+
+                                    <!-- RSVP Events -->
                                     <div th:each="event : ${rsvpEvents}"
-                                         th:if="${#temporals.format(event.date, 'yyyy-MM-dd') == date.toString()}">
-                                        <a th:href="@{'/events/' + ${event.id}}" class="badge bg-warning text-dark d-block mt-1 text-decoration-none">
+                                         th:if="${#temporals.format(event.date, 'yyyy-MM-dd') == date.toString()}"
+                                         class="d-grid gap-1 mt-1">
+                                        <a th:href="@{'/events/' + ${event.id}}"
+                                           class="badge bg-warning text-dark text-truncate text-decoration-none"
+                                           style="overflow: hidden; white-space: nowrap;">
                                             <span th:text="${event.title}"></span>
                                         </a>
                                     </div>
