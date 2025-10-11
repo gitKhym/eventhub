@@ -2,140 +2,87 @@
 <html xmlns:th="http://www.thymeleaf.org"
       xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
       layout:decorate="~{layout}">
+
 <head>
-    <title>My Profile</title>
-
-    <!-- FullCalendar CSS -->
-    <link href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/main.min.css" rel="stylesheet">
-
-    <style>
-        body {
-            background-color: #f8f9fa;
-        }
-
-        .profile-card {
-            background: #ffffff;
-            border-radius: 16px;
-            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
-            padding: 2.5rem;
-            margin: 3rem auto;
-            text-align: center;
-            max-width: 700px;
-        }
-
-        .profile-card h2 {
-            color: #f5b700;
-            font-weight: 700;
-            margin-bottom: 1rem;
-        }
-
-        .profile-card p {
-            font-size: 1rem;
-            margin-bottom: 0.5rem;
-        }
-
-        .profile-card hr {
-            margin: 1.5rem 0;
-        }
-
-        h3 {
-            text-align: center;
-            margin-top: 2rem;
-            margin-bottom: 1rem;
-            font-weight: 700;
-            color: #f5b700;
-        }
-
-        #calendar {
-            width: 90%;
-            max-width: 1200px;
-            margin: 0 auto 3rem;
-            background: #fff;
-            border-radius: 12px;
-            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
-            padding: 16px;
-            min-height: 600px; /* 👈 ensures visible grid even with 0 events */
-        }
-
-        .fc-event {
-            border: none !important;
-            border-radius: 6px !important;
-            color: #000 !important;
-            font-weight: 500;
-        }
-
-        .fc-toolbar-title {
-            font-size: 1.25rem;
-            font-weight: 600;
-        }
-    </style>
+    <title>User Profile</title>
 </head>
 
 <body>
-<div layout:fragment="content">
+<div th:replace="~{fragments/global/navbar :: navbar}"></div>
+
+<div layout:fragment="content" class="container mt-5">
 
     <!-- Profile Info -->
-    <div class="profile-card">
-        <h2>My Profile</h2>
-        <p><strong>Username:</strong> <span th:text="${username}">Guest</span></p>
-        <p><strong>Email:</strong> <span th:text="${email}">guest@example.com</span></p>
-        <hr>
-        <a href="/logout" class="btn btn-outline-danger">Logout</a>
+    <div class="card shadow-sm mb-5">
+        <div class="card-body">
+            <h2 class="mb-4">My Profile</h2>
+            <dl class="row">
+                <dt class="col-sm-3">Username</dt>
+                <dd class="col-sm-9" th:text="${user.username}">username</dd>
+
+                <dt class="col-sm-3">Email</dt>
+                <dd class="col-sm-9" th:text="${user.email}">email@example.com</dd>
+            </dl>
+            <a href="/logout" class="btn btn-outline-danger">Logout</a>
+        </div>
     </div>
 
-    <!-- Calendar -->
-    <h3>My Event Calendar</h3>
-    <div id="calendar"></div>
+    <!-- RSVP Calendar Section -->
+    <div class="card shadow-sm">
+        <div class="card-body">
+            <h3 class="mb-4 text-center">My RSVP Calendar</h3>
 
+            <!-- Month Navigation -->
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <a th:href="@{/profile(month=${currentMonth == 1 ? 12 : currentMonth - 1}, year=${currentMonth == 1 ? currentYear - 1 : currentYear})}"
+                   class="btn btn-outline-secondary btn-sm">&laquo; Prev</a>
+
+                <h5 th:text="${T(java.time.Month).of(currentMonth).name()} + ' ' + ${currentYear}"></h5>
+
+                <a th:href="@{/profile(month=${currentMonth == 12 ? 1 : currentMonth + 1}, year=${currentMonth == 12 ? currentYear + 1 : currentYear})}"
+                   class="btn btn-outline-secondary btn-sm">Next &raquo;</a>
+            </div>
+
+            <!-- Calendar Table -->
+            <div class="table-responsive">
+                <table class="table table-bordered text-center align-middle">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Sun</th>
+                            <th>Mon</th>
+                            <th>Tue</th>
+                            <th>Wed</th>
+                            <th>Thu</th>
+                            <th>Fri</th>
+                            <th>Sat</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="week : ${#numbers.sequence(0, yearMonth.lengthOfMonth() / 7 + 1)}">
+                            <td th:each="day : ${#numbers.sequence(0, 6)}"
+                                th:with="firstDayOfMonth=${T(java.time.LocalDate).of(currentYear, currentMonth, 1)},
+                                         dayOfMonth=${week * 7 + day - firstDayOfMonth.dayOfWeek.value % 7 + 1},
+                                         date=${dayOfMonth > 0 && dayOfMonth <= yearMonth.lengthOfMonth() ? firstDayOfMonth.plusDays(dayOfMonth - 1) : null}">
+                                <div th:if="${date != null}" class="p-2 border-bottom">
+                                    <strong th:text="${date.dayOfMonth}"></strong>
+                                    <div th:each="event : ${rsvpEvents}"
+                                         th:if="${#temporals.format(event.date, 'yyyy-MM-dd') == date.toString()}">
+                                        <a th:href="@{'/events/' + ${event.id}}" class="badge bg-warning text-dark d-block mt-1 text-decoration-none">
+                                            <span th:text="${event.title}"></span>
+                                        </a>
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div th:if="${#lists.isEmpty(rsvpEvents)}" class="alert alert-info text-center mt-3">
+                You have not RSVP'd to any events. <a th:href="@{/events}" class="fw-semibold text-decoration-none">Find events!</a>
+            </div>
+        </div>
+    </div>
 </div>
-
-<!-- FullCalendar Script -->
-<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js"></script>
-
-<script>
-document.addEventListener('DOMContentLoaded', async () => {
-    const calendarEl = document.getElementById('calendar');
-    if (!calendarEl) return;
-
-    try {
-        const res = await fetch('/profile/calendar');
-        const events = res.ok ? await res.json() : [];
-
-        const calendar = new FullCalendar.Calendar(calendarEl, {
-            initialView: 'dayGridMonth', // switch to 'timeGridWeek' for timetable view
-            height: 'auto',
-            headerToolbar: {
-                left: 'prev,next today',
-                center: 'title',
-                right: 'dayGridMonth,timeGridWeek,timeGridDay'
-            },
-            events: events,
-            nowIndicator: true,
-            eventClick: (info) => {
-                if (info.event.url) {
-                    window.location.href = info.event.url;
-                    info.jsEvent.preventDefault();
-                }
-            },
-            // 👇 Add a friendly message when there are no RSVP events
-            datesSet: function() {
-                if (events.length === 0) {
-                    const placeholder = document.createElement('div');
-                    placeholder.innerHTML = `
-                        <div style="text-align:center; padding:2rem; color:#888;">
-                            No RSVP events yet — upcoming events will appear here.
-                        </div>`;
-                    calendarEl.appendChild(placeholder);
-                }
-            }
-        });
-
-        calendar.render();
-    } catch (err) {
-        console.error('Error rendering calendar:', err);
-    }
-});
-</script>
-
 </body>
 </html>
