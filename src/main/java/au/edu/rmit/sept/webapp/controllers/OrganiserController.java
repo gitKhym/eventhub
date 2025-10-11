@@ -36,17 +36,17 @@ public class OrganiserController {
     private final FeedbackService feedbackService;
     private final EventService eventService;
     private final TicketServiceImpl ticketService;
-    
 
     @Autowired
-    public OrganiserController(RsvpService rsvpService, FeedbackService feedbackService, EventService eventService, TicketServiceImpl ticketService) {
+    public OrganiserController(RsvpService rsvpService, FeedbackService feedbackService, EventService eventService,
+            TicketServiceImpl ticketService) {
         this.rsvpService = rsvpService;
         this.feedbackService = feedbackService;
         this.eventService = eventService;
         this.ticketService = ticketService;
     }
 
-    @GetMapping({"", "/"})
+    @GetMapping({ "", "/" })
     public String organiserHome(HttpSession session, Model model) {
         String organiser = (String) session.getAttribute("username");
         if (organiser == null || organiser.isBlank()) {
@@ -84,7 +84,7 @@ public class OrganiserController {
         model.addAttribute("rsvps", rsvps);
         model.addAttribute("q", q == null ? "" : q);
         model.addAttribute("status", status == null ? "" : status.trim());
-        model.addAttribute("totalRsvps", total); 
+        model.addAttribute("totalRsvps", total);
         model.addAttribute("attendedCount", attended);
         model.addAttribute("eventId", eventId);
         return "organiser/rsvps-dashboard";
@@ -114,8 +114,6 @@ public class OrganiserController {
         return "organiser/feedback-dashboard";
     }
 
-    
-
     @GetMapping("/events-for-rsvps")
     public String eventsForRsvps(HttpSession session, Model model) {
         String organiser = (String) session.getAttribute("username");
@@ -129,7 +127,8 @@ public class OrganiserController {
     @GetMapping("/events/{eventId}/scanner")
     public String scannerPage(@PathVariable Long eventId, HttpSession session, Model model) {
         String organiser = (String) session.getAttribute("username");
-        if (organiser == null || organiser.isBlank()) return "redirect:/login";
+        if (organiser == null || organiser.isBlank())
+            return "redirect:/login";
         model.addAttribute("eventId", eventId);
         return "organiser/qr-scanner";
     }
@@ -151,9 +150,9 @@ public class OrganiserController {
         boolean ok;
 
         if (payload != null && payload.startsWith("TKT:")) {
-            ok = ticketService.validateAndCheckIn(eventId, payload); 
+            ok = ticketService.validateAndCheckIn(eventId, payload);
         } else {
-            ok = rsvpService.validateAndCheckIn(eventId, payload); 
+            ok = rsvpService.validateAndCheckIn(eventId, payload);
         }
 
         resp.put("ok", ok);
@@ -249,7 +248,7 @@ public class OrganiserController {
                     r.getTicketsCheckedIn() + "," +
                     (r.isAttended() ? "Yes" : "No"));
         }
-        w.flush(); 
+        w.flush();
     }
 
     @GetMapping("/my-events")
