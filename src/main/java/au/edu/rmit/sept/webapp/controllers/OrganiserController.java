@@ -5,7 +5,7 @@ import au.edu.rmit.sept.webapp.models.Rsvp;
 import au.edu.rmit.sept.webapp.services.FeedbackService;
 import au.edu.rmit.sept.webapp.services.RsvpService;
 import au.edu.rmit.sept.webapp.services.EventService;
-import au.edu.rmit.sept.webapp.services.TicketService;
+import au.edu.rmit.sept.webapp.services.TicketServiceImpl;
 import au.edu.rmit.sept.webapp.models.Event;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
@@ -35,11 +35,11 @@ public class OrganiserController {
     private final RsvpService rsvpService;
     private final FeedbackService feedbackService;
     private final EventService eventService;
-    private final TicketService ticketService;
+    private final TicketServiceImpl ticketService;
     
 
     @Autowired
-    public OrganiserController(RsvpService rsvpService, FeedbackService feedbackService, EventService eventService, TicketService ticketService) {
+    public OrganiserController(RsvpService rsvpService, FeedbackService feedbackService, EventService eventService, TicketServiceImpl ticketService) {
         this.rsvpService = rsvpService;
         this.feedbackService = feedbackService;
         this.eventService = eventService;
