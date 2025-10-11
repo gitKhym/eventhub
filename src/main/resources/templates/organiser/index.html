@@ -1,75 +1,99 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
-    layout:decorate="~{layout}">
-
-<head>
+<html
+  xmlns:th="http://www.thymeleaf.org"
+  xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+  layout:decorate="~{layout}"
+>
+  <head>
     <title>Organiser Dashboard</title>
-</head>
+  </head>
 
-<body>
+  <body>
     <main layout:fragment="content">
-        <div class="container py-4">
-
-            <!-- Header / Welcome -->
-            <div class="d-flex align-items-center justify-content-between mb-4">
-                <div>
-                    <h1 class="h3 mb-1">
-                        <span th:if="${organiser != null}">Welcome, <span th:text="${organiser}">Organiser</span></span>
-                        <span th:if="${organiser == null}">Organiser Dashboard</span>
-                    </h1>
-                    <p class="text-muted mb-0">Choose what you’d like to manage.</p>
-                </div>
-                <div class="d-none d-md-block">
-                    <a th:href="@{/events/create}" class="btn btn-warning fw-semibold">Create Event</a>
-                </div>
-            </div>
-
-            <!-- Two cards -->
-            <div class="row g-4">
-                <!-- Feedback card -->
-                <div class="col-md-6">
-                    <div class="card h-100 shadow-sm">
-                        <div class="card-body d-flex flex-column">
-                            <div class="d-flex align-items-center mb-2">
-                                <i class="bi bi-chat-left-dots fs-3 me-2 text-warning"></i>
-                                <h5 class="card-title mb-0">View Event Feedback</h5>
-                            </div>
-                            <p class="text-muted flex-grow-1">
-                                Read comments and star ratings left by attendees for your events.
-                            </p>
-                            <a th:href="@{/organiser/feedback}" class="btn btn-warning fw-semibold align-self-start">
-                                Open feedback
-                            </a>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- RSVPs card -->
-                <div class="col-md-6">
-                    <div class="card h-100 shadow-sm">
-                        <div class="card-body d-flex flex-column">
-                            <div class="d-flex align-items-center mb-2">
-                                <i class="bi bi-people fs-3 me-2 text-warning"></i>
-                                <h5 class="card-title mb-0">View RSVPs</h5>
-                            </div>
-                            <p class="text-muted flex-grow-1">
-                                See who has RSVP’d to the events you’ve organised.
-                            </p>
-                            <a th:href="@{/organiser/rsvps}" class="btn btn-warning fw-semibold align-self-start">
-                                Open RSVPs
-                            </a>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            
-            <div class="mt-4 d-md-none">
-                <a th:href="@{/events/create}" class="btn btn-warning w-100 fw-semibold">Create Event</a>
-            </div>
-
+      <div class="container py-4">
+        <!-- Header / Welcome -->
+        <div class="d-flex align-items-center justify-content-between mb-4">
+          <div>
+            <h1 class="h3 mb-1">
+              <span th:if="${organiser != null}"
+                >Welcome, <span th:text="${organiser}">Organiser</span></span
+              >
+              <span th:if="${organiser == null}">Organiser Dashboard</span>
+            </h1>
+            <p class="text-muted mb-0">Choose what you’d like to manage.</p>
+          </div>
+          <div class="d-none d-md-block">
+            <a th:href="@{/events/create}" class="btn btn-warning fw-semibold"
+              >Create Event</a
+            >
+          </div>
         </div>
-    </main>
-</body>
 
+        <!-- Cards -->
+        <div class="row g-4">
+          <!-- Feedback card -->
+          <div class="col-md-4">
+            <div class="card h-100 shadow-sm">
+              <div class="card-body d-flex flex-column">
+                <div class="d-flex align-items-center mb-2">
+                  <i class="bi bi-chat-left-dots fs-3 me-2 text-warning"></i>
+                  <h5 class="card-title mb-0">View Event Feedback</h5>
+                </div>
+                <p class="text-muted flex-grow-1">
+                  Read comments and star ratings left by attendees for your events.
+                </p>
+                <a th:href="@{/organiser/feedback}" class="btn btn-warning fw-semibold align-self-start">
+                  Open feedback
+                </a>
+              </div>
+            </div>
+          </div>
+        
+          <!-- RSVPs card -->
+          <div class="col-md-4">
+            <div class="card h-100 shadow-sm">
+              <div class="card-body d-flex flex-column">
+                <div class="d-flex align-items-center mb-2">
+                  <i class="bi bi-people fs-3 me-2 text-warning"></i>
+                  <h5 class="card-title mb-0">View RSVPs</h5>
+                </div>
+                <p class="text-muted flex-grow-1">
+                  See who has RSVP’d to the events you’ve organised.
+                </p>
+                <a th:href="@{/organiser/events-for-rsvps}" class="btn btn-warning fw-semibold align-self-start">
+                  Open RSVPs
+                </a>
+              </div>
+            </div>
+          </div>
+        
+          <!-- My Events card -->
+          <div class="col-md-4">
+            <div class="card h-100 shadow-sm">
+              <div class="card-body d-flex flex-column">
+                <div class="d-flex align-items-center mb-2">
+                  <i class="bi bi-calendar4-event fs-3 me-2 text-warning"></i>
+                  <h5 class="card-title mb-0">My Events</h5>
+                </div>
+                <p class="text-muted flex-grow-1">
+                  See every event you’ve created and jump to manage RSVPs or attendees.
+                </p>
+                <a th:href="@{/organiser/my-events}" class="btn btn-warning fw-semibold align-self-start">
+                  Open My Events
+                </a>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-4 d-md-none">
+          <a
+            th:href="@{/events/create}"
+            class="btn btn-warning w-100 fw-semibold"
+            >Create Event</a
+          >
+        </div>
+      </div>
+    </main>
+  </body>
 </html>

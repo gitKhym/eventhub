@@ -39,7 +39,7 @@ public class AuthController {
         if (!isValidPassword(password)) {
             model.addAttribute("registrationError",
                     "Password must be at least 8 characters, contain a number, both lower and uppercase letters, and a special character.");
-            return "register/register"; // 200 with error (matches your tests style)
+            return "register/register";
         }
 
         // Uniqueness checks
@@ -77,30 +77,35 @@ public class AuthController {
 
     @PostMapping("/login")
     public String handleLogin(
-            @RequestParam String email,
+            @RequestParam String email,   
             @RequestParam String password,
             Model model,
             HttpSession session) {
 
-        User user = userService.findByEmail(email);
-        if (user == null || !safeEquals(user.getPassword(), password)) {
-            model.addAttribute("loginError", "Invalid email or password.");
-            return "login/login";
-        }
+    User user = userService.findByEmail(email);  
+    if (user == null || !safeEquals(user.getPassword(), password)) {
+        model.addAttribute("loginError", "Invalid email or password.");
+        return "login/login";
+    }
 
-        session.setAttribute("username", user.getUsername());
-        session.setAttribute("email", user.getEmail());
-        session.setAttribute("role", user.getRole().name());
+    // Deny login for banned users
+    if (Boolean.TRUE.equals(user.getBanned())) {
+        model.addAttribute("loginError", "Your account has been banned. Contact support for more information.");
+        return "login/login";
+    }
 
-        // role-based redirects (same as your original)
-        switch (user.getRole()) {
-            case SUPERADMIN:
-                return "redirect:/superadmin/dashboard";
-            case ADMIN:
-                return "redirect:/admin/dashboard";
-            default:
-                return "redirect:/";
-        }
+    session.setAttribute("username", user.getUsername());
+    session.setAttribute("email", user.getEmail());
+    session.setAttribute("role", user.getRole().name());
+
+    switch (user.getRole()) {
+        case SUPERADMIN:
+            return "redirect:/superadmin/dashboard";
+        case ADMIN:
+            return "redirect:/admin/dashboard";
+        default:
+            return "redirect:/";
+    }
     }
 
     // --- Logout ---
@@ -123,7 +128,6 @@ public class AuthController {
     private boolean safeEquals(String a, String b) {
         if (a == null || b == null)
             return false;
-        // constant-time-ish compare to avoid short-circuit timing (simple version)
         if (a.length() != b.length())
             return false;
         int r = 0;

@@ -1,0 +1,1 @@
+ALTER TABLE rsvps ADD COLUMN IF NOT EXISTS check_in_token VARCHAR(255);

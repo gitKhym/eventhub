@@ -17,18 +17,45 @@
         <p>Manage and view all RSVPs for your events.</p>
       </div>
 
+      <div th:if="${successMessage}" class="alert alert-success" th:text="${successMessage}"></div>
+      <div th:if="${errorMessage}" class="alert alert-danger" th:text="${errorMessage}"></div>
+
+      <div class="d-flex justify-content-end mb-3 gap-2">
+        <a class="btn btn-secondary" th:href="@{'/organiser/events/' + ${eventId} + '/attendees?onlyCheckedIn=true'}">
+          View Attendees
+        </a>
+      
+        <a class="btn btn-outline-secondary"
+          th:href="@{'/organiser/events/' + ${eventId} + '/attendees.csv?onlyCheckedIn=true'}">
+          Export Attendees
+        </a>
+      
+        <a class="btn btn-primary text-white fw-bold" th:href="@{'/organiser/events/' + ${eventId} + '/scanner'}">
+          Open Scanner
+        </a>
+      </div>
+
+      
+      <div class="card shadow-sm mb-3">
+        <div class="card-body">
+          <h5 class="card-title">Attendance</h5>
+          <p class="card-text">
+            <span th:text="${attendedCount}">0</span> / <span th:text="${totalRsvps}">0</span> Attendees Checked In
+          </p>
+        </div>
+      </div>
+
       <div class="card shadow-sm">
         <!-- Filter and search form -->
         <div class="card-header bg-light p-3">
-          <form method="get" class="d-flex gap-2">
+          <form th:action="@{/organiser/rsvps-dashboard}" method="get" class="d-flex gap-2">
+            <input type="hidden" name="eventId" th:value="${eventId}" />
             <input type="text" name="q" placeholder="Search name or email…" class="form-control" th:value="${q}" />
             <select name="status" class="form-select w-auto">
               <option value="" th:selected="${status == null or status == ''}">All Statuses</option>
               <option value="Going" th:selected="${status == 'Going'}">Going</option>
               <option value="Interested" th:selected="${status == 'Interested'}">Interested</option>
-                          </select>
-
-
+            </select>
 
             <button type="submit" class="btn btn-primary text-white">
               Filter
@@ -73,7 +100,12 @@
               
                   <!-- Status badge -->
                   <td class="p-3">
-                    <span class="badge rounded-pill" th:classappend="${badgeClass}" th:text="${r.rsvpStatus}">Going</span>
+                    <span class="badge rounded-pill"
+                          th:classappend="${r.attended} ? 'bg-success text-white' : (
+                                          ${r.rsvpStatus} == 'Going' ? 'bg-success text-white' :
+                                          (${r.rsvpStatus} == 'Interested' ? 'bg-warning text-dark' :
+                                          'bg-secondary text-white'))"
+                          th:text="${r.attended} ? 'Attended' : ${r.rsvpStatus}">Status</span>
                   </td>
               
                   <!-- Time -->

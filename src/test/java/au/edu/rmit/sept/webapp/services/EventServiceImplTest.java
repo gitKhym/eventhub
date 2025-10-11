@@ -14,13 +14,24 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 
 import au.edu.rmit.sept.webapp.models.Event;
+import au.edu.rmit.sept.webapp.models.RecommendedEvents;
+import au.edu.rmit.sept.webapp.models.Role;
+import au.edu.rmit.sept.webapp.models.User;
 import au.edu.rmit.sept.webapp.repositories.EventRepository;
+import au.edu.rmit.sept.webapp.repositories.RsvpRepository;
+import au.edu.rmit.sept.webapp.repositories.UserRepository;
 
 @SpringBootTest
 public class EventServiceImplTest {
 
     @MockBean
     private EventRepository eventRepository;
+
+    @MockBean
+    private RsvpRepository rsvpRepository;
+
+    @MockBean
+    private UserRepository userRepository;
 
     @Autowired
     private EventService eventService;
@@ -200,5 +211,146 @@ public class EventServiceImplTest {
         assertEquals(1, results.size());
         assertEquals("Tech Workshop", results.get(0).getTitle());
         verify(eventRepository).searchEvents(null, "Academic", testDate.toLocalDate());
+    }
+
+    @Test
+    void getRecommendedEvents_shouldReturnEmptyList_whenUserNotFound() {
+        when(userRepository.findByUsername("nonexistent")).thenReturn(null);
+
+        RecommendedEvents result = eventService.getRecommendedEvents("nonexistent");
+
+        assertTrue(result.getRecommendedEvents().isEmpty());
+        assertTrue(result.getCategoryCounts().isEmpty());
+        verify(userRepository).findByUsername("nonexistent");
+    }
+
+    @Test
+    void getRecommendedEvents_shouldReturnEmptyList_whenNoRsvps() {
+        User user = new User("testuser", "test@test.com", "password", Role.USER);
+        when(userRepository.findByUsername("testuser")).thenReturn(user);
+        when(rsvpRepository.findByUserEmail(user.getEmail())).thenReturn(List.of());
+
+        RecommendedEvents result = eventService.getRecommendedEvents("testuser");
+
+        assertTrue(result.getRecommendedEvents().isEmpty());
+        assertTrue(result.getCategoryCounts().isEmpty());
+        verify(userRepository).findByUsername("testuser");
+        verify(rsvpRepository).findByUserEmail(user.getEmail());
+    }
+
+    @Test
+    void getRecommendedEvents_shouldReturnRecommendedEvents_whenRsvpsExist() {
+        User user = new User("testuser", "test@test.com", "password", Role.USER);
+        Event rsvpdEvent = createTestEvent("RSVPd Event", "desc", "Club", "Music", "Hall",
+                testDate, true, "user1");
+        Event recommendedEvent = createTestEvent("Recommended Event", "desc", "Club", "Music", "Hall",
+                testDate.plusDays(1), true, "user1");
+
+        when(userRepository.findByUsername("testuser")).thenReturn(user);
+        when(rsvpRepository.findByUserEmail(user.getEmail())).thenReturn(List.of(rsvpdEvent));
+        when(eventRepository.findByCategory("Music")).thenReturn(List.of(rsvpdEvent, recommendedEvent));
+
+        RecommendedEvents result = eventService.getRecommendedEvents("testuser");
+
+        assertEquals(1, result.getRecommendedEvents().size());
+        assertEquals("Recommended Event", result.getRecommendedEvents().get(0).getTitle());
+        assertEquals(1, result.getCategoryCounts().size());
+        assertEquals(1L, result.getCategoryCounts().get("Music"));
+        verify(userRepository).findByUsername("testuser");
+        verify(rsvpRepository).findByUserEmail(user.getEmail());
+        verify(eventRepository).findByCategory("Music");
+    }
+
+    // Acceptance Criteria: Should return events created by specific user
+    @Test
+    void getEventsByCreator_shouldReturnCreatorEvents() {
+        Event event1 = createTestEvent("Event 1", "desc", "Club", "Academic", "Location",
+                testDate, true, "testcreator");
+        Event event2 = createTestEvent("Event 2", "desc", "Club", "Social", "Location",
+                testDate.plusDays(1), true, "testcreator");
+        List<Event> expectedEvents = Arrays.asList(event1, event2);
+
+        when(eventRepository.findByCreator("testcreator")).thenReturn(expectedEvents);
+
+        List<Event> result = eventService.getEventsByCreator("testcreator");
+
+        assertEquals(2, result.size());
+        assertEquals("Event 1", result.get(0).getTitle());
+        assertEquals("Event 2", result.get(1).getTitle());
+        verify(eventRepository).findByCreator("testcreator");
+    }
+
+    // Acceptance Criteria: Should return empty list when creator has no events
+    @Test
+    void getEventsByCreator_shouldReturnEmptyList_whenCreatorHasNoEvents() {
+        when(eventRepository.findByCreator("newcreator")).thenReturn(Arrays.asList());
+
+        List<Event> result = eventService.getEventsByCreator("newcreator");
+
+        assertTrue(result.isEmpty());
+        verify(eventRepository).findByCreator("newcreator");
+    }
+
+    // Acceptance Criteria: Admin should be able to delete event with reason
+    @Test
+    void deleteEventAsAdmin_shouldReturnTrue_whenSuccessful() {
+        when(eventRepository.deleteEventAsAdmin(1L, "admin", "Violates policy")).thenReturn(true);
+
+        boolean result = eventService.deleteEventAsAdmin(1L, "admin", "Violates policy");
+
+        assertTrue(result);
+        verify(eventRepository).deleteEventAsAdmin(1L, "admin", "Violates policy");
+    }
+
+    // Acceptance Criteria: Should return false when admin deletion fails
+    @Test
+    void deleteEventAsAdmin_shouldReturnFalse_whenUnsuccessful() {
+        when(eventRepository.deleteEventAsAdmin(999L, "admin", "Reason")).thenReturn(false);
+
+        boolean result = eventService.deleteEventAsAdmin(999L, "admin", "Reason");
+
+        assertFalse(result);
+        verify(eventRepository).deleteEventAsAdmin(999L, "admin", "Reason");
+    }
+
+    // Acceptance Criteria: Should return all events including admin deleted ones
+    @Test
+    void getAllEventsIncludingAdminDeleted_shouldReturnAllEvents() {
+        Event activeEvent = createTestEvent("Active Event", "desc", "Club", "Academic",
+                "Location", testDate, true, "user1");
+        Event deletedEvent = createTestEvent("Deleted Event", "desc", "Club", "Social",
+                "Location", testDate, true, "user2");
+        List<Event> expectedEvents = Arrays.asList(activeEvent, deletedEvent);
+
+        when(eventRepository.findAllIncludingAdminDeleted()).thenReturn(expectedEvents);
+
+        List<Event> result = eventService.getAllEventsIncludingAdminDeleted();
+
+        assertEquals(2, result.size());
+        assertEquals("Active Event", result.get(0).getTitle());
+        assertEquals("Deleted Event", result.get(1).getTitle());
+        verify(eventRepository).findAllIncludingAdminDeleted();
+    }
+
+    // Acceptance Criteria: Should return empty list when no events exist
+    @Test
+    void getAllEventsIncludingAdminDeleted_shouldReturnEmptyList_whenNoEvents() {
+        when(eventRepository.findAllIncludingAdminDeleted()).thenReturn(Arrays.asList());
+
+        List<Event> result = eventService.getAllEventsIncludingAdminDeleted();
+
+        assertTrue(result.isEmpty());
+        verify(eventRepository).findAllIncludingAdminDeleted();
+    }
+
+    // Acceptance Criteria: Admin should be able to delete event without reason
+    @Test
+    void deleteEventAsAdmin_shouldReturnTrue_whenNoReasonProvided() {
+        when(eventRepository.deleteEventAsAdmin(1L, "admin", null)).thenReturn(true);
+
+        boolean result = eventService.deleteEventAsAdmin(1L, "admin", null);
+
+        assertTrue(result);
+        verify(eventRepository).deleteEventAsAdmin(1L, "admin", null);
     }
 }

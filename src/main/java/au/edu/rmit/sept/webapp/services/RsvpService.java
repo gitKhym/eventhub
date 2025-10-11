@@ -1,5 +1,6 @@
 package au.edu.rmit.sept.webapp.services;
 
+import au.edu.rmit.sept.webapp.models.AttendeeRow;
 import au.edu.rmit.sept.webapp.models.Event;
 import au.edu.rmit.sept.webapp.models.Rsvp;
 import java.util.List;
@@ -29,4 +30,21 @@ public interface RsvpService {
 
     List<Rsvp> getByOrganiserAndFilters(String organiserUsername, String q, String status);
 
+    List<Rsvp> getByOrganiserAndEventIdAndFilters(String organiserUsername, Long eventId, String q, String status);
+
+    void checkInRsvp(Long rsvpId);
+
+    Rsvp getRsvpById(Long rsvpId);
+    
+    boolean validateAndCheckIn(Long eventScopedId, String qrPayload);
+
+    void markAttended(Long eventId, String attendeeEmail);
+
+    List<AttendeeRow> getAttendeeRowsForEvent(
+    String organiserUsername,
+    Long eventId,
+    String q,
+    String status,
+    Boolean onlyCheckedIn
+);
 }

@@ -1,16 +1,49 @@
 services:
+  web:
+    platform: "linux/amd64"
+    image: ghcr.io/joyhayek14/team-project-group-p04-04:latest
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://db:3306/webapp?useUnicode=true&characterEncoding=utf8&useSSL=false&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: ${DB_USER}
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD}
+      SPRING_JPA_HIBERNATE_DDL_AUTO: none
+      SPRING_PROFILES_ACTIVE: mysql
+    depends_on:
+      db:
+        condition: service_healthy
+
   db:
+    platform: "linux/amd64"
     image: mysql:8.0
     container_name: sept_mysql
     restart: unless-stopped
     environment:
-      MYSQL_ROOT_PASSWORD: root
-      MYSQL_USER: sept
-      MYSQL_PASSWORD: sept
       MYSQL_DATABASE: webapp
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+      MYSQL_USER: ${DB_USER}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
     ports:
-      - "3307:3306"
+      - "3307:3306"   
     volumes:
       - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u$${MYSQL_USER} -p$${MYSQL_PASSWORD} --silent"]
+      start_period: 10s
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  adminer:
+    platform: "linux/amd64"
+    image: adminer
+    restart: unless-stopped
+    ports:
+      - "9000:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+
 volumes:
   mysql_data:

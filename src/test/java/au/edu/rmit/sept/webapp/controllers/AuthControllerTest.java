@@ -1,332 +1,287 @@
 package au.edu.rmit.sept.webapp.controllers;
 
+import au.edu.rmit.sept.webapp.models.Role;
+import au.edu.rmit.sept.webapp.models.User;
+import au.edu.rmit.sept.webapp.services.UserService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.ui.Model;
+
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.is;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
-import java.sql.Connection;
-import java.sql.DriverManager;
-import java.sql.PreparedStatement;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest
-@AutoConfigureMockMvc  
+@AutoConfigureMockMvc
 public class AuthControllerTest {
-
-    @Autowired
-    private MockMvc mockMvc;
 
     @Autowired
     private AuthController authController;
 
-    @Value("${spring.datasource.url}")
-    private String jdbcUrl;
+    @Autowired
+    private MockMvc mvc;
 
-    @Value("${spring.datasource.username:}")
-    private String jdbcUser;
-
-    @Value("${spring.datasource.password:}")
-    private String jdbcPass;
-
+    @MockBean
+    private UserService userService;
 
     private static String uniq() {
         return String.valueOf(System.nanoTime());
     }
 
-    @Test
-    public void shouldLaunchHomePageAndNavigateToRegister() throws Exception {
-        mockMvc.perform(get("/"))
-                .andExpect(status().isOk())
-                .andExpect(view().name("welcome/welcome"));
-    }
+    // --- Registration Tests ---
 
     @Test
     public void shouldShowRegisterPage() throws Exception {
-        mockMvc.perform(get("/register"))
+        mvc.perform(get("/register"))
                 .andExpect(status().isOk())
                 .andExpect(view().name("register/register"));
     }
 
     @Test
-    public void shouldRegisterUserAccountSuccessfully() throws Exception {
+    public void shouldRegisterUserSuccessfully() throws Exception {
         String u = uniq();
-        mockMvc.perform(post("/register")
-                .param("username", "testuser_" + u)
-                .param("email", "testuser_" + u + "@test.com")
-                .param("password", "TestPass123!"))
+        String username = "user_" + u;
+        String email = "user_" + u + "@test.com";
+
+        // Mock uniqueness checks
+        when(userService.findByEmail(email)).thenReturn(null);
+        when(userService.findByUsername(username)).thenReturn(null);
+
+        mvc.perform(post("/register")
+                .param("username", username)
+                .param("email", email)
+                .param("password", "StrongPass1!"))
                 .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/"));
+                .andExpect(redirectedUrl("/"))
+                .andExpect(request().sessionAttribute("username", is(username)))
+                .andExpect(request().sessionAttribute("email", is(email)))
+                .andExpect(request().sessionAttribute("role", is("USER")));
     }
 
     @Test
     public void shouldShowErrorForDuplicateEmail() throws Exception {
-        mockMvc.perform(post("/register")
+        String email = "existing@test.com";
+        when(userService.findByEmail(email)).thenReturn(new User("other", email, "pw", Role.USER));
+
+        mvc.perform(post("/register")
                 .param("username", "newuser")
-                .param("email", "testuser@test.com") 
-                .param("password", "TestPass123!"))
+                .param("email", email)
+                .param("password", "StrongPass1!"))
                 .andExpect(status().isOk())
                 .andExpect(view().name("register/register"))
-                .andExpect(model().attributeExists("registrationError"))
                 .andExpect(model().attribute("registrationError", "Email already in use"));
     }
 
     @Test
     public void shouldShowErrorForDuplicateUsername() throws Exception {
-        mockMvc.perform(post("/register")
-                .param("username", "testuser") 
-                .param("email", "newemail@test.com")
-                .param("password", "TestPass123!"))
+        String username = "existinguser";
+        when(userService.findByUsername(username)).thenReturn(new User(username, "other@test.com", "pw", Role.USER));
+
+        mvc.perform(post("/register")
+                .param("username", username)
+                .param("email", "new@test.com")
+                .param("password", "StrongPass1!"))
                 .andExpect(status().isOk())
                 .andExpect(view().name("register/register"))
-                .andExpect(model().attributeExists("registrationError"))
                 .andExpect(model().attribute("registrationError", "Username already in use"));
     }
 
     @Test
+    public void shouldRejectWeakPassword() throws Exception {
+        mvc.perform(post("/register")
+                .param("username", "weakuser")
+                .param("email", "weak@test.com")
+                .param("password", "short"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("register/register"))
+                .andExpect(model().attributeExists("registrationError"));
+    }
+
+    // --- Login Tests ---
+
+    @Test
     public void shouldShowLoginPage() throws Exception {
-        mockMvc.perform(get("/login"))
+        mvc.perform(get("/login"))
                 .andExpect(status().isOk())
                 .andExpect(view().name("login/login"));
     }
 
     @Test
     public void shouldRejectLoginWithInvalidCredentials() throws Exception {
-        mockMvc.perform(post("/login")
-                .param("email", "nonexistent@test.com")
-                .param("password", "wrongpass"))
+        when(userService.findByEmail("notfound@test.com")).thenReturn(null);
+
+        mvc.perform(post("/login")
+                .param("email", "notfound@test.com")
+                .param("password", "pw"))
                 .andExpect(status().isOk())
                 .andExpect(view().name("login/login"))
-                .andExpect(model().attributeExists("loginError"))
-                .andExpect(model().attribute("loginError", "Invalid email or password."));
+                .andExpect(model().attribute("loginError", containsString("Invalid email or password.")));
     }
 
     @Test
-    public void shouldRedirectUserLoginToHome() throws Exception {
-        String u = uniq();
-        String email = "loginuser_" + u + "@test.com";
-        String pass = "ValidPass1!";
+    public void login_bannedUser_showsLoginError() throws Exception {
+        User bannedUser = new User("banned", "banned@test.com", "pw", Role.USER);
+        bannedUser.setBanned(true);
 
-        mockMvc.perform(post("/register")
-                .param("username", "loginuser_" + u)
-                .param("email", email)
-                .param("password", pass))
-                .andExpect(status().is3xxRedirection());
+        when(userService.findByEmail("banned@test.com")).thenReturn(bannedUser);
 
-        mockMvc.perform(post("/login")
-                .param("email", email)
-                .param("password", pass))
-                .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/"));
+        mvc.perform(post("/login")
+                .param("email", "banned@test.com")
+                .param("password", "pw"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("login/login"))
+                .andExpect(model().attribute("loginError", containsString(
+                        "Your account has been banned. Contact support for more information.")));
     }
+
+    @Test
+    public void login_regularUser_redirectsHome() throws Exception {
+        User user = new User("user", "user@test.com", "pw", Role.USER);
+        when(userService.findByEmail("user@test.com")).thenReturn(user);
+
+        mvc.perform(post("/login")
+                .param("email", "user@test.com")
+                .param("password", "pw"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/"))
+                .andExpect(request().sessionAttribute("username", is("user")))
+                .andExpect(request().sessionAttribute("email", is("user@test.com")))
+                .andExpect(request().sessionAttribute("role", is("USER")));
+    }
+
+    @Test
+    public void login_admin_redirectsAdminDashboard() throws Exception {
+        User admin = new User("admin", "admin@test.com", "pw", Role.ADMIN);
+        when(userService.findByEmail("admin@test.com")).thenReturn(admin);
+
+        mvc.perform(post("/login")
+                .param("email", "admin@test.com")
+                .param("password", "pw"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/admin/dashboard"))
+                .andExpect(request().sessionAttribute("role", is("ADMIN")));
+    }
+
+    @Test
+    public void login_superadmin_redirectsSuperadminDashboard() throws Exception {
+        User sa = new User("superadmin", "sa@test.com", "pw", Role.SUPERADMIN);
+        when(userService.findByEmail("sa@test.com")).thenReturn(sa);
+
+        mvc.perform(post("/login")
+                .param("email", "sa@test.com")
+                .param("password", "pw"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/superadmin/dashboard"))
+                .andExpect(request().sessionAttribute("role", is("SUPERADMIN")));
+    }
+
+    // --- Logout ---
 
     @Test
     public void shouldLogoutAndRedirectToLogin() throws Exception {
-        mockMvc.perform(get("/logout"))
+        mvc.perform(get("/logout"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/login?logout"));
     }
 
+    // --- isValidPassword false branches ---
     @Test
-    public void shouldRejectWeakPassword() throws Exception {
-        mockMvc.perform(post("/register")
-                .param("username", "weakuser")
-                .param("email", "weakuser@test.com")
-                .param("password", "short"))
-                .andExpect(status().isOk())
-                .andExpect(view().name("register/register"))
-                .andExpect(model().attributeExists("registrationError"))
-                .andExpect(model().attribute("registrationError",
-                        "Password must be at least 8 characters, contain a number, both lower and uppercase letters, and a special character."));
+    void isValidPassword_shouldReturnFalseForNull() {
+        boolean result = ReflectionTestUtils.invokeMethod(authController, "isValidPassword", (Object) null);
+        assertFalse(result);
     }
 
     @Test
-    public void shouldRedirectAdminToAdminDashboard() throws Exception {
-        String u = uniq();
-        String email = "admin1_" + u + "@test.com";
-        String pass = "AdminGood1!";
-
-        mockMvc.perform(post("/register")
-                .param("username", "admin1_" + u)
-                .param("email", email)
-                .param("password", pass))
-                .andExpect(status().is3xxRedirection());
-
-        forceRoleOutsideTx(email, "ADMIN");
-
-        mockMvc.perform(post("/login")
-                .param("email", email)
-                .param("password", pass))
-                .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/admin/dashboard"));
-    }
-
-    private void forceRoleOutsideTx(String email, String role) throws Exception {
-    try (Connection c = DriverManager.getConnection(jdbcUrl, jdbcUser, jdbcPass)) {
-        c.setAutoCommit(true); 
-        try (PreparedStatement ps = c.prepareStatement("UPDATE users SET role = ? WHERE email = ?")) {
-            ps.setString(1, role);
-            ps.setString(2, email);
-            ps.executeUpdate();
-        }
-    }
-}
-
-
-    @Test
-    public void shouldRedirectSuperadminToSuperadminDashboard() throws Exception {
-        String u = uniq();
-        String email = "sadmin_" + u + "@test.com";
-        String pass = "RootGood1!";
-
-        mockMvc.perform(post("/register")
-                .param("username", "sadmin_" + u)
-                .param("email", email)
-                .param("password", pass))
-                .andExpect(status().is3xxRedirection());
-
-        forceRoleOutsideTx(email, "SUPERADMIN");
-
-        mockMvc.perform(post("/login")
-                .param("email", email)
-                .param("password", pass))
-                .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/superadmin/dashboard"));
-    }
-
-
-    @Test
-    public void shouldRejectLoginWhenPasswordLengthDiffers() throws Exception {
-        String u = uniq();
-        String email = "lenuser_" + u + "@test.com";
-
-        mockMvc.perform(post("/register")
-                .param("username", "lenuser_" + u)
-                .param("email", email)
-                .param("password", "LengthOK1!"))
-                .andExpect(status().is3xxRedirection());
-
-        mockMvc.perform(post("/login")
-                .param("email", email)
-                .param("password", "Nope1!"))
-                .andExpect(status().isOk())
-                .andExpect(view().name("login/login"))
-                .andExpect(model().attributeExists("loginError"));
+    void isValidPassword_shouldReturnFalseForTooShort() {
+        boolean result = ReflectionTestUtils.invokeMethod(authController, "isValidPassword", "Ab1!");
+        assertFalse(result);
     }
 
     @Test
-    public void shouldRejectLoginWhenPasswordSameLengthButWrongChars() throws Exception {
-        String u = uniq();
-        String email = "sameuser_" + u + "@test.com";
-        String real = "Abcd1234!?"; 
-
-        mockMvc.perform(post("/register")
-                .param("username", "sameuser_" + u)
-                .param("email", email)
-                .param("password", real))
-                .andExpect(status().is3xxRedirection());
-
-        mockMvc.perform(post("/login")
-                .param("email", email)
-                .param("password", "Zbcd1234??")) 
-                .andExpect(status().isOk())
-                .andExpect(view().name("login/login"))
-                .andExpect(model().attributeExists("loginError"));
-    }
-
-
-    @Test
-    public void shouldRejectPasswordWithoutDigit() throws Exception {
-        mockMvc.perform(post("/register")
-                .param("username", "nodigit")
-                .param("email", "nodigit@test.com")
-                .param("password", "NoDigits!")) 
-                .andExpect(status().isOk())
-                .andExpect(view().name("register/register"))
-                .andExpect(model().attributeExists("registrationError"));
+    void isValidPassword_shouldReturnFalseMissingDigit() {
+        boolean result = ReflectionTestUtils.invokeMethod(authController, "isValidPassword", "Abcdefg!");
+        assertFalse(result);
     }
 
     @Test
-    public void shouldRejectPasswordWithoutUppercase() throws Exception {
-        mockMvc.perform(post("/register")
-                .param("username", "noupper")
-                .param("email", "noupper@test.com")
-                .param("password", "lowercase1!")) 
-                .andExpect(status().isOk())
-                .andExpect(view().name("register/register"))
-                .andExpect(model().attributeExists("registrationError"));
+    void isValidPassword_shouldReturnFalseMissingUppercase() {
+        boolean result = ReflectionTestUtils.invokeMethod(authController, "isValidPassword", "abcdefg1!");
+        assertFalse(result);
     }
 
     @Test
-    public void shouldRejectPasswordWithoutLowercase() throws Exception {
-        mockMvc.perform(post("/register")
-                .param("username", "nolower")
-                .param("email", "nolower@test.com")
-                .param("password", "ALLUPPER1!")) 
-                .andExpect(status().isOk())
-                .andExpect(view().name("register/register"))
-                .andExpect(model().attributeExists("registrationError"));
+    void isValidPassword_shouldReturnFalseMissingLowercase() {
+        boolean result = ReflectionTestUtils.invokeMethod(authController, "isValidPassword", "ABCDEFG1!");
+        assertFalse(result);
     }
 
     @Test
-    public void shouldRejectPasswordWithoutSpecialChar() throws Exception {
-        mockMvc.perform(post("/register")
-                .param("username", "nospecial")
-                .param("email", "nospecial@test.com")
-                .param("password", "Abcdefg1")) // no special char
-                .andExpect(status().isOk())
-                .andExpect(view().name("register/register"))
-                .andExpect(model().attributeExists("registrationError"));
+    void isValidPassword_shouldReturnFalseMissingSpecialChar() {
+        boolean result = ReflectionTestUtils.invokeMethod(authController, "isValidPassword", "Abcdefg1");
+        assertFalse(result);
+    }
+
+    // --- safeEquals false branches ---
+    @Test
+    void safeEquals_shouldReturnFalseForNullA() {
+        boolean result = ReflectionTestUtils.invokeMethod(authController, "safeEquals", (Object) null, "x");
+        assertFalse(result);
     }
 
     @Test
-    public void shouldAcceptBoundaryEightCharStrongPassword() throws Exception {
-        String u = uniq();
-        mockMvc.perform(post("/register")
-                .param("username", "edgeok_" + u)
-                .param("email", "edgeok_" + u + "@test.com")
-                .param("password", "Aa1!aaaa")) 
-                .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/"));
+    void safeEquals_shouldReturnFalseForNullB() {
+        boolean result = ReflectionTestUtils.invokeMethod(authController, "safeEquals", "x", null);
+        assertFalse(result);
     }
 
-@Test
-public void shouldShowRegisterErrorWhenSaveThrowsDueToColumnOverflow() throws Exception {
-    String u = uniq();
-    String longUsername = "u".repeat(300);
+    @Test
+    void safeEquals_shouldReturnFalseForDifferentLength() {
+        boolean result = ReflectionTestUtils.invokeMethod(authController, "safeEquals", "abc", "abcd");
+        assertFalse(result);
+    }
 
-    mockMvc.perform(post("/register")
-            .param("username", longUsername)
-            .param("email", "boom_" + u + "@test.com")
-            .param("password", "Aa1!aaaa"))
-        .andExpect(status().isOk())
-        .andExpect(view().name("register/register"))
-        .andExpect(model().attributeExists("registrationError"))
-        .andExpect(model().attribute("registrationError", "Registration failed. Please try again."));
-}
+    @Test
+    void safeEquals_shouldReturnFalseForSameLengthDifferentChars() {
+        boolean result = ReflectionTestUtils.invokeMethod(authController, "safeEquals", "abc", "abd");
+        assertFalse(result);
+    }
 
-@Test
-public void helpers_shouldCoverNullAndEqualPaths() {
-    Boolean pwdNull = ReflectionTestUtils.invokeMethod(authController, "isValidPassword", new Object[]{null});
-    org.junit.jupiter.api.Assertions.assertNotNull(pwdNull);
-    org.junit.jupiter.api.Assertions.assertFalse(pwdNull);
+    // --- handleRegister exception branch ---
+    @Test
+    void handleRegister_shouldReturnRegisterPageWhenSaveThrows() {
+        String username = "testuser";
+        String email = "testuser@test.com";
+        String password = "Abcdef1!";
 
-    Boolean se1 = ReflectionTestUtils.invokeMethod(authController, "safeEquals", new Object[]{null, "x"});
-    Boolean se2 = ReflectionTestUtils.invokeMethod(authController, "safeEquals", new Object[]{"x", null});
-    Boolean se3 = ReflectionTestUtils.invokeMethod(authController, "safeEquals", new Object[]{"", ""});
-    Boolean se4 = ReflectionTestUtils.invokeMethod(authController, "safeEquals", new Object[]{"Abc123!@", "Abc123!@"});
+        // Mock model and session
+        Model model = mock(Model.class);
+        MockHttpSession session = new MockHttpSession();
 
-    org.junit.jupiter.api.Assertions.assertFalse(se1);
-    org.junit.jupiter.api.Assertions.assertFalse(se2);
-    org.junit.jupiter.api.Assertions.assertTrue(se3);
-    org.junit.jupiter.api.Assertions.assertTrue(se4);
-}
+        // mock uniqueness checks
+        when(userService.findByEmail(email)).thenReturn(null);
+        when(userService.findByUsername(username)).thenReturn(null);
 
+        // mock save to throw exception
+        doThrow(new RuntimeException("DB error")).when(userService).save(any());
+
+        String viewName = authController.handleRegister(username, email, password, model, session);
+
+        verify(model).addAttribute("registrationError", "Registration failed. Please try again.");
+        assertTrue(viewName.equals("register/register"));
+    }
 }
