@@ -1,9 +1,12 @@
 package au.edu.rmit.sept.webapp.repositories;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -674,5 +677,153 @@ public class RsvpRepositoryImplTest {
         assertEquals(rsvp, result);
         verify(repoSpy, times(1)).updateRsvp(rsvp);
     }
+
+    // --- NEW TESTS for organiser+event filters, attended count, and attended
+    // update ---
+
+    @Test
+    void findByOrganiserAndEventIdAndFilters_should_scopeToEvent_and_applyQueryAndStatus() {
+        // organiser "alpha" owns e1 and e2; "beta" owns eOther
+        long e1 = insertDummyEvent("E1", "d", "c", "k", "loc", LocalDateTime.now().plusDays(1), true, "alpha");
+        long e2 = insertDummyEvent("E2", "d", "c", "k", "loc", LocalDateTime.now().plusDays(2), true, "alpha");
+        long eOther = insertDummyEvent("E3", "d", "c", "k", "loc", LocalDateTime.now().plusDays(3), true, "beta");
+
+        // e1 (alpha): 2 RSVPs, only Alice matches q="al" and status="GOING"
+        insertRsvp(e1, "Alice Zee", "alice@x.com", "GOING", LocalDateTime.now());
+        insertRsvp(e1, "Bob", "bob@x.com", "INTERESTED", LocalDateTime.now().minusHours(1));
+
+        // e2 (alpha): this "Alan" also matches "al", but different event -> must be
+        // excluded
+        insertRsvp(e2, "ALAN Turing", "alan@x.com", "GOING", LocalDateTime.now().minusHours(2));
+
+        // other organiser -> always excluded
+        insertRsvp(eOther, "Alex", "alex@x.com", "GOING", LocalDateTime.now().minusHours(3));
+
+        // Filter: organiser="alpha", event=e1, q="al", status="GOING"
+        List<Rsvp> out = repo.findByOrganiserAndEventIdAndFilters("alpha", e1, "al", "GOING");
+
+        assertEquals(1, out.size());
+        assertEquals("Alice Zee", out.get(0).getAttendeeName());
+    }
+
+    @Test
+    void findByOrganiserAndEventIdAndFilters_should_behaveWithOnlyQuery_orOnlyStatus() {
+        long e = insertDummyEvent("EV", "d", "c", "k", "loc", LocalDateTime.now().plusDays(1), true, "owner");
+        insertRsvp(e, "Jane Roe", "jane@x.com", "GOING", LocalDateTime.now());
+        insertRsvp(e, "john smith", "john@x.com", "INTERESTED", LocalDateTime.now().minusHours(1));
+
+        // query only (case-insensitive, checks name OR email)
+        List<Rsvp> byQ = repo.findByOrganiserAndEventIdAndFilters("owner", e, "JANE@", null);
+        assertEquals(1, byQ.size());
+        assertEquals("Jane Roe", byQ.get(0).getAttendeeName());
+
+        // status only (exact match)
+        List<Rsvp> byStatus = repo.findByOrganiserAndEventIdAndFilters("owner", e, null, "INTERESTED");
+        assertEquals(1, byStatus.size());
+        assertEquals("john smith", byStatus.get(0).getAttendeeName());
+    }
+
+    @Test
+    void countByEventIdAndAttended_should_count_true_and_false_separately() {
+        long e = insertDummyEvent("Countable", "d", "c", "k", "loc", LocalDateTime.now().plusDays(2), true, "org");
+        // three RSVPs initially attended=false by default
+        insertRsvp(e, "u1", "u1@x.com", "GOING", LocalDateTime.now());
+        insertRsvp(e, "u2", "u2@x.com", "GOING", LocalDateTime.now().minusMinutes(1));
+        insertRsvp(e, "u3", "u3@x.com", "INTERESTED", LocalDateTime.now().minusMinutes(2));
+
+        // mark two as attended=true
+        repo.updateAttended(e, "u1@x.com", true);
+        repo.updateAttended(e, "u3@x.com", true);
+
+        assertEquals(2, repo.countByEventIdAndAttended(e, true));
+        assertEquals(1, repo.countByEventIdAndAttended(e, false));
+    }
+
+    @Test
+    void updateAttended_should_toggle_flag_and_be_observable_via_findByEventAndEmail() {
+        long e = insertDummyEvent("Attend", "d", "c", "k", "loc", LocalDateTime.now().plusDays(1), true, "org");
+        insertRsvp(e, "Tess", "tess@x.com", "GOING", LocalDateTime.now().minusHours(1));
+
+        // flip on
+        repo.updateAttended(e, "tess@x.com", true);
+        Rsvp afterOn = repo.findByEventAndEmail(e, "tess@x.com");
+        assertNotNull(afterOn);
+        assertTrue(afterOn.isAttended());
+
+        // flip off
+        repo.updateAttended(e, "tess@x.com", false);
+        Rsvp afterOff = repo.findByEventAndEmail(e, "tess@x.com");
+        assertNotNull(afterOff);
+        assertFalse(afterOff.isAttended());
+    }
+
+    // --- negative/exception wrapping for these methods ---
+
+    @Test
+    void findByOrganiserAndEventIdAndFilters_shouldWrap_onSqlError() throws Exception {
+        DataSource ds = mock(DataSource.class);
+        when(ds.getConnection()).thenThrow(new SQLException("boom"));
+        RsvpRepositoryImpl bad = new RsvpRepositoryImpl(ds);
+
+        RuntimeException ex = assertThrows(RuntimeException.class,
+                () -> bad.findByOrganiserAndEventIdAndFilters("alpha", 1L, "q", "GOING"));
+        assertEquals("Error filtering RSVPs for organiser alpha", ex.getMessage());
+        assertTrue(ex.getCause() instanceof SQLException);
+    }
+
+    @Test
+    void countByEventIdAndAttended_shouldWrap_onSqlError() throws Exception {
+        DataSource ds = mock(DataSource.class);
+        when(ds.getConnection()).thenThrow(new SQLException("down"));
+        RsvpRepositoryImpl bad = new RsvpRepositoryImpl(ds);
+
+        RuntimeException ex = assertThrows(RuntimeException.class, () -> bad.countByEventIdAndAttended(42L, true));
+        assertEquals("Error counting attended RSVPs for event 42", ex.getMessage());
+        assertTrue(ex.getCause() instanceof SQLException);
+    }
+
+    @Test
+    void updateAttended_shouldWrap_onSqlError() throws Exception {
+        DataSource ds = mock(DataSource.class);
+        when(ds.getConnection()).thenThrow(new SQLException("nope"));
+        RsvpRepositoryImpl bad = new RsvpRepositoryImpl(ds);
+
+        RuntimeException ex = assertThrows(RuntimeException.class,
+                () -> bad.updateAttended(7L, "a@b.com", true));
+        assertEquals("Error updating RSVP.attended for event 7 and a@b.com", ex.getMessage());
+        assertTrue(ex.getCause() instanceof SQLException);
+    }
+
+    @Test
+void countByEventIdAndAttended_shouldReturnZero_whenResultSetHasNoRows() throws Exception {
+    // Mock a DataSource that returns a PreparedStatement whose ResultSet has NO rows
+    DataSource ds = mock(DataSource.class);
+    Connection conn = mock(Connection.class);
+    PreparedStatement ps = mock(PreparedStatement.class);
+    ResultSet rs = mock(ResultSet.class);
+
+    when(ds.getConnection()).thenReturn(conn);
+    when(conn.prepareStatement(anyString())).thenReturn(ps);
+    // Bind parameters OK
+    doNothing().when(ps).setLong(anyInt(), anyLong());
+    doNothing().when(ps).setBoolean(anyInt(), anyBoolean());
+    when(ps.executeQuery()).thenReturn(rs);
+
+    // Critical: NO rows -> rs.next() returns false
+    when(rs.next()).thenReturn(false);
+
+    RsvpRepositoryImpl repo = new RsvpRepositoryImpl(ds);
+
+    int outTrue = repo.countByEventIdAndAttended(999L, true);
+    int outFalse = repo.countByEventIdAndAttended(999L, false);
+
+    assertEquals(0, outTrue, "Should return 0 when no rows are present");
+    assertEquals(0, outFalse, "Should return 0 when no rows are present");
+
+    // sanity on interactions
+    verify(conn, atLeastOnce()).prepareStatement(anyString());
+    verify(ps, atLeastOnce()).executeQuery();
+    verify(rs, atLeastOnce()).next();
+}
 
 }
