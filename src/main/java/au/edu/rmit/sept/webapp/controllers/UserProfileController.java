@@ -1,15 +1,18 @@
 package au.edu.rmit.sept.webapp.controllers;
 
 import au.edu.rmit.sept.webapp.models.Event;
+import au.edu.rmit.sept.webapp.models.User;
 import au.edu.rmit.sept.webapp.repositories.RsvpRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.ResponseBody;
-
+import org.springframework.web.bind.annotation.RequestParam;
 import jakarta.servlet.http.HttpSession;
-import java.util.*;
+
+import java.time.LocalDate;
+import java.time.YearMonth;
+import java.util.List;
 
 @Controller
 public class UserProfileController {
@@ -18,40 +21,39 @@ public class UserProfileController {
     private RsvpRepository rsvpRepository;
 
     @GetMapping("/profile")
-    public String showProfile(Model model, HttpSession session) {
+    public String showProfile(
+            Model model,
+            HttpSession session,
+            @RequestParam(value = "month", required = false) Integer month,
+            @RequestParam(value = "year", required = false) Integer year) {
+
         String username = (String) session.getAttribute("username");
         String email = (String) session.getAttribute("email");
 
-        model.addAttribute("username", username);
-        model.addAttribute("email", email);
-        return "profile/profile";
-    }
-
-    @GetMapping("/profile/calendar")
-    @ResponseBody
-    public List<Map<String, Object>> getUserRsvpCalendar(HttpSession session) {
-        String email = (String) session.getAttribute("email");
         if (email == null || email.isEmpty()) {
-            return Collections.emptyList();
+            return "redirect:/login";
         }
 
-        List<Event> events = rsvpRepository.findByUserEmail(email);
-        List<Map<String, Object>> calendarEvents = new ArrayList<>();
+        User user = new User();
+        user.setUsername(username);
+        user.setEmail(email);
 
-        for (Event e : events) {
-            if (e.getDate() == null) continue;
+        // Default to current month/year if not provided
+        LocalDate today = LocalDate.now();
+        int currentMonth = month != null ? month : today.getMonthValue();
+        int currentYear = year != null ? year : today.getYear();
 
-            Map<String, Object> map = new HashMap<>();
-            map.put("id", e.getId());
-            map.put("title", e.getTitle());
-            map.put("start", e.getDate().format(java.time.format.DateTimeFormatter.ISO_LOCAL_DATE_TIME));
-            map.put("url", "/events/details/" + e.getId());
-            map.put("backgroundColor", "#FEC107");
-            map.put("borderColor", "#FEC107");
-            map.put("textColor", "#000000");
-            calendarEvents.add(map);
-        }
+        YearMonth ym = YearMonth.of(currentYear, currentMonth);
 
-        return calendarEvents;
+        // Fetch RSVP events
+        List<Event> rsvpEvents = rsvpRepository.findByUserEmail(email);
+
+        model.addAttribute("user", user);
+        model.addAttribute("rsvpEvents", rsvpEvents);
+        model.addAttribute("currentMonth", currentMonth);
+        model.addAttribute("currentYear", currentYear);
+        model.addAttribute("yearMonth", ym);
+
+        return "profile/profile";
     }
 }
