@@ -1,12 +1,15 @@
-<nav class="navbar navbar-expand-lg bg-light" th:fragment="navbar" style="position: relative;">
-  <div class="container-fluid position-relative">
+<nav class="navbar navbar-expand-lg bg-light" th:fragment="navbar">
+  <div class="container-fluid">
+    <a class="navbar-brand fw-bold bg-black px-3 py-1 rounded-2" href="/">
+      <span class="text-white">Event</span><span class="text-warning">Hub</span>
+    </a>
 
-  <a class="navbar-brand fw-bold bg-black px-3 py-1 rounded-2" href="/">
-    <span class="text-white">Event</span><span class="text-warning">Hub</span>
-  </a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
+      <span class="navbar-toggler-icon"></span>
+    </button>
 
-    <div style="position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 1;">
-      <ul class="navbar-nav flex-row gap-3">
+    <div class="collapse navbar-collapse" id="navbarNav">
+      <ul class="navbar-nav me-auto mb-2 mb-lg-0">
         <li class="nav-item">
           <a class="nav-link" href="/">Home</a>
         </li>
@@ -26,29 +29,29 @@
           <a class="nav-link text-warning" href="/superadmin/dashboard">Superadmin Dashboard</a>
         </li>
       </ul>
-    </div>
 
-    <div class="d-flex align-items-center position-absolute end-0 top-50 translate-middle-y" style="z-index:2; margin-right: 24px;">
-      <div th:if="${session.email == null}">
-        <a class="btn btn-warning fw-bold text-dark me-2" href="/register">Register</a>
-        <a class="btn btn-warning fw-bold text-dark" href="/login">Login</a>
-      </div>
-      <div th:if="${session.email != null}" class="dropdown">
-        <button
-          class="btn fw-bold text-dark border border-primary bg-white"
-          type="button"
-          id="userDropdown"
-          data-bs-toggle="dropdown"
-          aria-expanded="false"
-          style="border-radius: 0.5rem; min-width: 90px;"
-        >
-          <span th:text="${session.username}">Username</span>
-        </button>
-        <ul class="dropdown-menu dropdown-menu-end mt-2" aria-labelledby="userDropdown">
-          <li>
-            <a class="dropdown-item text-danger fw-semibold" href="/logout">Logout</a>
-          </li>
-        </ul>
+      <div class="d-flex">
+        <div th:if="${session.email == null}">
+          <a class="btn btn-warning fw-bold text-dark me-2" href="/register">Register</a>
+          <a class="btn btn-warning fw-bold text-dark" href="/login">Login</a>
+        </div>
+        <div th:if="${session.email != null}" class="dropdown">
+          <button
+            class="btn fw-bold text-dark border border-primary bg-white"
+            type="button"
+            id="userDropdown"
+            data-bs-toggle="dropdown"
+            aria-expanded="false"
+            style="border-radius: 0.5rem; min-width: 90px;"
+          >
+            <span th:text="${session.username}">Username</span>
+          </button>
+          <ul class="dropdown-menu dropdown-menu-end mt-2" aria-labelledby="userDropdown">
+            <li>
+              <a class="dropdown-item text-danger fw-semibold" href="/logout">Logout</a>
+            </li>
+          </ul>
+        </div>
       </div>
     </div>
   </div>
