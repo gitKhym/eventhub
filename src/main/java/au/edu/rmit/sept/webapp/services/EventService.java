@@ -27,4 +27,8 @@ public interface EventService {
 
     public RecommendedEvents getRecommendedEvents(String username);
 
+    public boolean deleteEventAsAdmin(Long id, String adminUsername, String reason);
+
+    public List<Event> getAllEventsIncludingAdminDeleted();
+
 }

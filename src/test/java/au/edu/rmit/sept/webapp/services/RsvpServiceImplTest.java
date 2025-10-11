@@ -71,12 +71,12 @@ public class RsvpServiceImplTest {
     @Test
     void updateRsvp_shouldReturnUpdatedRsvp() {
         testRsvp.setRsvpStatus("Interested");
-        when(rsvpRepository.saveRsvp(testRsvp)).thenReturn(testRsvp);
+        when(rsvpRepository.updateRsvp(testRsvp)).thenReturn(testRsvp);
 
         Rsvp result = rsvpService.updateRsvp(testRsvp);
 
         assertEquals("Interested", result.getRsvpStatus());
-        verify(rsvpRepository).saveRsvp(testRsvp);
+        verify(rsvpRepository).updateRsvp(testRsvp);
     }
 
     @Test

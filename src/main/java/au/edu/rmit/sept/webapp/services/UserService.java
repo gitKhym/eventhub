@@ -16,4 +16,13 @@ public interface UserService {
 
     public User createAdmin(String username, String email, String password);
 
+    public List<User> getAllUsers();
+    
+    public List<User> getRegularUsers();
+
+    public void banUser(String username, String adminUsername, String reason);
+
+    public void unbanUser(String username, String adminUsername);
+
+    public List<User> findBannedUsers();
 }

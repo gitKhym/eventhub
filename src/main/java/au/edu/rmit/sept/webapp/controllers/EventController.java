@@ -1,10 +1,17 @@
 package au.edu.rmit.sept.webapp.controllers;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Objects;
+import java.util.UUID;
+import java.math.BigDecimal;
 
 import java.util.ArrayList;
 import java.util.Base64;
@@ -25,10 +32,19 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import au.edu.rmit.sept.webapp.models.Ticket;
+import au.edu.rmit.sept.webapp.services.TicketServiceImpl;
+import au.edu.rmit.sept.webapp.utils.QrCodeGenerator;
+import com.google.zxing.WriterException;
+import java.io.IOException;
 import au.edu.rmit.sept.webapp.models.Event;
+import au.edu.rmit.sept.webapp.models.EventImage;
 import au.edu.rmit.sept.webapp.models.Feedback;
 import au.edu.rmit.sept.webapp.models.Rsvp;
+import au.edu.rmit.sept.webapp.services.EventImageService;
 import au.edu.rmit.sept.webapp.models.RecommendedEvents;
 import au.edu.rmit.sept.webapp.services.EventService;
 import au.edu.rmit.sept.webapp.services.FeedbackService;
@@ -42,12 +58,18 @@ public class EventController {
     private final EventService eventService;
     private final RsvpService rsvpService;
     private final FeedbackService feedbackService;
+    private final EventImageService eventImageService;
+
+    private final TicketServiceImpl ticketService;
 
     @Autowired
-    public EventController(EventService service, RsvpService rsvpService, FeedbackService feedbackService) {
+    public EventController(EventService service, RsvpService rsvpService, FeedbackService feedbackService,
+            EventImageService eventImageService, TicketServiceImpl ticketService) {
         this.eventService = service;
         this.rsvpService = rsvpService;
         this.feedbackService = feedbackService;
+        this.eventImageService = eventImageService;
+        this.ticketService = ticketService;
     }
 
     @GetMapping("/events")
@@ -115,11 +137,30 @@ public class EventController {
 
         if (rsvp != null && rsvp.getQrCode() != null) {
             model.addAttribute("qrCodeBase64", Base64.getEncoder().encodeToString(rsvp.getQrCode()));
-            model.addAttribute("qrCodeLink", "/rsvp/" + rsvp.getRsvpId() + "/check-in");
         }
 
         boolean hasRsvped = rsvp != null;
         model.addAttribute("hasRsvped", hasRsvped);
+
+        if (event.isRestricted() && userEmail != null) {
+            List<Ticket> userTickets = ticketService.getTicketsByEventAndUser(id, userEmail);
+            
+            List<Map<String, Object>> ticketsWithQrCodes = new ArrayList<>();
+            for (Ticket ticket : userTickets) {
+                Map<String, Object> ticketData = new HashMap<>();
+                ticketData.put("ticketId", ticket.getTicketId());
+                ticketData.put("eventId", ticket.getEventId());
+                ticketData.put("username", ticket.getUsername());
+                ticketData.put("attended", ticket.isAttended());
+                
+                if (ticket.getQrCode() != null) {
+                    String qrCodeBase64 = Base64.getEncoder().encodeToString(ticket.getQrCode());
+                    ticketData.put("qrCodeBase64", qrCodeBase64);
+                }
+                ticketsWithQrCodes.add(ticketData);
+            }
+            model.addAttribute("tickets", ticketsWithQrCodes);
+        }
 
         // Success message if feedback was submitted
         if ("true".equals(feedbackSubmitted)) {
@@ -170,6 +211,7 @@ public class EventController {
     @PostMapping("/events/{id}/rsvp/submit")
     public String submitRsvp(@PathVariable("id") Long id,
             @RequestParam("status") String status,
+            @RequestParam(value = "tickets", defaultValue = "1") int tickets,
             Model model,
             HttpSession session) {
         String email = (String) session.getAttribute("email");
@@ -181,6 +223,13 @@ public class EventController {
         if (event == null) {
             model.addAttribute("id", id);
             return "error/event-not-found";
+        }
+
+        if (event.isRestricted()) {
+            session.setAttribute("pendingRsvpEventId", id);
+            session.setAttribute("pendingRsvpTickets", tickets);
+            session.setAttribute("pendingRsvpStatus", status);
+            return "redirect:/events/" + id + "/payment";
         }
 
         Rsvp rsvp = new Rsvp();
@@ -552,5 +601,186 @@ public class EventController {
         boolean quote = v.contains(",") || v.contains("\"") || v.contains("\n") || v.contains("\r");
         return quote ? "\"" + v + "\"" : v;
 
+    }
+
+private boolean isOrganiser(HttpSession session, Event event) {
+    String username = (String) session.getAttribute("username");
+    return username != null && username.equals(event.getCreatedBy());
+}
+
+@PostMapping("/events/{id}/images")
+public String uploadEventImages(@PathVariable Long id,
+                                @RequestParam("files") List<MultipartFile> files,
+                                HttpSession session,
+                                RedirectAttributes ra) throws Exception {
+    String username = (String) session.getAttribute("username");
+    if (username == null) return "redirect:/login";
+
+    Event event = eventService.getEventById(id);
+    if (event == null) return "redirect:/events?error=notfound";
+
+    if (!isOrganiser(session, event)) {
+        return "redirect:/events/" + id + "?error=unauthorized";
+    }
+
+    if (event.getDate().isAfter(LocalDateTime.now())) {
+        return "redirect:/events/" + id + "?error=not_past";
+    }
+
+    Path root = Paths.get(System.getProperty("user.dir")).resolve("uploads").resolve("events").resolve(String.valueOf(id));
+    Files.createDirectories(root);
+
+    List<EventImage> toSave = new ArrayList<>();
+    for (MultipartFile file : files) {
+        if (file.isEmpty()) continue;
+        String original = Path.of(file.getOriginalFilename()).getFileName().toString();
+        String safeName = UUID.randomUUID() + "_" + original.replaceAll("[\\s]+", "_");
+        Path target = root.resolve(safeName);
+        Files.copy(file.getInputStream(), target, StandardCopyOption.REPLACE_EXISTING);
+
+        EventImage img = new EventImage();
+        img.setEventId(id);
+        img.setFileName(original);
+        img.setFilePath("/uploads/events/" + id + "/" + safeName);
+        img.setUploadedBy(username);
+        img.setUploadedAt(LocalDateTime.now());
+        toSave.add(img);
+    }
+    if (!toSave.isEmpty()) {
+        eventImageService.saveAll(toSave);
+        ra.addFlashAttribute("successMessage", "Successfully uploaded images");
+        return "redirect:/events/" + id + "?imagesUploaded=true";
+    } else {
+        return "redirect:/events/" + id + "?error=no_files";
+    }
+}
+
+@GetMapping("/events/{id}/gallery")
+public String eventGallery(@PathVariable Long id, Model model) {
+    Event event = eventService.getEventById(id);
+    if (event == null)
+        return "redirect:/events?error=notfound";
+
+    model.addAttribute("event", event);
+    model.addAttribute("images", eventImageService.getByEvent(id));
+    return "events/eventGallery/eventGallery"; 
+}
+
+
+    @PostMapping("/events/{id}/payment/process")
+    public String processPayment(@PathVariable("id") Long id,
+                            HttpSession session,
+                            Model model) {
+        String email = (String) session.getAttribute("email");
+        if (email == null) {
+            return "redirect:/login";
+        }
+
+        Event event = eventService.getEventById(id);
+        if (event == null) {
+            model.addAttribute("id", id);
+            return "error/event-not-found";
+        }
+
+        // Get RSVP details from session
+        Integer tickets = (Integer) session.getAttribute("pendingRsvpTickets");
+        String status = (String) session.getAttribute("pendingRsvpStatus");
+        
+        if (tickets == null) {
+            tickets = 1;
+        }
+        if (status == null) {
+            status = "Going";
+        }
+
+        try {
+            Rsvp rsvp = new Rsvp();
+            rsvp.setEventId(id);
+            rsvp.setAttendeeName((String) session.getAttribute("username"));
+            rsvp.setAttendeeEmail(email);
+            rsvp.setRsvpStatus(status);
+            rsvp.setRsvpAt(LocalDateTime.now());
+            Rsvp savedRsvp = rsvpService.saveRsvp(rsvp);
+
+            for (int i = 0; i < tickets; i++) {
+                // Create and save ticket (QR code is generated automatically in TicketService)
+                ticketService.createTicket(id, email);
+            }
+
+            // Clear session attributes
+            session.removeAttribute("pendingRsvpEventId");
+            session.removeAttribute("pendingRsvpTickets");
+            session.removeAttribute("pendingRsvpStatus");
+
+            model.addAttribute("event", event);
+            model.addAttribute("ticketCount", tickets);
+            return "events/eventRsvp/event-rsvp-confirmation";
+
+        } catch (Exception e) {
+            model.addAttribute("error", "Failed to process payment: " + e.getMessage());
+            return "events/payment";
+        }
+    }
+    @GetMapping("/events/{id}/payment")
+    public String paymentPage(@PathVariable("id") Long id, HttpSession session, Model model) {
+        String email = (String) session.getAttribute("email");
+        if (email == null) {
+            return "redirect:/login";
+        }
+
+        Event event = eventService.getEventById(id);
+        if (event == null) {
+            model.addAttribute("id", id);
+            return "error/event-not-found";
+        }
+
+        // Get ticket count from session
+        Integer tickets = (Integer) session.getAttribute("pendingRsvpTickets");
+        if (tickets == null) {
+            tickets = 1;
+        }
+
+        model.addAttribute("event", event);
+        model.addAttribute("tickets", tickets);
+        
+        // Calculate total cost
+        BigDecimal totalCost = event.getCost().multiply(BigDecimal.valueOf(tickets));
+        model.addAttribute("totalCost", totalCost);
+
+        return "events/payment";
+    }
+
+    @GetMapping("/events/{eventId}/tickets/{ticketId}/scan")
+    public String scanTicket(@PathVariable Long eventId, 
+                            @PathVariable Long ticketId,
+                            RedirectAttributes redirectAttributes) {
+        
+        try {
+            Ticket ticket = ticketService.getTicketById(ticketId);
+            
+            if (ticket == null) {
+                redirectAttributes.addFlashAttribute("error", "Ticket not found");
+                return "redirect:/events/" + eventId;
+            }
+            
+            if (!ticket.getEventId().equals(eventId)) {
+                redirectAttributes.addFlashAttribute("error", "Invalid ticket for this event");
+                return "redirect:/events/" + eventId;
+            }
+            
+            if (ticket.isAttended()) {
+                redirectAttributes.addFlashAttribute("info", "Ticket already scanned");
+                return "redirect:/events/" + eventId;
+            }
+            
+            ticketService.markTicketAsAttended(ticketId);
+            
+            redirectAttributes.addFlashAttribute("ticketScanned", true);
+            
+        } catch (Exception e) {
+            redirectAttributes.addFlashAttribute("error", "Error scanning ticket: " + e.getMessage());
+        }
+        
+        return "redirect:/events/" + eventId;
     }
 }
