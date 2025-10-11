@@ -95,4 +95,9 @@ public class UserServiceImpl implements UserService {
         return users.findBannedUsers();
     }
 
+    @Override
+    public void deleteAdminByUsername(String username) {
+        users.deleteByUsername(username);
+    }
+
 }

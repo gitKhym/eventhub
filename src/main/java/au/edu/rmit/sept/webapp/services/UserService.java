@@ -25,4 +25,6 @@ public interface UserService {
     public void unbanUser(String username, String adminUsername);
 
     public List<User> findBannedUsers();
+    
+    void deleteAdminByUsername(String username);
 }

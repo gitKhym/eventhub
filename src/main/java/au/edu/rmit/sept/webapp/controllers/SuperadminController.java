@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import au.edu.rmit.sept.webapp.models.User;
 import au.edu.rmit.sept.webapp.models.Role;
@@ -44,7 +45,7 @@ public class SuperadminController {
             @RequestParam String email,
             @RequestParam String password,
             HttpSession session,
-            Model model) {
+            RedirectAttributes redirectAttributes) {
 
         String role = (String) session.getAttribute("role");
         if (!"SUPERADMIN".equals(role)) {
@@ -53,9 +54,9 @@ public class SuperadminController {
 
         try {
             userService.createAdmin(username, email, password);
-            model.addAttribute("success", "Admin account created!");
+            redirectAttributes.addFlashAttribute("success", "Admin account created successfully!");
         } catch (Exception e) {
-            model.addAttribute("error", "Failed to create admin: " + e.getMessage());
+            redirectAttributes.addFlashAttribute("error", "Failed to create admin: " + e.getMessage());
         }
 
         return "redirect:/superadmin/dashboard";
@@ -73,7 +74,7 @@ public class SuperadminController {
             return "redirect:/superadmin/access-denied";
         }
         return "superadmin/create-admin";
-    }    
+    }
 
     @GetMapping("/manage-admins")
     public String showManageAdmins(Model model) {
@@ -82,5 +83,22 @@ public class SuperadminController {
         return "superadmin/manage-admins";
     }
 
+    @PostMapping("/remove-admin")
+    public String removeAdmin(@RequestParam("username") String username,
+                              HttpSession session,
+                              RedirectAttributes redirectAttributes) {
+        String role = (String) session.getAttribute("role");
+        if (!"SUPERADMIN".equals(role)) {
+            return "redirect:/superadmin/access-denied";
+        }
 
+        try {
+            userService.deleteAdminByUsername(username);
+            redirectAttributes.addFlashAttribute("success", "Admin removed successfully!");
+        } catch (Exception e) {
+            redirectAttributes.addFlashAttribute("error", "Failed to remove admin: " + e.getMessage());
+        }
+
+        return "redirect:/superadmin/manage-admins";
+    }
 }
