@@ -12,6 +12,7 @@ import jakarta.servlet.http.HttpSession;
 
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.util.ArrayList;
 import java.util.List;
 
 @Controller
@@ -42,11 +43,30 @@ public class UserProfileController {
         LocalDate today = LocalDate.now();
         int currentMonth = month != null ? month : today.getMonthValue();
         int currentYear = year != null ? year : today.getYear();
-
         YearMonth ym = YearMonth.of(currentYear, currentMonth);
 
-        // Fetch RSVP events
+        // Fetch RSVP events for this user
         List<Event> rsvpEvents = rsvpRepository.findByUserEmail(email);
+
+        // Count total RSVPs to this user's organised events
+        int totalRsvps = rsvpRepository.countTotalRsvpsByOrganiser(username);
+
+        // Prepare list of badges earned
+        List<String> badges = new ArrayList<>();
+
+        if (totalRsvps >= 1) {
+            badges.add("🥉 Bronze");
+        }
+        if (totalRsvps >= 3) {
+            badges.add("🥈 Silver");
+        }
+        if (totalRsvps >= 5) {
+            badges.add("🥇 Gold");
+        }
+
+        // Add to model
+        model.addAttribute("badges", badges);
+        model.addAttribute("totalRsvps", totalRsvps);
 
         model.addAttribute("user", user);
         model.addAttribute("rsvpEvents", rsvpEvents);

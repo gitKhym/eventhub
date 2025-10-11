@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org"
-      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
-      layout:decorate="~{layout}">
+    xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+    layout:decorate="~{layout}">
 
 <head>
     <title>User Profile</title>
@@ -13,18 +13,43 @@
 <div layout:fragment="content" class="container mt-5">
 
     <!-- Profile Info -->
-    <div class="card shadow-sm mb-5">
+    <div class="d-flex justify-content-center mb-5">
+    <div class="card shadow-sm" style="max-width: 700px; width: 100%;">
         <div class="card-body">
-            <h2 class="mb-4">My Profile</h2>
-            <dl class="row">
-                <dt class="col-sm-3">Username</dt>
-                <dd class="col-sm-9" th:text="${user.username}">username</dd>
+        <h2 class="mb-4 text-center">My Profile</h2>
 
-                <dt class="col-sm-3">Email</dt>
-                <dd class="col-sm-9" th:text="${user.email}">email@example.com</dd>
+        <div class="row align-items-start">
+            <div class="col-sm-7">
+            <dl class="row mb-0">
+                <dt class="col-sm-4">Username</dt>
+                <dd class="col-sm-8" th:text="${user.username}"></dd>
+
+                <dt class="col-sm-4">Email</dt>
+                <dd class="col-sm-8" th:text="${user.email}"></dd>
             </dl>
-            <a href="/logout" class="btn btn-outline-danger">Logout</a>
+            </div>
+
+            <div class="col-sm-5 text-end">
+            <div class="card p-3 shadow-sm bg-light">
+                <h6 class="mb-1">Badges</h6>
+                <div class="d-flex flex-column align-items-end">
+                <div th:each="badge : ${badges}" class="fw-bold mb-1">
+                    <span th:text="${badge}"></span>
+                </div>
+                </div>
+                <p class="small text-muted mt-2 mb-0">
+                RSVPs to your events:
+                <span th:text="${totalRsvps}"></span>
+                </p>
+            </div>
+            </div>
         </div>
+
+        <div class="text-center mt-3">
+            <a href="/logout" class="btn btn-outline-danger btn-sm px-4">Logout</a>
+        </div>
+        </div>
+    </div>
     </div>
 
     <!-- RSVP Calendar Section -->
@@ -35,12 +60,12 @@
             <!-- Month Navigation -->
             <div class="d-flex justify-content-between align-items-center mb-3">
                 <a th:href="@{/profile(month=${currentMonth == 1 ? 12 : currentMonth - 1}, year=${currentMonth == 1 ? currentYear - 1 : currentYear})}"
-                   class="btn btn-outline-secondary btn-sm">&laquo; Prev</a>
+                class="btn btn-outline-secondary btn-sm">&laquo; Prev</a>
 
                 <h5 th:text="${T(java.time.Month).of(currentMonth).name()} + ' ' + ${currentYear}"></h5>
 
                 <a th:href="@{/profile(month=${currentMonth == 12 ? 1 : currentMonth + 1}, year=${currentMonth == 12 ? currentYear + 1 : currentYear})}"
-                   class="btn btn-outline-secondary btn-sm">Next &raquo;</a>
+                class="btn btn-outline-secondary btn-sm">Next &raquo;</a>
             </div>
 
             <!-- Calendar Table -->
@@ -62,16 +87,16 @@
                             <td th:each="day : ${#numbers.sequence(0, 6)}"
                                 th:with="firstDayOfMonth=${T(java.time.LocalDate).of(currentYear, currentMonth, 1)},
                                          dayOfMonth=${week * 7 + day - firstDayOfMonth.dayOfWeek.value % 7 + 1},
-                                         date=${dayOfMonth > 0 && dayOfMonth <= yearMonth.lengthOfMonth() ? firstDayOfMonth.plusDays(dayOfMonth - 1) : null}">
+                                        date=${dayOfMonth > 0 && dayOfMonth <= yearMonth.lengthOfMonth() ? firstDayOfMonth.plusDays(dayOfMonth - 1) : null}">
                                 <div th:if="${date != null}" th:classappend="${date == T(java.time.LocalDate).now() ? ' bg-info bg-opacity-25 rounded' : ''}"
-                                     class="p-2 border-bottom" style="min-height:80px;">
+                                    class="p-2 border-bottom" style="min-height:80px;">
                                     <!-- Day Number -->
                                     <strong th:text="${date.dayOfMonth}"></strong>
 
                                     <!-- RSVP Events -->
                                     <div th:each="event : ${rsvpEvents}"
-                                         th:if="${#temporals.format(event.date, 'yyyy-MM-dd') == date.toString()}"
-                                         class="d-grid gap-1 mt-1">
+                                        th:if="${#temporals.format(event.date, 'yyyy-MM-dd') == date.toString()}"
+                                        class="d-grid gap-1 mt-1">
                                         <a th:href="@{'/events/' + ${event.id}}"
                                            class="badge bg-warning text-dark text-truncate text-decoration-none"
                                            style="overflow: hidden; white-space: nowrap;">

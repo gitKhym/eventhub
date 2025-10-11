@@ -419,4 +419,29 @@ public class RsvpRepositoryImpl implements RsvpRepository {
         }
         return 0;
     }
+
+    @Override
+    public int countTotalRsvpsByOrganiser(String organiserUsername) {
+        String sql = """
+            SELECT COUNT(*)
+            FROM rsvps r
+            JOIN events e ON e.event_id = r.event_id
+            WHERE e.created_by = ?
+        """;
+
+        try (Connection c = source.getConnection();
+            PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setString(1, organiserUsername);
+
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return rs.getInt(1);
+                }
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException("Error counting RSVPs for organiser " + organiserUsername, e);
+        }
+
+        return 0;
+    }
 }
