@@ -177,15 +177,27 @@ public class OrganiserController {
 
         var rows = rsvpService.getAttendeeRowsForEvent(organiser, eventId, q, status, effectiveOnlyCheckedIn);
 
-        long attendedCount = rows.stream().filter(r -> r.isAttended() || r.getTicketsCheckedIn() > 0).count();
+        List<Rsvp> rsvps = rsvpService.getByOrganiserAndEventIdAndFilters(
+                organiser, eventId,
+                (q == null || q.isBlank()) ? null : q.trim(),
+                (status == null || status.isBlank()) ? null : status.trim());
 
+        Event event = eventService.getEventById(eventId);
+        int total, attended;
+        if (event != null && event.isRestricted()) {
+            total = ticketService.countByEvent(eventId);
+            attended = ticketService.countAttendedByEvent(eventId);
+        } else {
+            total = rsvps.size();
+            attended = (int) rsvps.stream().filter(Rsvp::isAttended).count();
+        }
         model.addAttribute("rows", rows);
         model.addAttribute("eventId", eventId);
         model.addAttribute("q", q == null ? "" : q);
         model.addAttribute("status", status == null ? "" : status);
         model.addAttribute("onlyCheckedIn", effectiveOnlyCheckedIn); // always true now
-        model.addAttribute("attendedCount", attendedCount);
-        model.addAttribute("totalRsvps", rows.size());
+        model.addAttribute("attendedCount", attended);
+        model.addAttribute("totalRsvps", total);
         return "organiser/attendees";
     }
 
