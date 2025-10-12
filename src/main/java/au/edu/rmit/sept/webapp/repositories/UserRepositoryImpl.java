@@ -188,4 +188,15 @@ public class UserRepositoryImpl implements UserRepository {
         return users;
     }
 
+    @Override
+    public void deleteByUsername(String username) {
+        String sql = "DELETE FROM users WHERE username = ?";
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setString(1, username);
+            stmt.executeUpdate();
+        } catch (SQLException e) {
+            throw new RuntimeException("Error deleting user", e);
+        }
+    }
 }
