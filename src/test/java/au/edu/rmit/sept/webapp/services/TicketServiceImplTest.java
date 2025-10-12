@@ -10,6 +10,7 @@ import org.mockito.MockedStatic;
 
 import java.io.IOException;
 import java.lang.reflect.Field;
+import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.List;
@@ -20,6 +21,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.startsWith;
 import static org.mockito.Mockito.*;
 
 class TicketServiceImplTest {
@@ -41,18 +43,17 @@ class TicketServiceImplTest {
     }
 
     @Test
-    void createTicket_success() throws Exception {
-        Ticket savedTicket = new Ticket(1L, "user@example.com", null);
-        savedTicket.setTicketId(123L);
-
-        when(ticketRepository.save(any(Ticket.class))).thenReturn(savedTicket);
+    void createTicket_success_updatesQr_andSetsQrBytes() throws Exception {
+        Ticket saved = new Ticket(1L, "user@example.com", null);
+        saved.setTicketId(123L);
+        when(ticketRepository.save(any(Ticket.class))).thenReturn(saved);
 
         Ticket result = ticketService.createTicket(1L, "user@example.com");
 
         assertNotNull(result);
         assertEquals(123L, result.getTicketId());
         assertNotNull(result.getQrCode());
-
+        assertTrue(result.getQrCode().length > 0, "QR bytes should be non-empty");
         verify(ticketRepository).updateQr(eq(123L), any(byte[].class));
     }
 
@@ -313,5 +314,109 @@ class TicketServiceImplTest {
         assertFalse(ticketService.validateAndCheckIn(1L, null));
         assertFalse(ticketService.validateAndCheckIn(1L, "invalid_payload"));
     }
+
+        // --- extra coverage for createTicket, validateAndCheckIn, and sign() ---
+
+    
+
+    @Test
+    void validateAndCheckIn_marksAttended_butDoesNotMarkRsvp_whenNotAllAttended() throws Exception {
+        Long ticketId = 11L, eventId = 7L;
+        String email = "user@example.com";
+
+        // Build a valid signature via reflection
+        Method signMethod = TicketServiceImpl.class.getDeclaredMethod("sign", Long.class, Long.class, String.class);
+        signMethod.setAccessible(true);
+        String sig = (String) signMethod.invoke(ticketService, ticketId, eventId, email);
+        String payload = "TKT:" + ticketId + ";EVT:" + eventId + ";EMAIL:" + email + ";SIG:" + sig;
+
+        Ticket t = new Ticket(eventId, email, null);
+        t.setTicketId(ticketId);
+        t.setAttended(false);
+        when(ticketRepository.findById(ticketId)).thenReturn(t);
+
+        // total != attended so RSVP service must NOT be called
+        when(ticketRepository.countByEventAndUsername(eventId, email)).thenReturn(2);
+        when(ticketRepository.countAttendedByEventAndUsername(eventId, email)).thenReturn(1);
+
+        boolean ok = ticketService.validateAndCheckIn(eventId, payload);
+
+        assertTrue(ok);
+        verify(ticketRepository).markAsAttended(ticketId);
+        verify(rsvpService, never()).markAttended(anyLong(), anyString());
+    }
+
+    @Test
+    void validateAndCheckIn_acceptsEmailCaseInsensitively() throws Exception {
+        Long ticketId = 22L, eventId = 5L;
+        String emailLower = "user@example.com";
+        String emailUpper = "USER@EXAMPLE.COM";
+
+        // Sign using lowercase (same as is stored on ticket)
+        Method signMethod = TicketServiceImpl.class.getDeclaredMethod("sign", Long.class, Long.class, String.class);
+        signMethod.setAccessible(true);
+        String sig = (String) signMethod.invoke(ticketService, ticketId, eventId, emailUpper); // sign payload email
+
+        String payload = "TKT:" + ticketId + ";EVT:" + eventId + ";EMAIL:" + emailUpper + ";SIG:" + sig;
+
+        Ticket t = new Ticket(eventId, emailLower, null);
+        t.setTicketId(ticketId);
+        t.setAttended(false);
+        when(ticketRepository.findById(ticketId)).thenReturn(t);
+
+        when(ticketRepository.countByEventAndUsername(eventId, emailUpper)).thenReturn(1);
+        when(ticketRepository.countAttendedByEventAndUsername(eventId, emailUpper)).thenReturn(1);
+
+        boolean ok = ticketService.validateAndCheckIn(eventId, payload);
+
+        assertTrue(ok);
+        verify(ticketRepository).markAsAttended(ticketId);
+        verify(rsvpService).markAttended(eventId, emailUpper);
+    }
+
+    @Test
+void sign_wrapsFailuresInRuntimeException_whenSecretInvalid() throws Exception {
+    var secretField = TicketServiceImpl.class.getDeclaredField("qrSecret");
+    secretField.setAccessible(true);
+    Object old = secretField.get(ticketService);
+    try {
+        // Force a failure inside sign()
+        secretField.set(ticketService, null);
+        Method sign = TicketServiceImpl.class.getDeclaredMethod("sign", Long.class, Long.class, String.class);
+        sign.setAccessible(true);
+
+        InvocationTargetException ite =
+                assertThrows(InvocationTargetException.class, () -> sign.invoke(ticketService, 1L, 2L, "x@x.com"));
+        assertTrue(ite.getCause() instanceof RuntimeException);
+        assertTrue(ite.getCause().getMessage().contains("java.lang.NullPointerException"));
+    } finally {
+        secretField.set(ticketService, old);
+    }
+}
+
+@Test
+void validateAndCheckIn_returnsFalse_whenSignatureSameLengthButDifferent() throws Exception {
+    Long ticketId = 321L, eventId = 99L;
+    String email = "user@example.com";
+
+    // Build the correct signature first
+    Method sign = TicketServiceImpl.class.getDeclaredMethod("sign", Long.class, Long.class, String.class);
+    sign.setAccessible(true);
+    String goodSig = (String) sign.invoke(ticketService, ticketId, eventId, email);
+    assertEquals(64, goodSig.length()); // hex length for HMAC-SHA256
+
+    // Mutate ONE hex char (keep same length) so constantTimeEquals does the XOR
+    // loop
+    char[] chars = goodSig.toCharArray();
+    chars[0] = (chars[0] == 'a') ? 'b' : 'a';
+    String badSameLenSig = new String(chars);
+
+    String payload = "TKT:" + ticketId + ";EVT:" + eventId + ";EMAIL:" + email + ";SIG:" + badSameLenSig;
+
+    // Repo won't be hit because verifySig fails
+    boolean ok = ticketService.validateAndCheckIn(eventId, payload);
+    assertFalse(ok);
+    verifyNoInteractions(ticketRepository);
+}
 
 }
