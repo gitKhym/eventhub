@@ -58,9 +58,21 @@
         <span th:text="${event.location}">Location</span>
       </span>
       <span>
+        <i class="bi bi-tag"></i>
+        <span th:text="${event.category}">Category</span>
+      </span>
+      <span>
         <i class="bi bi-calendar-event"></i>
         <span th:text="${#temporals.format(event.date, 'MMMM dd, yyyy - h:mm a')}">Date and Time</span>
       </span>
+    </div>
+    <div class="mt-3" th:if="${event.tags != null and !event.tags.isEmpty()}">
+        <i class="bi bi-tags-fill me-2"></i>
+        <span th:each="tag : ${event.tags}"
+              class="badge rounded-pill bg-info text-dark me-1"
+              th:text="${tag.name}">
+            Tag
+        </span>
     </div>
     <p th:text="${event.description}">Description</p>
 

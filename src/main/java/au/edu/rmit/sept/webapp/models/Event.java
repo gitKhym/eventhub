@@ -2,6 +2,8 @@ package au.edu.rmit.sept.webapp.models;
 
 import java.time.LocalDateTime;
 import java.math.BigDecimal;
+import java.util.HashSet;
+import java.util.Set;
 
 public class Event {
     private Long eventId;
@@ -18,6 +20,7 @@ public class Event {
     private Boolean deleted = false;
     private String deletedBy;
     private String deletionReason;
+    private Set<Tag> tags = new HashSet<>();
 
     public Event() {
     }
@@ -85,6 +88,10 @@ public class Event {
         return deletionReason;
     }
 
+    public Set<Tag> getTags() {
+        return tags;
+    }
+
     // Setters
     public void setId(Long id) {
         this.eventId = id;
@@ -140,5 +147,9 @@ public class Event {
 
     public void setDeletionReason(String deletionReason) {
         this.deletionReason = deletionReason;
+    }
+
+    public void setTags(Set<Tag> tags) {
+        this.tags = tags;
     }
 }

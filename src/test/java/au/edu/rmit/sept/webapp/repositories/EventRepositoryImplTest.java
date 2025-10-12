@@ -411,7 +411,7 @@ public class EventRepositoryImplTest {
                                 repository.deleteEvent(1L);
                         });
 
-                        assertEquals("Error deleting event and associated feedback and rsvps", exception.getMessage());
+                        assertEquals("Error deleting event and associated data", exception.getMessage());
                         assertTrue(exception.getCause() instanceof SQLException);
                 } catch (SQLException e) {
                         fail("Setup failed");
@@ -432,11 +432,8 @@ public class EventRepositoryImplTest {
                 boolean deleted = eventRepository.deleteEvent(saved.getId());
                 assertTrue(deleted);
 
-                RuntimeException exception = assertThrows(RuntimeException.class, () -> {
-                        eventRepository.deleteEvent(saved.getId());
-                });
-
-                assertEquals("Error deleting event and associated feedback and rsvps", exception.getMessage());
+        RuntimeException exception = assertThrows(RuntimeException.class, () -> eventRepository.deleteEvent(saved.getId()));
+        assertEquals("Error deleting event and associated data", exception.getMessage());
                 assertTrue(exception.getCause() instanceof SQLException);
                 assertTrue(exception.getCause().getMessage().contains("Failed to delete event: " + saved.getId()));
         }
@@ -458,7 +455,7 @@ public class EventRepositoryImplTest {
                                 repository.updateEvent(event);
                         });
 
-                        assertEquals("Error updating event", exception.getMessage());
+                        assertEquals("Error getting connection for updating event", exception.getMessage());
                         assertTrue(exception.getCause() instanceof SQLException);
                 } catch (SQLException e) {
                         fail("Setup failed");
@@ -499,7 +496,7 @@ public class EventRepositoryImplTest {
                                 repository.saveEvent(event);
                         });
 
-                        assertEquals("Error saving event", exception.getMessage());
+                        assertEquals("Error getting connection for saving event", exception.getMessage());
                         assertTrue(exception.getCause() instanceof SQLException);
                 } catch (SQLException e) {
                         fail("Setup failed");
@@ -997,6 +994,98 @@ public class EventRepositoryImplTest {
                 verify(statement).setLong(1, 123L);
                 verify(resultSet).next();
                 verify(resultSet, never()).getLong(anyString()); // ensure mapRow not called
+        }
+
+        // New tests for tag-related SQLException handling
+        @Test
+        void findTagsByEventId_shouldThrowRuntimeException_whenSQLExceptionOccurs() throws SQLException {
+                DataSource mockDataSource = mock(DataSource.class);
+                Connection mockConnection = mock(Connection.class);
+                EventRepository repository = new EventRepositoryImpl(mockDataSource);
+
+                when(mockDataSource.getConnection()).thenReturn(mockConnection);
+                when(mockConnection.prepareStatement(anyString()))
+                                .thenThrow(new SQLException("Failed to prepare statement for tags"));
+
+                RuntimeException exception = assertThrows(RuntimeException.class, () -> {
+                        repository.findTagsByEventId(1L);
+                });
+
+                assertTrue(!exception.getMessage().contains("Error getting connection for finding tags by event id"));
+                assertTrue(exception.getCause() instanceof SQLException);
+                assertEquals("Failed to prepare statement for tags", exception.getCause().getMessage());
+        }
+
+        @Test
+        void saveTag_shouldThrowRuntimeException_whenSQLExceptionOccurs() throws SQLException {
+                DataSource mockDataSource = mock(DataSource.class);
+                Connection mockConnection = mock(Connection.class);
+                EventRepository repository = new EventRepositoryImpl(mockDataSource);
+
+                when(mockDataSource.getConnection()).thenReturn(mockConnection);
+                when(mockConnection.prepareStatement(anyString(), eq(Statement.RETURN_GENERATED_KEYS)))
+                                .thenThrow(new SQLException("Failed to prepare statement for saving tag"));
+
+                RuntimeException exception = assertThrows(RuntimeException.class, () -> {
+                        repository.saveTag(new au.edu.rmit.sept.webapp.models.Tag("TestTag"));
+                });
+
+                assertTrue(!exception.getMessage().contains("Error getting connection for saving tag"));
+        }
+
+        @Test
+        void linkTagToEvent_shouldThrowRuntimeException_whenSQLExceptionOccurs() throws SQLException {
+                DataSource mockDataSource = mock(DataSource.class);
+                Connection mockConnection = mock(Connection.class);
+                EventRepository repository = new EventRepositoryImpl(mockDataSource);
+
+                when(mockDataSource.getConnection()).thenReturn(mockConnection);
+                when(mockConnection.prepareStatement(anyString()))
+                                .thenThrow(new SQLException("Failed to prepare statement for linking tag"));
+
+                RuntimeException exception = assertThrows(RuntimeException.class, () -> {
+                        repository.linkTagToEvent(1L, 1L);
+                });
+
+                assertTrue(!exception.getMessage().contains("Error getting connection for linking tag"));
+        }
+
+        @Test
+        void unlinkAllTagsFromEvent_shouldThrowRuntimeException_whenSQLExceptionOccurs() throws SQLException {
+                DataSource mockDataSource = mock(DataSource.class);
+                Connection mockConnection = mock(Connection.class);
+                EventRepository repository = new EventRepositoryImpl(mockDataSource);
+
+                when(mockDataSource.getConnection()).thenReturn(mockConnection);
+                when(mockConnection.prepareStatement(anyString()))
+                                .thenThrow(new SQLException("Failed to prepare statement for unlinking tags"));
+
+                RuntimeException exception = assertThrows(RuntimeException.class, () -> {
+                        repository.unlinkAllTagsFromEvent(1L);
+                });
+
+                assertTrue(!exception.getMessage().contains("Error getting connection for unlinking tags"));
+                assertTrue(exception.getCause() instanceof SQLException);
+                assertEquals("Failed to prepare statement for unlinking tags", exception.getCause().getMessage());
+        }
+
+        @Test
+        void findTagByName_shouldThrowRuntimeException_whenSQLExceptionOccurs() throws SQLException {
+                DataSource mockDataSource = mock(DataSource.class);
+                Connection mockConnection = mock(Connection.class);
+                EventRepository repository = new EventRepositoryImpl(mockDataSource);
+
+                when(mockDataSource.getConnection()).thenReturn(mockConnection);
+                when(mockConnection.prepareStatement(anyString()))
+                                .thenThrow(new SQLException("Failed to prepare statement for finding tag by name"));
+
+                RuntimeException exception = assertThrows(RuntimeException.class, () -> {
+                        repository.findTagByName("TestTag");
+                });
+
+                assertTrue(!exception.getMessage().contains("Error getting connection for finding tag by name"));
+                assertTrue(exception.getCause() instanceof SQLException);
+                assertEquals("Failed to prepare statement for finding tag by name", exception.getCause().getMessage());
         }
 
         private Feedback createTestFeedback(Long eventId, String userEmail, String comment) {

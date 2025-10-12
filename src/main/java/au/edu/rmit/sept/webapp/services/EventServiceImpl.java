@@ -15,6 +15,9 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+import au.edu.rmit.sept.webapp.models.Tag;
 
 @Service
 public class EventServiceImpl implements EventService {
@@ -75,27 +78,29 @@ public class EventServiceImpl implements EventService {
     public RecommendedEvents getRecommendedEvents(String username) {
         User user = userRepository.findByUsername(username);
         if (user == null) {
-            return new RecommendedEvents(List.of(), Map.of());
+            return new RecommendedEvents(List.of(), new HashMap<>());
         }
 
         List<Event> rsvpdEvents = rsvpRepository.findByUserEmail(user.getEmail());
-        Map<String, Long> categoryCounts = new HashMap<>();
-        for (Event event : rsvpdEvents) {
-            String category = event.getCategory();
-            categoryCounts.put(category, categoryCounts.getOrDefault(category, 0L) + 1);
-        }
+        Set<Long> rsvpdEventIds = rsvpdEvents.stream().map(Event::getId).collect(Collectors.toSet());
 
-        List<String> categories = new ArrayList<>(categoryCounts.keySet());
+        Set<Long> tagIds = rsvpdEvents.stream()
+                .flatMap(event -> event.getTags().stream())
+                .map(Tag::getId)
+                .collect(Collectors.toSet());
 
-        List<Event> recommendedEvents = new ArrayList<>();
-        for (String category : categories) {
-            List<Event> eventsByCategory = eventRepository.findByCategory(category);
-            for (Event event : eventsByCategory) {
-                if (!rsvpdEvents.contains(event) && !recommendedEvents.contains(event)) {
-                    recommendedEvents.add(event);
-                }
-            }
-        }
+        List<Event> allPublishedEvents = eventRepository.findAll(); // Get all published events
+
+        List<Event> recommendedEvents = allPublishedEvents.stream()
+                .filter(event -> !rsvpdEventIds.contains(event.getId())) // Exclude events user already RSVP'd to
+                .filter(event -> event.getTags().stream().anyMatch(tag -> tagIds.contains(tag.getId()))) // Filter by tags from RSVP'd events
+                .collect(Collectors.toList());
+
+        // Calculate category counts
+        Map<String, Long> categoryCounts = recommendedEvents.stream()
+                .flatMap(event -> event.getTags().stream())
+                .map(Tag::getName)
+                .collect(Collectors.groupingBy(tagName -> tagName, Collectors.counting()));
 
         return new RecommendedEvents(recommendedEvents, categoryCounts);
     }
