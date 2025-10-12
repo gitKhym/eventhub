@@ -2,6 +2,8 @@ package au.edu.rmit.sept.webapp.services;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
 
 import java.lang.reflect.Method;
@@ -466,4 +468,169 @@ public class RsvpServiceImplTest {
         assertFalse(rsvpService.validateAndCheckIn(1L, payload));
     }
 
+    // === helpers (private) ===
+    private String callSign(long eventId, long rsvpId, String email) throws Exception {
+        Method m = RsvpServiceImpl.class.getDeclaredMethod("sign", Long.class, Long.class, String.class);
+        m.setAccessible(true);
+        return (String) m.invoke(rsvpService, eventId, rsvpId, email);
+    }
+
+    // ================= validateAndCheckIn – success paths =================
+    @Test
+    void validateAndCheckIn_success_updatesWhenNotAttended() throws Exception {
+        long evt = 99L, rid = 123L;
+        String email = "user@example.com";
+
+        // Build a valid payload using the service's real sign()
+        String sig = callSign(evt, rid, email);
+        String payload = "EVT:" + evt + ";RSVP:" + rid + ";EMAIL:" + email + ";SIG:" + sig;
+
+        // Repository returns a matching RSVP, not yet attended
+        Rsvp r = new Rsvp();
+        r.setRsvpId(rid);
+        r.setEventId(evt);
+        r.setAttendeeEmail(email);
+        r.setAttended(false);
+        when(rsvpRepository.findById(rid)).thenReturn(r);
+
+        boolean ok = rsvpService.validateAndCheckIn(evt, payload);
+
+        assertTrue(ok);
+        assertTrue(r.isAttended(), "Service should mark the RSVP attended");
+        verify(rsvpRepository).updateRsvp(r); // update branch covered
+    }
+
+    @Test
+    void validateAndCheckIn_success_alreadyAttended_skipsUpdate() throws Exception {
+        long evt = 77L, rid = 7L;
+        String email = "a@x.com";
+        String sig = callSign(evt, rid, email);
+        String payload = "EVT:" + evt + ";RSVP:" + rid + ";EMAIL:" + email + ";SIG:" + sig;
+
+        Rsvp r = new Rsvp();
+        r.setRsvpId(rid);
+        r.setEventId(evt);
+        r.setAttendeeEmail(email);
+        r.setAttended(true); // already checked-in
+        when(rsvpRepository.findById(rid)).thenReturn(r);
+
+        boolean ok = rsvpService.validateAndCheckIn(evt, payload);
+
+        assertTrue(ok);
+        verify(rsvpRepository, never()).updateRsvp(any()); // no update branch covered
+    }
+
+    // ================= sign(Long,Long,String) – wraps failure =================
+    @Test
+    void sign_wrapsFailuresInRuntimeException_whenSecretInvalid() throws Exception {
+        // Temporarily null-out qrSecret to force the catch block
+        var f = RsvpServiceImpl.class.getDeclaredField("qrSecret");
+        f.setAccessible(true);
+        Object old = f.get(rsvpService);
+        try {
+            f.set(rsvpService, null);
+            Method sign = RsvpServiceImpl.class.getDeclaredMethod("sign", Long.class, Long.class, String.class);
+            sign.setAccessible(true);
+
+            // Reflection wraps thrown RuntimeException in InvocationTargetException
+            var ite = assertThrows(java.lang.reflect.InvocationTargetException.class,
+                    () -> sign.invoke(rsvpService, 1L, 2L, "x@x.com"));
+            assertTrue(ite.getCause() instanceof RuntimeException);
+            assertTrue(ite.getCause().getMessage().contains("Failed to sign QR payload"));
+        } finally {
+            f.set(rsvpService, old); // restore
+        }
+    }
+
+    // ================= constantTimeEquals – same-length, different
+    // =================
+    @Test
+    void constantTimeEquals_sameLengthDifferent_returnsFalse() throws Exception {
+        Method cte = RsvpServiceImpl.class.getDeclaredMethod("constantTimeEquals", String.class, String.class);
+        cte.setAccessible(true);
+        assertFalse((Boolean) cte.invoke(rsvpService, "abcdef", "abcdeg")); // same length, one char differs
+    }
+
+    // ================= saveRsvp – ensures QR is generated and update is called
+    // =================
+    @Test
+    void saveRsvp_generatesQr_andPersistsQrOnUpdate() {
+        Rsvp in = new Rsvp();
+        in.setEventId(55L);
+        in.setRsvpId(555L);
+        in.setAttendeeEmail("qr@ex.com");
+        in.setRsvpStatus("GOING");
+
+        
+        when(rsvpRepository.saveRsvp(any(Rsvp.class))).thenAnswer(inv -> (Rsvp) inv.getArgument(0));
+        when(rsvpRepository.updateRsvp(any(Rsvp.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        Rsvp out = rsvpService.saveRsvp(in);
+
+        assertNotNull(out.getQrCode(), "QR code should be generated");
+        assertTrue(out.getQrCode().length > 0, "QR bytes should be non-empty");
+        verify(rsvpRepository).updateRsvp(out); 
+    }
+
+    // ---------- extra coverage: validateAndCheckIn ----------
+
+@Test
+void validateAndCheckIn_returnsFalse_whenRsvpNotFound_evenWithValidSig() throws Exception {
+    long evt = 1L, rid = 111L; String email = "u@ex.com";
+    String sig = callSign(evt, rid, email);
+    String payload = "EVT:" + evt + ";RSVP:" + rid + ";EMAIL:" + email + ";SIG:" + sig;
+
+    when(rsvpRepository.findById(rid)).thenReturn(null); 
+
+    assertFalse(rsvpService.validateAndCheckIn(evt, payload));
+    verify(rsvpRepository).findById(rid);
+}
+
+@Test
+void validateAndCheckIn_returnsFalse_whenRsvpEventMismatch_withValidSig() throws Exception {
+    long evt = 1L, rid = 222L; String email = "u@ex.com";
+    String sig = callSign(evt, rid, email);
+    String payload = "EVT:" + evt + ";RSVP:" + rid + ";EMAIL:" + email + ";SIG:" + sig;
+
+    Rsvp r = new Rsvp();
+    r.setRsvpId(rid);
+    r.setEventId(999L);                
+    r.setAttendeeEmail(email);
+    when(rsvpRepository.findById(rid)).thenReturn(r);
+
+    assertFalse(rsvpService.validateAndCheckIn(evt, payload));
+}
+
+@Test
+void validateAndCheckIn_returnsFalse_whenEmailMismatch_withValidSig() throws Exception {
+    long evt = 1L, rid = 333L; String email = "u@ex.com";
+    String sig = callSign(evt, rid, email);
+    String payload = "EVT:" + evt + ";RSVP:" + rid + ";EMAIL:" + email + ";SIG:" + sig;
+
+    Rsvp r = new Rsvp();
+    r.setRsvpId(rid);
+    r.setEventId(evt);
+    r.setAttendeeEmail("someoneelse@ex.com"); // <- mismatch
+    when(rsvpRepository.findById(rid)).thenReturn(r);
+
+    assertFalse(rsvpService.validateAndCheckIn(evt, payload));
+}
+
+@Test
+void validateAndCheckIn_acceptsCaseInsensitiveEmail_withValidSig() throws Exception {
+    long evt = 5L, rid = 444L;
+    String emailUpper = "USER@EX.COM";
+    String sig = callSign(evt, rid, emailUpper);
+    String payload = "EVT:" + evt + ";RSVP:" + rid + ";EMAIL:" + emailUpper + ";SIG:" + sig;
+
+    Rsvp r = new Rsvp();
+    r.setRsvpId(rid);
+    r.setEventId(evt);
+    r.setAttendeeEmail("user@ex.com");     
+    r.setAttended(false);
+    when(rsvpRepository.findById(rid)).thenReturn(r);
+
+    assertTrue(rsvpService.validateAndCheckIn(evt, payload));
+    verify(rsvpRepository).updateRsvp(r);
+}
 }
