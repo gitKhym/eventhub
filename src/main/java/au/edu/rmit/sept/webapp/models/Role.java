@@ -40,7 +40,9 @@ public enum Role {
         public boolean canModifyAdmins() {
             return true;
         }
-    };
+    },
+
+    TEMP("Temporary role for testing defaults");
 
     private final String description;
 

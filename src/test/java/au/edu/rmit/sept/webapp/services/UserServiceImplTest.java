@@ -289,4 +289,17 @@ class UserServiceImplTest {
         verify(userRepository).save(newUser);
     }
 
+    @Test
+    void deleteAdminByUsername_shouldCallRepositoryDelete() {
+        // Arrange
+        String username = "adminToDelete";
+
+        // Act
+        userService.deleteAdminByUsername(username);
+
+        // Assert
+        verify(userRepository).deleteByUsername(username);
+    }
+
+
 }

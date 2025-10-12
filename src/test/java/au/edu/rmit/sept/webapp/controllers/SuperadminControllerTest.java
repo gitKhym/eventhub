@@ -90,15 +90,7 @@ class SuperadminControllerTest {
     }
 
     @Test
-    void accessDenied_rendersTemplate() throws Exception {
-        mvc.perform(get("/superadmin/access-denied"))
-                .andExpect(status().isOk())
-                .andExpect(view().name("superadmin/access-denied"));
-    }
-
-    @Test
     void createAdmin_whenServiceThrowsException_addsErrorToModel() throws Exception {
-        // Simulate an exception thrown by userService.createAdmin
         doThrow(new RuntimeException("Something went wrong"))
                 .when(userService).createAdmin(anyString(), anyString(), anyString());
 
@@ -110,9 +102,89 @@ class SuperadminControllerTest {
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/superadmin/dashboard"));
 
-        // Verify the service was called
         verify(userService).createAdmin("newadmin", "new@admin.com", "secret");
         verifyNoMoreInteractions(userService);
     }
 
+    @Test
+    void accessDenied_rendersTemplate() throws Exception {
+        mvc.perform(get("/superadmin/access-denied"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("superadmin/access-denied"));
+    }
+
+    @Test
+    void showManageAdmins_returnsAdminListAndView() throws Exception {
+        var admins = List.of(
+                new User("admin1", "admin1@example.com", "pass", Role.ADMIN),
+                new User("admin2", "admin2@example.com", "pass", Role.ADMIN)
+        );
+
+        when(userService.findByRole(Role.ADMIN)).thenReturn(admins);
+
+        mvc.perform(get("/superadmin/manage-admins"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("superadmin/manage-admins"))
+                .andExpect(model().attributeExists("admins"))
+                .andExpect(model().attribute("admins", hasSize(2)));
+
+        verify(userService).findByRole(Role.ADMIN);
+        verifyNoMoreInteractions(userService);
+    }
+
+    // NEW TESTS FOR /create-admin (GET)
+    @Test
+    void showCreateAdminForm_asSuperadmin_rendersForm() throws Exception {
+        mvc.perform(get("/superadmin/create-admin")
+                .sessionAttr("role", SUPERADMIN_ROLE))
+                .andExpect(status().isOk())
+                .andExpect(view().name("superadmin/create-admin"));
+    }
+
+    @Test
+    void showCreateAdminForm_asNonSuperadmin_redirectsToAccessDenied() throws Exception {
+        mvc.perform(get("/superadmin/create-admin")
+                .sessionAttr("role", ADMIN_ROLE))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/superadmin/access-denied"));
+    }
+
+    // NEW TESTS FOR /remove-admin (POST)
+    @Test
+    void removeAdmin_asSuperadmin_deletesAdminAndRedirects() throws Exception {
+        mvc.perform(post("/superadmin/remove-admin")
+                .param("username", "adminToRemove")
+                .sessionAttr("role", SUPERADMIN_ROLE))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/superadmin/manage-admins"));
+
+        verify(userService).deleteAdminByUsername("adminToRemove");
+        verifyNoMoreInteractions(userService);
+    }
+
+    @Test
+    void removeAdmin_asNonSuperadmin_redirectsToAccessDenied() throws Exception {
+        mvc.perform(post("/superadmin/remove-admin")
+                .param("username", "adminToRemove")
+                .sessionAttr("role", ADMIN_ROLE))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/superadmin/access-denied"));
+
+        verifyNoInteractions(userService);
+    }
+
+    @Test
+    void removeAdmin_whenServiceThrowsError_redirectsWithErrorMessage() throws Exception {
+        doThrow(new RuntimeException("Delete failed"))
+                .when(userService).deleteAdminByUsername("adminToRemove");
+
+        mvc.perform(post("/superadmin/remove-admin")
+                .param("username", "adminToRemove")
+                .sessionAttr("role", SUPERADMIN_ROLE))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/superadmin/manage-admins"));
+
+        verify(userService).deleteAdminByUsername("adminToRemove");
+        verifyNoMoreInteractions(userService);
+    }
 }

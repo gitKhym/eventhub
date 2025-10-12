@@ -4,9 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -781,6 +779,44 @@ public class UserRepositoryImplTest {
         assertEquals(specificTime, user.getBannedAt());
         assertEquals("admin", user.getBannedBy());
         assertEquals("test reason", user.getBannedReason());
+    }
+
+    // @Test
+    // void deleteByUsername_removesUserFromDatabase() {
+    //     // Confirm user exists before deletion
+    //     User existingUser = userRepository.findByUsername("testuser");
+    //     assertNotNull(existingUser, "User should exist before deletion");
+
+    //     // Call the method under test
+    //     userRepository.deleteByUsername("testuser");
+
+    //     // Confirm user no longer exists
+    //     User deletedUser = userRepository.findByUsername("testuser");
+    //     assertNull(deletedUser, "User should be deleted from the database");
+    // }
+
+    @Test
+    void deleteByUsername_throwsRuntimeException_onSQLException() throws Exception {
+        DataSource mockDataSource = mock(DataSource.class);
+        Connection mockConnection = mock(Connection.class);
+        PreparedStatement mockStatement = mock(PreparedStatement.class);
+
+        when(mockDataSource.getConnection()).thenReturn(mockConnection);
+        when(mockConnection.prepareStatement(anyString())).thenReturn(mockStatement);
+
+        doThrow(new SQLException("DB error")).when(mockStatement).executeUpdate();
+
+        UserRepositoryImpl repo = new UserRepositoryImpl(mockDataSource);
+
+        RuntimeException ex = assertThrows(RuntimeException.class, () -> repo.deleteByUsername("testuser"));
+
+        assertTrue(ex.getMessage().contains("Error deleting user"));
+        assertTrue(ex.getCause() instanceof SQLException);
+
+        verify(mockStatement).setString(1, "testuser");
+        verify(mockStatement).executeUpdate();
+        verify(mockConnection).close();
+        verify(mockStatement).close();
     }
 
 }
