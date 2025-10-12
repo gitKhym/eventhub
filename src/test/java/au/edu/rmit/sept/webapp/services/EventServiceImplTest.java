@@ -6,6 +6,8 @@ import static org.mockito.Mockito.*;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
+import java.util.HashSet;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -20,6 +22,7 @@ import au.edu.rmit.sept.webapp.models.User;
 import au.edu.rmit.sept.webapp.repositories.EventRepository;
 import au.edu.rmit.sept.webapp.repositories.RsvpRepository;
 import au.edu.rmit.sept.webapp.repositories.UserRepository;
+import au.edu.rmit.sept.webapp.models.Tag;
 
 @SpringBootTest
 public class EventServiceImplTest {
@@ -43,7 +46,7 @@ public class EventServiceImplTest {
     void setUp() {
         testDate = LocalDateTime.of(2024, 12, 25, 14, 30);
         testEvent = createTestEvent("Test Event", "Test description",
-                "Test Club", "Academic", "Test Location", testDate, true, "superadmin");
+                "Test Club", "Academic", "Test Location", testDate, true, "superadmin", new HashSet<>());
         testEvent.setId(1L);
     }
 
@@ -97,7 +100,7 @@ public class EventServiceImplTest {
     @Test
     void editEvent_shouldReturnUpdatedEvent() {
         Event updatedEvent = createTestEvent("Updated Event", "Updated description",
-                "Updated Club", "Workshop", "Updated Location", testDate, true, "superadmin");
+                "Updated Club", "Workshop", "Updated Location", testDate, true, "superadmin", new HashSet<>());
         updatedEvent.setId(1L);
 
         when(eventRepository.updateEvent(updatedEvent)).thenReturn(updatedEvent);
@@ -135,7 +138,7 @@ public class EventServiceImplTest {
     @Test
     void getUnpublishedEvents_shouldReturnUserUnpublishedEvents() {
         Event unpublishedEvent = createTestEvent("Unpublished Event", "Draft",
-                "Test Club", "Academic", "Test Location", testDate, false, "superadmin");
+                "Test Club", "Academic", "Test Location", testDate, false, "superadmin", new HashSet<>());
         List<Event> expectedEvents = Arrays.asList(unpublishedEvent);
         when(eventRepository.findUnpublishedEvents("superadmin")).thenReturn(expectedEvents);
 
@@ -160,7 +163,7 @@ public class EventServiceImplTest {
 
     private Event createTestEvent(String title, String description, String club,
             String category, String location, LocalDateTime date,
-            boolean published, String createdBy) {
+            boolean published, String createdBy, Set<Tag> tags) {
         Event event = new Event();
         event.setTitle(title);
         event.setDescription(description);
@@ -170,6 +173,7 @@ public class EventServiceImplTest {
         event.setDate(date);
         event.setPublished(published);
         event.setCreatedBy(createdBy);
+        event.setTags(tags);
         return event;
     }
 
@@ -177,7 +181,7 @@ public class EventServiceImplTest {
     @Test
     void searchEvents_shouldReturnResultsFromRepository() {
         Event e = createTestEvent("Music Fest", "desc", "Club", "Social", "Hall",
-                testDate, true, "user1");
+                testDate, true, "user1", new HashSet<>());
         when(eventRepository.searchEvents("music", null, null)).thenReturn(List.of(e));
 
         List<Event> results = eventService.searchEvents("music", null, null);
@@ -202,7 +206,7 @@ public class EventServiceImplTest {
     @Test
     void searchEvents_shouldApplyCategoryAndDateFilters() {
         Event e = createTestEvent("Tech Workshop", "desc", "Tech Club", "Academic",
-                "Lab", testDate, true, "user1");
+                "Lab", testDate, true, "user1", new HashSet<>());
         when(eventRepository.searchEvents(null, "Academic", testDate.toLocalDate()))
                 .thenReturn(List.of(e));
 
@@ -219,7 +223,7 @@ public class EventServiceImplTest {
 
         RecommendedEvents result = eventService.getRecommendedEvents("nonexistent");
 
-        assertTrue(result.getRecommendedEvents().isEmpty());
+        assertTrue(result.getEvents().isEmpty());
         assertTrue(result.getCategoryCounts().isEmpty());
         verify(userRepository).findByUsername("nonexistent");
     }
@@ -232,7 +236,7 @@ public class EventServiceImplTest {
 
         RecommendedEvents result = eventService.getRecommendedEvents("testuser");
 
-        assertTrue(result.getRecommendedEvents().isEmpty());
+        assertTrue(result.getEvents().isEmpty());
         assertTrue(result.getCategoryCounts().isEmpty());
         verify(userRepository).findByUsername("testuser");
         verify(rsvpRepository).findByUserEmail(user.getEmail());
@@ -241,33 +245,71 @@ public class EventServiceImplTest {
     @Test
     void getRecommendedEvents_shouldReturnRecommendedEvents_whenRsvpsExist() {
         User user = new User("testuser", "test@test.com", "password", Role.USER);
+        Tag musicTag = new Tag(1L, "Music");
+        Tag techTag = new Tag(2L, "Tech");
+
         Event rsvpdEvent = createTestEvent("RSVPd Event", "desc", "Club", "Music", "Hall",
-                testDate, true, "user1");
+                testDate, true, "user1", new HashSet<>(Arrays.asList(musicTag)));
+        rsvpdEvent.setId(1L); // Set ID for rsvpdEvent
+        rsvpdEvent.setTags(new HashSet<>(Arrays.asList(musicTag)));
+
         Event recommendedEvent = createTestEvent("Recommended Event", "desc", "Club", "Music", "Hall",
-                testDate.plusDays(1), true, "user1");
+                testDate.plusDays(1), true, "user1", new HashSet<>(Arrays.asList(musicTag)));
+        recommendedEvent.setId(2L); // Set ID for recommendedEvent
+        recommendedEvent.setTags(new HashSet<>(Arrays.asList(musicTag)));
+
+        Event otherEvent = createTestEvent("Other Event", "desc", "Club", "Tech", "Hall",
+                testDate.plusDays(2), true, "user1", new HashSet<>(Arrays.asList(techTag)));
+        otherEvent.setId(3L); // Set ID for otherEvent
+        otherEvent.setTags(new HashSet<>(Arrays.asList(techTag)));
+
 
         when(userRepository.findByUsername("testuser")).thenReturn(user);
         when(rsvpRepository.findByUserEmail(user.getEmail())).thenReturn(List.of(rsvpdEvent));
-        when(eventRepository.findByCategory("Music")).thenReturn(List.of(rsvpdEvent, recommendedEvent));
+        // Mock findAll to return all events that could potentially be recommended
+        when(eventRepository.findAll()).thenReturn(Arrays.asList(rsvpdEvent, recommendedEvent, otherEvent));
+
 
         RecommendedEvents result = eventService.getRecommendedEvents("testuser");
 
-        assertEquals(1, result.getRecommendedEvents().size());
-        assertEquals("Recommended Event", result.getRecommendedEvents().get(0).getTitle());
+        assertEquals(1, result.getEvents().size());
+        assertEquals("Recommended Event", result.getEvents().get(0).getTitle());
         assertEquals(1, result.getCategoryCounts().size());
         assertEquals(1L, result.getCategoryCounts().get("Music"));
         verify(userRepository).findByUsername("testuser");
         verify(rsvpRepository).findByUserEmail(user.getEmail());
-        verify(eventRepository).findByCategory("Music");
+        verify(eventRepository).findAll(); // Verify findAll is called
+    }
+
+    @Test
+    void getRecommendedEvents_shouldReturnEmptyList_whenNoMatchingRecommendedEvents() {
+        User user = new User("testuser", "test@test.com", "password", Role.USER);
+        Tag musicTag = new Tag(1L, "Music");
+
+        Event rsvpdEvent = createTestEvent("RSVPd Event", "desc", "Club", "Music", "Hall",
+                testDate, true, "user1", new HashSet<>(Arrays.asList(musicTag)));
+        rsvpdEvent.setId(1L); // Set ID for rsvpdEvent
+
+        when(userRepository.findByUsername("testuser")).thenReturn(user);
+        when(rsvpRepository.findByUserEmail(user.getEmail())).thenReturn(List.of(rsvpdEvent));
+        when(eventRepository.findAll()).thenReturn(List.of(rsvpdEvent)); // Only rsvpdEvent exists
+
+        RecommendedEvents result = eventService.getRecommendedEvents("testuser");
+
+        assertTrue(result.getEvents().isEmpty());
+        assertTrue(result.getCategoryCounts().isEmpty());
+        verify(userRepository).findByUsername("testuser");
+        verify(rsvpRepository).findByUserEmail(user.getEmail());
+        verify(eventRepository).findAll();
     }
 
     // Acceptance Criteria: Should return events created by specific user
     @Test
     void getEventsByCreator_shouldReturnCreatorEvents() {
         Event event1 = createTestEvent("Event 1", "desc", "Club", "Academic", "Location",
-                testDate, true, "testcreator");
+                testDate, true, "testcreator", new HashSet<>());
         Event event2 = createTestEvent("Event 2", "desc", "Club", "Social", "Location",
-                testDate.plusDays(1), true, "testcreator");
+                testDate.plusDays(1), true, "testcreator", new HashSet<>());
         List<Event> expectedEvents = Arrays.asList(event1, event2);
 
         when(eventRepository.findByCreator("testcreator")).thenReturn(expectedEvents);
@@ -317,9 +359,9 @@ public class EventServiceImplTest {
     @Test
     void getAllEventsIncludingAdminDeleted_shouldReturnAllEvents() {
         Event activeEvent = createTestEvent("Active Event", "desc", "Club", "Academic",
-                "Location", testDate, true, "user1");
+                "Location", testDate, true, "user1", new HashSet<>());
         Event deletedEvent = createTestEvent("Deleted Event", "desc", "Club", "Social",
-                "Location", testDate, true, "user2");
+                "Location", testDate, true, "user2", new HashSet<>());
         List<Event> expectedEvents = Arrays.asList(activeEvent, deletedEvent);
 
         when(eventRepository.findAllIncludingAdminDeleted()).thenReturn(expectedEvents);

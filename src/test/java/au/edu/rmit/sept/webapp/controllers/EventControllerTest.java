@@ -1928,7 +1928,7 @@ public class EventControllerTest {
         void getRecommendedEvents_validUser_returnsRecommendedView() throws Exception {
                 MockHttpSession session = getSessionWithEmail();
 
-                recommendedEvents.setRecommendedEvents(List.of(testEvent));
+                recommendedEvents.setEvents(List.of(testEvent));
                 recommendedEvents.setCategoryCounts(Map.of("Music", 2L));
 
                 when(eventService.getRecommendedEvents("tester")).thenReturn(recommendedEvents);

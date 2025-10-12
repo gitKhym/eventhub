@@ -4,27 +4,28 @@ import java.util.List;
 import java.util.Map;
 
 public class RecommendedEvents {
-    private List<Event> recommendedEvents;
-    private Map<String, Long> categoryCounts;
 
-    public RecommendedEvents(List<Event> recommendedEvents, Map<String, Long> categoryCounts) {
-        this.recommendedEvents = recommendedEvents;
-        this.categoryCounts = categoryCounts;
-    }
+  private List<Event> events;
+  private Map<String, Long> categoryCounts;
 
-    public List<Event> getRecommendedEvents() {
-        return recommendedEvents;
-    }
+  public RecommendedEvents(List<Event> events, Map<String, Long> categoryCounts) {
+    this.events = events;
+    this.categoryCounts = categoryCounts;
+  }
 
-    public void setRecommendedEvents(List<Event> recommendedEvents) {
-        this.recommendedEvents = recommendedEvents;
-    }
+  public List<Event> getEvents() {
+    return events;
+  }
 
-    public Map<String, Long> getCategoryCounts() {
-        return categoryCounts;
-    }
+  public void setEvents(List<Event> events) {
+    this.events = events;
+  }
 
-    public void setCategoryCounts(Map<String, Long> categoryCounts) {
-        this.categoryCounts = categoryCounts;
-    }
+  public Map<String, Long> getCategoryCounts() {
+    return categoryCounts;
+  }
+
+  public void setCategoryCounts(Map<String, Long> categoryCounts) {
+    this.categoryCounts = categoryCounts;
+  }
 }
