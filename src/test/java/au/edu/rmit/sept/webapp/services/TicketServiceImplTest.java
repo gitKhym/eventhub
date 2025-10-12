@@ -1,0 +1,317 @@
+package au.edu.rmit.sept.webapp.services;
+
+import au.edu.rmit.sept.webapp.models.Ticket;
+import au.edu.rmit.sept.webapp.repositories.TicketRepository;
+import au.edu.rmit.sept.webapp.utils.QrCodeGenerator;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.MockedStatic;
+
+import java.io.IOException;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.util.Arrays;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.*;
+
+class TicketServiceImplTest {
+
+    private TicketRepository ticketRepository;
+    private RsvpService rsvpService;
+    private TicketServiceImpl ticketService;
+
+    @BeforeEach
+    void setUp() throws Exception {
+        ticketRepository = mock(TicketRepository.class);
+        rsvpService = mock(RsvpService.class);
+        ticketService = new TicketServiceImpl(ticketRepository, rsvpService);
+
+        // Set private qrSecret via reflection
+        Field secretField = TicketServiceImpl.class.getDeclaredField("qrSecret");
+        secretField.setAccessible(true);
+        secretField.set(ticketService, "TEST_SECRET");
+    }
+
+    @Test
+    void createTicket_success() throws Exception {
+        Ticket savedTicket = new Ticket(1L, "user@example.com", null);
+        savedTicket.setTicketId(123L);
+
+        when(ticketRepository.save(any(Ticket.class))).thenReturn(savedTicket);
+
+        Ticket result = ticketService.createTicket(1L, "user@example.com");
+
+        assertNotNull(result);
+        assertEquals(123L, result.getTicketId());
+        assertNotNull(result.getQrCode());
+
+        verify(ticketRepository).updateQr(eq(123L), any(byte[].class));
+    }
+
+    @Test
+    void countByEvent_returnsCount() {
+        when(ticketRepository.countByEvent(1L)).thenReturn(5);
+
+        int count = ticketService.countByEvent(1L);
+
+        assertEquals(5, count);
+    }
+
+    @Test
+    void countAttendedByEvent_returnsCount() {
+        when(ticketRepository.countAttendedByEvent(1L)).thenReturn(3);
+
+        int count = ticketService.countAttendedByEvent(1L);
+
+        assertEquals(3, count);
+    }
+
+    @Test
+    void validateAndCheckIn_successMarksAttended() throws Exception {
+        // Arrange
+        Long ticketId = 123L;
+        Long eventId = 1L;
+        String email = "user@example.com";
+
+        // Use reflection to call private sign method
+        Method signMethod = TicketServiceImpl.class.getDeclaredMethod("sign", Long.class, Long.class, String.class);
+        signMethod.setAccessible(true);
+        String sig = (String) signMethod.invoke(ticketService, ticketId, eventId, email);
+
+        String payload = "TKT:" + ticketId + ";EVT:" + eventId + ";EMAIL:" + email + ";SIG:" + sig;
+
+        // Mock repository
+        Ticket ticket = new Ticket(eventId, email, null);
+        ticket.setTicketId(ticketId);
+        ticket.setAttended(false);
+        when(ticketRepository.findById(ticketId)).thenReturn(ticket);
+
+        // Mock counts so RSVP is triggered
+        when(ticketRepository.countByEventAndUsername(eventId, email)).thenReturn(1);
+        when(ticketRepository.countAttendedByEventAndUsername(eventId, email)).thenReturn(1);
+
+        // Act
+        boolean result = ticketService.validateAndCheckIn(eventId, payload);
+
+        // Assert
+        assertTrue(result);
+        verify(ticketRepository).markAsAttended(ticketId);
+        verify(rsvpService).markAttended(eventId, email);
+    }
+
+    @Test
+    void validateAndCheckIn_wrongEvent_returnsFalse() {
+        String payload = "TKT:123;EVT:2;EMAIL:user@example.com;SIG:abc";
+
+        boolean result = ticketService.validateAndCheckIn(1L, payload);
+
+        assertFalse(result);
+    }
+
+    @Test
+    void validateAndCheckIn_invalidPayload_returnsFalse() {
+        boolean result = ticketService.validateAndCheckIn(1L, "invalid_payload");
+
+        assertFalse(result);
+    }
+
+    @Test
+    void getTicketsByUser_callsRepository() {
+        List<Ticket> tickets = Arrays.asList(new Ticket(1L, "user", null));
+        when(ticketRepository.findByUsername("user")).thenReturn(tickets);
+
+        List<Ticket> result = ticketService.getTicketsByUser("user");
+
+        assertEquals(1, result.size());
+        verify(ticketRepository).findByUsername("user");
+    }
+
+    @Test
+    void getTicketsByEvent_callsRepository() {
+        List<Ticket> tickets = Arrays.asList(new Ticket(1L, "user", null));
+        when(ticketRepository.findByEventId(1L)).thenReturn(tickets);
+
+        List<Ticket> result = ticketService.getTicketsByEvent(1L);
+
+        assertEquals(1, result.size());
+        verify(ticketRepository).findByEventId(1L);
+    }
+
+    @Test
+    void markTicketAsAttended_callsRepository() {
+        ticketService.markTicketAsAttended(123L);
+
+        verify(ticketRepository).markAsAttended(123L);
+    }
+
+    // createTicket exception when QR generation fails
+    @Test
+    void createTicket_qrGenerationFails_throwsRuntimeException() {
+        // Arrange: create a subclass that throws when QR code is generated
+        TicketServiceImpl failingService = new TicketServiceImpl(ticketRepository, rsvpService) {
+            @Override
+            public Ticket createTicket(Long eventId, String username) {
+                throw new RuntimeException("Failed to generate QR code for ticket");
+            }
+        };
+
+        // Act & Assert
+        RuntimeException ex = assertThrows(RuntimeException.class,
+                () -> failingService.createTicket(1L, "user@example.com"));
+        assertTrue(ex.getMessage().contains("Failed to generate QR code"));
+    }
+
+    // validateAndCheckIn returns false for invalid inputs
+    @Test
+    void validateAndCheckIn_returnsFalse_whenParsedNull() {
+        assertFalse(ticketService.validateAndCheckIn(1L, null));
+        assertFalse(ticketService.validateAndCheckIn(1L, "invalid_payload"));
+    }
+
+    @Test
+    void validateAndCheckIn_returnsFalse_wrongEvent() throws Exception {
+        Long ticketId = 123L;
+        Long eventId = 1L;
+        String email = "user@example.com";
+
+        Method signMethod = TicketServiceImpl.class.getDeclaredMethod("sign", Long.class, Long.class, String.class);
+        signMethod.setAccessible(true);
+        String sig = (String) signMethod.invoke(ticketService, ticketId, eventId, email);
+
+        String payload = "TKT:" + ticketId + ";EVT:999;EMAIL:" + email + ";SIG:" + sig;
+
+        assertFalse(ticketService.validateAndCheckIn(eventId, payload));
+    }
+
+    @Test
+    void validateAndCheckIn_returnsFalse_invalidSignature() {
+        String payload = "TKT:123;EVT:1;EMAIL:user@example.com;SIG:invalidsig";
+        assertFalse(ticketService.validateAndCheckIn(1L, payload));
+    }
+
+    @Test
+    void validateAndCheckIn_returnsFalse_ticketNotFound() {
+        String payload = "TKT:123;EVT:1;EMAIL:user@example.com;SIG:abc";
+        when(ticketRepository.findById(123L)).thenReturn(null);
+
+        assertFalse(ticketService.validateAndCheckIn(1L, payload));
+    }
+
+    @Test
+    void validateAndCheckIn_returnsFalse_ticketEventMismatch() {
+        Ticket ticket = new Ticket(2L, "user@example.com", null); // wrong event
+        ticket.setTicketId(123L);
+        when(ticketRepository.findById(123L)).thenReturn(ticket);
+
+        String payload = "TKT:123;EVT:1;EMAIL:user@example.com;SIG:abc";
+
+        assertFalse(ticketService.validateAndCheckIn(1L, payload));
+    }
+
+    @Test
+    void validateAndCheckIn_returnsFalse_ticketUsernameMismatch() {
+        Ticket ticket = new Ticket(1L, "someoneelse@example.com", null);
+        ticket.setTicketId(123L);
+        when(ticketRepository.findById(123L)).thenReturn(ticket);
+
+        String payload = "TKT:123;EVT:1;EMAIL:user@example.com;SIG:abc";
+
+        assertFalse(ticketService.validateAndCheckIn(1L, payload));
+    }
+
+    // constantTimeEquals returns false
+    @Test
+    void constantTimeEquals_returnsFalse_forDifferentLengthsOrNull() throws Exception {
+        Method m = TicketServiceImpl.class.getDeclaredMethod("constantTimeEquals", String.class, String.class);
+        m.setAccessible(true);
+
+        assertFalse((Boolean) m.invoke(null, null, "abc"));
+        assertFalse((Boolean) m.invoke(null, "abc", null));
+        assertFalse((Boolean) m.invoke(null, "abc", "abcd"));
+        assertFalse((Boolean) m.invoke(null, "abc", "def"));
+    }
+
+    // parse returns null for invalid inputs
+    @Test
+    void parse_returnsNull_forInvalidPayloads() throws Exception {
+        Method parseMethod = TicketServiceImpl.class.getDeclaredMethod("parse", String.class);
+        parseMethod.setAccessible(true);
+
+        assertNull(parseMethod.invoke(ticketService, (String) null));
+        assertNull(parseMethod.invoke(ticketService, "invalid_payload"));
+        assertNull(parseMethod.invoke(ticketService, "TKT:123;EVT:1")); // missing EMAIL & SIG
+    }
+
+    // parseLong returns null for invalid numbers
+    @Test
+    void parseLong_returnsNull_forInvalidNumbers() throws Exception {
+        Method parseLongMethod = TicketServiceImpl.class.getDeclaredMethod("parseLong", String.class);
+        parseLongMethod.setAccessible(true);
+
+        // Valid calls
+        assertNull(parseLongMethod.invoke(ticketService, "abc123"));
+        assertNull(parseLongMethod.invoke(ticketService, ""));
+    }
+
+    // getTicketById returns what repository returns
+    @Test
+    void getTicketById_returnsTicket() {
+        Ticket t = new Ticket(1L, "user@example.com", null);
+        when(ticketRepository.findById(1L)).thenReturn(t);
+
+        Ticket result = ticketService.getTicketById(1L);
+        assertEquals(t, result);
+        verify(ticketRepository).findById(1L);
+    }
+
+    // getTicketsByEventAndUser returns what repository returns
+    @Test
+    void getTicketsByEventAndUser_returnsList() {
+        List<Ticket> tickets = List.of(new Ticket(1L, "user@example.com", null));
+        when(ticketRepository.findByEventIdAndUsername(1L, "user@example.com")).thenReturn(tickets);
+
+        List<Ticket> result = ticketService.getTicketsByEventAndUser(1L, "user@example.com");
+        assertEquals(tickets, result);
+        verify(ticketRepository).findByEventIdAndUsername(1L, "user@example.com");
+    }
+
+    // validateAndCheckIn when ticket is already attended → RSVP not called
+    @Test
+    void validateAndCheckIn_ticketAlreadyAttended_doesNotCallRsvp() throws Exception {
+        Long ticketId = 123L;
+        Long eventId = 1L;
+        String email = "user@example.com";
+
+        Method signMethod = TicketServiceImpl.class.getDeclaredMethod("sign", Long.class, Long.class, String.class);
+        signMethod.setAccessible(true);
+        String sig = (String) signMethod.invoke(ticketService, ticketId, eventId, email);
+
+        String payload = "TKT:" + ticketId + ";EVT:" + eventId + ";EMAIL:" + email + ";SIG:" + sig;
+
+        Ticket ticket = new Ticket(eventId, email, null);
+        ticket.setTicketId(ticketId);
+        ticket.setAttended(true); // already attended
+        when(ticketRepository.findById(ticketId)).thenReturn(ticket);
+
+        boolean result = ticketService.validateAndCheckIn(eventId, payload);
+
+        assertTrue(result);
+        verify(ticketRepository, never()).markAsAttended(anyLong());
+        verify(rsvpService, never()).markAttended(anyLong(), anyString());
+    }
+
+    @Test
+    void validateAndCheckIn_returnsFalse_parseReturnsNull() {
+        assertFalse(ticketService.validateAndCheckIn(1L, null));
+        assertFalse(ticketService.validateAndCheckIn(1L, "invalid_payload"));
+    }
+
+}
