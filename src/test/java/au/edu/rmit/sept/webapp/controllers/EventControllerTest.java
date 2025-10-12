@@ -1,7 +1,10 @@
 package au.edu.rmit.sept.webapp.controllers;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -10,35 +13,51 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
+import java.util.Base64;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.nullValue;
 import java.lang.reflect.Method;
+import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+
 import org.springframework.http.HttpHeaders;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.mock.web.MockMultipartFile;
+
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasProperty;
 import static org.hamcrest.Matchers.is;
 
 import au.edu.rmit.sept.webapp.models.Event;
+import au.edu.rmit.sept.webapp.models.EventImage;
+import au.edu.rmit.sept.webapp.models.RecommendedEvents;
 import au.edu.rmit.sept.webapp.models.Rsvp;
+import au.edu.rmit.sept.webapp.models.Ticket;
 import au.edu.rmit.sept.webapp.services.EventService;
 import au.edu.rmit.sept.webapp.services.FeedbackService;
 import au.edu.rmit.sept.webapp.services.RsvpService;
 import au.edu.rmit.sept.webapp.services.EventImageService;
 import au.edu.rmit.sept.webapp.services.TicketServiceImpl;
+import jakarta.servlet.http.HttpSession;
 
 import org.springframework.ui.ExtendedModelMap;
 import org.springframework.ui.Model;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import org.springframework.web.servlet.mvc.support.RedirectAttributesModelMap;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -67,6 +86,7 @@ public class EventControllerTest {
 
         private Event testEvent;
         private LocalDateTime testDate;
+        private RecommendedEvents recommendedEvents;
 
         private MockHttpSession getSessionWithEmail() {
                 MockHttpSession session = new MockHttpSession();
@@ -81,6 +101,7 @@ public class EventControllerTest {
                 testEvent = createTestEvent("Test Event", "Test description",
                                 "Test Club", "Academic", "Test Location", testDate, true, "testuser");
                 testEvent.setId(1L);
+                recommendedEvents = new RecommendedEvents(List.of(testEvent), Map.of("Music", 2L));
         }
 
         // Acceptance Criteria 1: Should see a "Create Event" button when logged in
@@ -429,7 +450,8 @@ public class EventControllerTest {
 
         @Test
         void constructor_shouldInjectDependencies() {
-                EventController controller = new EventController(eventService, rsvpService, feedbackService, eventImageService, ticketService);
+                EventController controller = new EventController(eventService, rsvpService, feedbackService,
+                                eventImageService, ticketService);
                 // Controller is created successfully if no exceptions thrown
                 assertNotNull(controller);
         }
@@ -1810,6 +1832,606 @@ public class EventControllerTest {
                                 .andExpect(model().attribute("rsvpEvents", hasSize(2)))
                                 .andExpect(model().attribute("rsvpEvents", hasItem(
                                                 hasProperty("title", is("E1")))));
+        }
+
+        // --- /events/{id} GET ---
+        @Test
+        void eventDetails_eventFound_shouldAddAttributes() throws Exception {
+                MockHttpSession session = getSessionWithEmail();
+
+                Rsvp rsvp = new Rsvp();
+                rsvp.setQrCode("qrdata".getBytes());
+
+                when(eventService.getEventById(1L)).thenReturn(testEvent);
+                when(rsvpService.getRsvpByEventAndEmail(1L, "test@example.com")).thenReturn(rsvp);
+                when(feedbackService.userHasSubmittedFeedback(1L, "test@example.com")).thenReturn(false);
+                when(ticketService.getTicketsByEventAndUser(1L, "test@example.com")).thenReturn(List.of());
+
+                mockMvc.perform(get("/events/1").session(session))
+                                .andExpect(status().isOk())
+                                .andExpect(view().name("events/eventDetails/event-details"))
+                                .andExpect(model().attributeExists("event"))
+                                .andExpect(model().attributeExists("rsvp"))
+                                .andExpect(model().attributeExists("hasRsvped"))
+                                .andExpect(model().attributeExists("eventHasPassed"))
+                                .andExpect(model().attributeExists("feedback"));
+        }
+
+        @Test
+        void eventDetails_eventNotFound_returnsErrorView() throws Exception {
+                when(eventService.getEventById(99L)).thenReturn(null);
+
+                mockMvc.perform(get("/events/99"))
+                                .andExpect(status().isOk())
+                                .andExpect(view().name("error/event-not-found"))
+                                .andExpect(model().attribute("id", 99L));
+        }
+
+        // --- /events/{id}/rsvp/submit POST ---
+        @Test
+        void submitRsvp_noEmail_redirectsToLogin() throws Exception {
+                mockMvc.perform(post("/events/1/rsvp/submit")
+                                .param("status", "Going")
+                                .param("tickets", "2"))
+                                .andExpect(redirectedUrl("/login"));
+        }
+
+        @Test
+        void submitRsvp_eventNotFound_showsErrorPage() throws Exception {
+                MockHttpSession session = getSessionWithEmail();
+                when(eventService.getEventById(1L)).thenReturn(null);
+
+                mockMvc.perform(post("/events/1/rsvp/submit")
+                                .param("status", "Going")
+                                .session(session))
+                                .andExpect(status().isOk())
+                                .andExpect(view().name("error/event-not-found"));
+        }
+
+        @Test
+        void submitRsvp_restrictedEvent_redirectsToPayment() throws Exception {
+                MockHttpSession session = getSessionWithEmail();
+                testEvent.setRestricted(true);
+                when(eventService.getEventById(1L)).thenReturn(testEvent);
+
+                mockMvc.perform(post("/events/1/rsvp/submit")
+                                .param("status", "Going")
+                                .param("tickets", "3")
+                                .session(session))
+                                .andExpect(redirectedUrl("/events/1/payment"));
+        }
+
+        @Test
+        void submitRsvp_publicEvent_savesRsvpAndShowsConfirmation() throws Exception {
+                MockHttpSession session = getSessionWithEmail();
+                testEvent.setRestricted(false);
+                when(eventService.getEventById(1L)).thenReturn(testEvent);
+
+                mockMvc.perform(post("/events/1/rsvp/submit")
+                                .param("status", "Going")
+                                .param("tickets", "1")
+                                .session(session))
+                                .andExpect(status().isOk())
+                                .andExpect(view().name("events/eventRsvp/event-rsvp-confirmation.html"));
+
+                verify(rsvpService, times(1)).saveRsvp(any(Rsvp.class));
+        }
+
+        // --- /events/recommended GET ---
+        @Test
+        void getRecommendedEvents_noUser_redirectsToLogin() throws Exception {
+                mockMvc.perform(get("/events/recommended"))
+                                .andExpect(redirectedUrl("/login"));
+        }
+
+        @Test
+        void getRecommendedEvents_validUser_returnsRecommendedView() throws Exception {
+                MockHttpSession session = getSessionWithEmail();
+
+                recommendedEvents.setRecommendedEvents(List.of(testEvent));
+                recommendedEvents.setCategoryCounts(Map.of("Music", 2L));
+
+                when(eventService.getRecommendedEvents("tester")).thenReturn(recommendedEvents);
+
+                mockMvc.perform(get("/events/recommended").session(session))
+                                .andExpect(status().isOk())
+                                .andExpect(view().name("events/recommendedEvents"))
+                                .andExpect(model().attributeExists("recommendedEvents"))
+                                .andExpect(model().attributeExists("categoryCounts"));
+        }
+
+        // --- /events/{eventId}/tickets/{ticketId}/scan ---
+        @Test
+        void scanTicket_validTicket_marksAsAttended() throws Exception {
+                Ticket t = new Ticket();
+                t.setTicketId(10L);
+                t.setEventId(1L);
+                t.setAttended(false);
+
+                when(ticketService.getTicketById(10L)).thenReturn(t);
+
+                mockMvc.perform(get("/events/1/tickets/10/scan"))
+                                .andExpect(redirectedUrl("/events/1"));
+
+                verify(ticketService, times(1)).markTicketAsAttended(10L);
+        }
+
+        @Test
+        void scanTicket_ticketAlreadyAttended_addsInfoMessage() throws Exception {
+                Ticket t = new Ticket();
+                t.setTicketId(10L);
+                t.setEventId(1L);
+                t.setAttended(true);
+
+                when(ticketService.getTicketById(10L)).thenReturn(t);
+
+                mockMvc.perform(get("/events/1/tickets/10/scan"))
+                                .andExpect(redirectedUrl("/events/1"));
+
+                verify(ticketService, never()).markTicketAsAttended(anyLong());
+        }
+
+        @Test
+        void scanTicket_invalidTicket_showsError() throws Exception {
+                when(ticketService.getTicketById(10L)).thenReturn(null);
+
+                mockMvc.perform(get("/events/1/tickets/10/scan"))
+                                .andExpect(redirectedUrl("/events/1"));
+        }
+
+        @Test
+        void processPayment_noEmail_redirectsToLogin() throws Exception {
+                mockMvc.perform(post("/events/1/payment/process"))
+                                .andExpect(status().is3xxRedirection())
+                                .andExpect(redirectedUrl("/login"));
+        }
+
+        @Test
+        void processPayment_eventNotFound_returnsErrorView() throws Exception {
+                MockHttpSession session = getSessionWithEmail();
+                when(eventService.getEventById(1L)).thenReturn(null);
+
+                mockMvc.perform(post("/events/1/payment/process").session(session))
+                                .andExpect(status().isOk())
+                                .andExpect(view().name("error/event-not-found"))
+                                .andExpect(model().attribute("id", 1L));
+        }
+
+        @Test
+        void processPayment_success_savesRsvpAndTickets_returnsConfirmation() throws Exception {
+                MockHttpSession session = getSessionWithEmail();
+                session.setAttribute("pendingRsvpTickets", 2);
+                session.setAttribute("pendingRsvpStatus", "Going");
+
+                Event event = createTestEvent(
+                                "Test Event",
+                                "A fun event for testing",
+                                "Test Club",
+                                "Music",
+                                "Test Location",
+                                LocalDateTime.now().plusDays(1),
+                                true,
+                                "tester");
+
+                when(eventService.getEventById(1L)).thenReturn(event);
+                when(rsvpService.saveRsvp(any(Rsvp.class))).thenReturn(new Rsvp());
+
+                mockMvc.perform(post("/events/1/payment/process").session(session))
+                                .andExpect(status().isOk())
+                                .andExpect(view().name("events/eventRsvp/event-rsvp-confirmation"))
+                                .andExpect(model().attribute("event", event))
+                                .andExpect(model().attribute("ticketCount", 2));
+
+                verify(rsvpService, times(1)).saveRsvp(any(Rsvp.class));
+                verify(ticketService, times(2)).createTicket(1L, "test@example.com");
+
+                assertNull(session.getAttribute("pendingRsvpEventId"));
+                assertNull(session.getAttribute("pendingRsvpTickets"));
+                assertNull(session.getAttribute("pendingRsvpStatus"));
+        }
+
+        @Test
+        void processPayment_defaultsToOneTicketAndGoingStatus_whenSessionAttrsMissing() throws Exception {
+                MockHttpSession session = getSessionWithEmail();
+
+                Event event = createTestEvent(
+                                "Default Event",
+                                "Description",
+                                "Default Club",
+                                "Music",
+                                "Default Location",
+                                LocalDateTime.now().plusDays(3),
+                                true,
+                                "tester");
+
+                when(eventService.getEventById(1L)).thenReturn(event);
+                when(rsvpService.saveRsvp(any(Rsvp.class))).thenReturn(new Rsvp());
+
+                mockMvc.perform(post("/events/1/payment/process").session(session))
+                                .andExpect(status().isOk())
+                                .andExpect(view().name("events/eventRsvp/event-rsvp-confirmation"))
+                                .andExpect(model().attribute("ticketCount", 1));
+
+                verify(ticketService, times(1)).createTicket(1L, "test@example.com");
+        }
+
+        @Test
+        void isOrganiser_returnsTrueWhenUsernameMatchesEventCreator() {
+                MockHttpSession session = new MockHttpSession();
+                session.setAttribute("username", "creator");
+
+                Event event = createTestEvent(
+                                "Title", "Desc", "Club", "Music", "Location",
+                                LocalDateTime.now().minusDays(1), true, "creator");
+
+                boolean result = invokeIsOrganiser(session, event);
+                assertTrue(result);
+        }
+
+        @Test
+        void isOrganiser_returnsFalseWhenNoUsernameOrMismatch() {
+                MockHttpSession session = new MockHttpSession();
+                Event event = createTestEvent(
+                                "Title", "Desc", "Club", "Music", "Location",
+                                LocalDateTime.now().minusDays(1), true, "someoneelse");
+
+                // No username
+                assertFalse(invokeIsOrganiser(session, event));
+
+                // Mismatched username
+                session.setAttribute("username", "wronguser");
+                assertFalse(invokeIsOrganiser(session, event));
+        }
+
+        @Test
+        void uploadEventImages_eventNotFound_redirectsToError() throws Exception {
+                MockHttpSession session = new MockHttpSession();
+                session.setAttribute("username", "creator");
+
+                when(eventService.getEventById(1L)).thenReturn(null);
+
+                MockMultipartFile file = new MockMultipartFile("files", "test.jpg", "image/jpeg", "dummy".getBytes());
+
+                mockMvc.perform(multipart("/events/1/images").file(file).session(session))
+                                .andExpect(status().is3xxRedirection())
+                                .andExpect(redirectedUrl("/events?error=notfound"));
+        }
+
+        @Test
+        void uploadEventImages_notOrganiser_redirectsUnauthorized() throws Exception {
+                MockHttpSession session = new MockHttpSession();
+                session.setAttribute("username", "user1");
+
+                Event event = createTestEvent(
+                                "Title", "Desc", "Club", "Music", "Location",
+                                LocalDateTime.now().minusDays(1), true, "creator");
+
+                when(eventService.getEventById(1L)).thenReturn(event);
+
+                MockMultipartFile file = new MockMultipartFile("files", "test.jpg", "image/jpeg", "data".getBytes());
+
+                mockMvc.perform(multipart("/events/1/images").file(file).session(session))
+                                .andExpect(status().is3xxRedirection())
+                                .andExpect(redirectedUrl("/events/1?error=unauthorized"));
+        }
+
+        @Test
+        void uploadEventImages_eventNotPast_redirectsNotPast() throws Exception {
+                MockHttpSession session = new MockHttpSession();
+                session.setAttribute("username", "creator");
+
+                Event futureEvent = createTestEvent(
+                                "Future Event", "Desc", "Club", "Music", "Loc",
+                                LocalDateTime.now().plusDays(3), true, "creator");
+
+                when(eventService.getEventById(1L)).thenReturn(futureEvent);
+
+                MockMultipartFile file = new MockMultipartFile("files", "future.jpg", "image/jpeg", "data".getBytes());
+
+                mockMvc.perform(multipart("/events/1/images").file(file).session(session))
+                                .andExpect(status().is3xxRedirection())
+                                .andExpect(redirectedUrl("/events/1?error=not_past"));
+        }
+
+        @Test
+        void uploadEventImages_successfulUpload_savesImagesAndRedirects() throws Exception {
+                MockHttpSession session = new MockHttpSession();
+                session.setAttribute("username", "creator");
+
+                Event pastEvent = createTestEvent(
+                                "Past Event", "Desc", "Club", "Music", "Loc",
+                                LocalDateTime.now().minusDays(2), true, "creator");
+
+                when(eventService.getEventById(1L)).thenReturn(pastEvent);
+
+                MockMultipartFile file1 = new MockMultipartFile("files", "one.jpg", "image/jpeg", "data1".getBytes());
+                MockMultipartFile file2 = new MockMultipartFile("files", "two.jpg", "image/jpeg", "data2".getBytes());
+
+                mockMvc.perform(multipart("/events/1/images").file(file1).file(file2).session(session))
+                                .andExpect(status().is3xxRedirection())
+                                .andExpect(redirectedUrl("/events/1?imagesUploaded=true"));
+
+                verify(eventImageService, times(1)).saveAll(anyList());
+        }
+
+        @Test
+        void uploadEventImages_noFiles_redirectsWithNoFilesError() throws Exception {
+                MockHttpSession session = new MockHttpSession();
+                session.setAttribute("username", "creator");
+
+                Event pastEvent = createTestEvent(
+                                "Past Event", "Desc", "Club", "Music", "Loc",
+                                LocalDateTime.now().minusDays(3), true, "creator");
+
+                when(eventService.getEventById(1L)).thenReturn(pastEvent);
+
+                // Empty multipart file
+                MockMultipartFile emptyFile = new MockMultipartFile("files", "", "image/jpeg", new byte[0]);
+
+                mockMvc.perform(multipart("/events/1/images").file(emptyFile).session(session))
+                                .andExpect(status().is3xxRedirection())
+                                .andExpect(redirectedUrl("/events/1?error=no_files"));
+
+                verify(eventImageService, never()).saveAll(anyList());
+        }
+
+        @Test
+        void eventGallery_eventNotFound_redirectsToError() throws Exception {
+                when(eventService.getEventById(1L)).thenReturn(null);
+
+                mockMvc.perform(get("/events/1/gallery"))
+                                .andExpect(status().is3xxRedirection())
+                                .andExpect(redirectedUrl("/events?error=notfound"));
+        }
+
+        @Test
+        void eventGallery_validEvent_addsAttributesAndReturnsView() throws Exception {
+                Event event = createTestEvent(
+                                "Gallery Event", "Desc", "Club", "Music", "Loc",
+                                LocalDateTime.now().minusDays(5), true, "creator");
+
+                when(eventService.getEventById(1L)).thenReturn(event);
+                when(eventImageService.getByEvent(1L)).thenReturn(List.of(new EventImage()));
+
+                mockMvc.perform(get("/events/1/gallery"))
+                                .andExpect(status().isOk())
+                                .andExpect(view().name("events/eventGallery/eventGallery"))
+                                .andExpect(model().attribute("event", event))
+                                .andExpect(model().attributeExists("images"));
+
+                verify(eventImageService, times(1)).getByEvent(1L);
+        }
+
+        @Test
+        void eventDetails_nonRestrictedEvent_doesNotAddTickets() throws Exception {
+                Event openEvent = createTestEvent(
+                                "Public Event",
+                                "Description",
+                                "Club",
+                                "Music",
+                                "Location",
+                                LocalDateTime.now().minusDays(2),
+                                true,
+                                "organiser");
+                openEvent.setRestricted(false);
+
+                when(eventService.getEventById(1L)).thenReturn(openEvent);
+                when(rsvpService.getRsvpByEventAndEmail(anyLong(), any())).thenReturn(null);
+                when(feedbackService.userHasSubmittedFeedback(anyLong(), any())).thenReturn(false);
+
+                mockMvc.perform(get("/events/1"))
+                                .andExpect(status().isOk())
+                                .andExpect(view().name("events/eventDetails/event-details"))
+                                .andExpect(model().attributeDoesNotExist("tickets"));
+        }
+
+        // uploadEventImages no username
+        @Test
+        void uploadEventImages_noUsername_redirectsToLogin() throws Exception {
+                MockMultipartFile dummy = new MockMultipartFile(
+                                "files", "dummy.txt", "text/plain", "data".getBytes());
+
+                mockMvc.perform(multipart("/events/1/images").file(dummy))
+                                .andExpect(status().is3xxRedirection())
+                                .andExpect(redirectedUrl("/login"));
+        }
+
+        // processPayment exception
+        @Test
+        void processPayment_exceptionDuringProcessing_returnsPaymentViewWithError() {
+                MockHttpSession session = getSessionWithEmail();
+                session.setAttribute("pendingRsvpTickets", 1);
+                session.setAttribute("pendingRsvpStatus", "Going");
+
+                Event event = createTestEvent(
+                                "Error Event", "Desc", "Club", "Music", "Loc",
+                                LocalDateTime.now().plusDays(2), true, "tester");
+
+                when(eventService.getEventById(1L)).thenReturn(event);
+                when(rsvpService.saveRsvp(any(Rsvp.class))).thenThrow(new RuntimeException("DB Error"));
+
+                Model model = mock(Model.class);
+
+                String view = eventController.processPayment(1L, session, model);
+
+                assertEquals("events/payment", view);
+                verify(model).addAttribute(eq("error"), contains("Failed to process payment"));
+        }
+
+        @Test
+        void paymentPage_userNotLoggedIn_redirectsToLogin() throws Exception {
+                MockHttpSession session = new MockHttpSession(); // no email set
+
+                mockMvc.perform(get("/events/1/payment").session(session))
+                                .andExpect(status().is3xxRedirection())
+                                .andExpect(redirectedUrl("/login"));
+        }
+
+        @Test
+        void paymentPage_eventNotFound_returnsErrorView() {
+                MockHttpSession session = getSessionWithEmail();
+                Model model = mock(Model.class);
+
+                when(eventService.getEventById(1L)).thenReturn(null);
+
+                String view = eventController.paymentPage(1L, session, model);
+
+                assertEquals("error/event-not-found", view);
+                verify(model).addAttribute("id", 1L);
+        }
+
+        @Test
+        void paymentPage_noPendingTickets_sessionDefaultsToOne() {
+                MockHttpSession session = getSessionWithEmail(); // no pendingRsvpTickets
+                Model model = mock(Model.class);
+
+                Event event = createTestEvent(
+                                "Test Event", "Desc", "Club", "Category", "Loc",
+                                LocalDateTime.now().plusDays(1), true, "organiser");
+                event.setCost(BigDecimal.valueOf(50));
+
+                when(eventService.getEventById(1L)).thenReturn(event);
+
+                String view = eventController.paymentPage(1L, session, model);
+
+                assertEquals("events/payment", view);
+                verify(model).addAttribute("event", event);
+                verify(model).addAttribute("tickets", 1);
+                verify(model).addAttribute("totalCost", BigDecimal.valueOf(50));
+        }
+
+        @Test
+        void paymentPage_pendingTicketsFromSession_usedToCalculateTotalCost() {
+                MockHttpSession session = getSessionWithEmail();
+                session.setAttribute("pendingRsvpTickets", 3);
+                Model model = mock(Model.class);
+
+                Event event = createTestEvent(
+                                "Test Event", "Desc", "Club", "Category", "Loc",
+                                LocalDateTime.now().plusDays(1), true, "organiser");
+                event.setCost(BigDecimal.valueOf(30));
+
+                when(eventService.getEventById(1L)).thenReturn(event);
+
+                String view = eventController.paymentPage(1L, session, model);
+
+                assertEquals("events/payment", view);
+                verify(model).addAttribute("event", event);
+                verify(model).addAttribute("tickets", 3);
+                verify(model).addAttribute("totalCost", BigDecimal.valueOf(90)); // 30 * 3
+        }
+
+        @Test
+        void scanTicket_ticketForDifferentEvent_setsErrorFlashAndRedirects() {
+                RedirectAttributes redirectAttributes = new RedirectAttributesModelMap();
+
+                Ticket ticket = new Ticket();
+                ticket.setTicketId(10L);
+                ticket.setEventId(999L); // different event than scanned
+                ticket.setAttended(false);
+
+                when(ticketService.getTicketById(10L)).thenReturn(ticket);
+
+                String view = eventController.scanTicket(1L, 10L, redirectAttributes);
+
+                assertEquals("redirect:/events/1", view);
+                assertEquals("Invalid ticket for this event", redirectAttributes.getFlashAttributes().get("error"));
+        }
+
+        @Test
+        void scanTicket_ticketServiceThrowsException_setsErrorFlashAndRedirects() {
+                RedirectAttributes redirectAttributes = new RedirectAttributesModelMap();
+
+                when(ticketService.getTicketById(10L)).thenThrow(new RuntimeException("DB failure"));
+
+                String view = eventController.scanTicket(1L, 10L, redirectAttributes);
+
+                assertEquals("redirect:/events/1", view);
+                assertTrue(redirectAttributes.getFlashAttributes().get("error").toString()
+                                .contains("Error scanning ticket: DB failure"));
+        }
+
+        @Test
+        void eventDetails_restrictedEventWithTickets_addsTicketsWithQrCodes() {
+                // Arrange
+                MockHttpSession session = new MockHttpSession();
+                session.setAttribute("email", "user@example.com"); // userEmail not null
+
+                Event restrictedEvent = createTestEvent(
+                                "Restricted Event",
+                                "Some description",
+                                "Test Club",
+                                "Category",
+                                "Location",
+                                LocalDateTime.now().minusDays(1),
+                                true,
+                                "organiser");
+                restrictedEvent.setRestricted(true);
+                restrictedEvent.setId(1L); // must match path variable
+
+                // Ticket 1 with QR code
+                Ticket ticket1 = new Ticket();
+                ticket1.setTicketId(1L);
+                ticket1.setEventId(1L);
+                ticket1.setUsername("user@example.com");
+                ticket1.setAttended(false);
+                ticket1.setQrCode("QRDATA1".getBytes(StandardCharsets.UTF_8));
+
+                // Ticket 2 with QR code
+                Ticket ticket2 = new Ticket();
+                ticket2.setTicketId(2L);
+                ticket2.setEventId(1L);
+                ticket2.setUsername("user@example.com");
+                ticket2.setAttended(true);
+                ticket2.setQrCode("QRDATA2".getBytes(StandardCharsets.UTF_8));
+
+                List<Ticket> userTickets = List.of(ticket1, ticket2);
+
+                when(eventService.getEventById(1L)).thenReturn(restrictedEvent);
+                when(ticketService.getTicketsByEventAndUser(1L, "user@example.com")).thenReturn(userTickets);
+                when(rsvpService.getRsvpByEventAndEmail(1L, "user@example.com")).thenReturn(null);
+                when(feedbackService.userHasSubmittedFeedback(1L, "user@example.com")).thenReturn(false);
+
+                Model model = mock(Model.class);
+
+                // Act
+                eventController.eventDetails(1L, null, null, null, session, model);
+
+                // Assert
+                ArgumentCaptor<List<Map<String, Object>>> captor = ArgumentCaptor.forClass(List.class);
+                verify(model).addAttribute(eq("tickets"), captor.capture());
+
+                List<Map<String, Object>> ticketsList = captor.getValue();
+                assertEquals(2, ticketsList.size());
+
+                // Verify ticket 1
+                Map<String, Object> firstTicket = ticketsList.get(0);
+                assertEquals(1L, firstTicket.get("ticketId"));
+                assertEquals(1L, firstTicket.get("eventId"));
+                assertEquals("user@example.com", firstTicket.get("username"));
+                assertEquals(false, firstTicket.get("attended"));
+                assertEquals(Base64.getEncoder().encodeToString("QRDATA1".getBytes(StandardCharsets.UTF_8)),
+                                firstTicket.get("qrCodeBase64"));
+
+                // Verify ticket 2
+                Map<String, Object> secondTicket = ticketsList.get(1);
+                assertEquals(2L, secondTicket.get("ticketId"));
+                assertEquals(1L, secondTicket.get("eventId"));
+                assertEquals("user@example.com", secondTicket.get("username"));
+                assertEquals(true, secondTicket.get("attended"));
+                assertEquals(Base64.getEncoder().encodeToString("QRDATA2".getBytes(StandardCharsets.UTF_8)),
+                                secondTicket.get("qrCodeBase64"));
+        }
+
+        private boolean invokeIsOrganiser(HttpSession session, Event event) {
+                try {
+                        Method method = EventController.class.getDeclaredMethod("isOrganiser", HttpSession.class,
+                                        Event.class);
+                        method.setAccessible(true);
+                        return (boolean) method.invoke(eventController, session, event);
+                } catch (Exception e) {
+                        throw new RuntimeException(e);
+                }
         }
 
 }
