@@ -73,60 +73,64 @@
             <div th:if="${event.restricted}" class="bg-blue-50 p-4 rounded-lg border border-blue-200 mb-4">
                 <div class="text-center">
                     <p class="font-semibold text-blue-800 text-lg">Paid Event</p>
-                    <p class="text-blue-600">Cost: $<span
-                            th:text="${#numbers.formatDecimal(event.cost, 1, 2)}">0.00</span> per ticket</p>
+                    <p class="text-blue-600">Cost: $<span th:text="${#numbers.formatDecimal(event.cost, 1, 2)}">0.00</span> per
+                        ticket</p>
+                    <p class="text-blue-700 mt-2 text-sm">
+                        Note: once you complete payment, you can <strong>cancel</strong> your RSVP but you <strong>can’t
+                            edit</strong> it.
+                    </p>
                 </div>
             </div>
 
             <!-- RSVP Form -->
-            <form th:action="@{${rsvpAction}}" method="post" class="space-y-6">
-
+                <form th:action="@{${rsvpAction}}" method="post" class="space-y-6">
+            
                 <!-- Hidden status field for restricted events (always "Going") -->
-                <input th:if="${event.restricted}" type="hidden" name="status" value="Going">
-
+                    <input th:if="${event.restricted}" type="hidden" name="status" value="Going">
+            
                 <!-- Dropdown for status - Only for non-restricted events -->
-                <div th:unless="${event.restricted}">
-                    <label for="status" class="block font-semibold mb-2">RSVP Status *</label>
-                    <select id="status" name="status"
-                        class="w-full px-4 py-2 border rounded-lg focus:ring focus:ring-yellow-400" required>
-                        <option value="" th:if="${rsvp == null}" disabled selected>Select one...</option>
+                    <div th:unless="${event.restricted}">
+                        <label for="status" class="block font-semibold mb-2">RSVP Status *</label>
+                        <select id="status" name="status"
+                            class="w-full px-4 py-2 border rounded-lg focus:ring focus:ring-yellow-400" required>
+                            <option value="" th:if="${rsvp == null}" disabled selected>Select one...</option>
                         <option value="Going" th:selected="${rsvp != null and rsvp.rsvpStatus == 'Going'}">Going
                         </option>
                         <option value="Interested" th:selected="${rsvp != null and rsvp.rsvpStatus == 'Interested'}">
                             Interested
-                        </option>
-                    </select>
-                </div>
-
-                <!-- Ticket selector - Only for restricted events -->
-                <div th:if="${event.restricted}">
-                    <label for="tickets" class="block font-semibold mb-2">Number of Tickets *</label>
-                    <div class="flex justify-center items-center gap-2">
-                        <button type="button" class="px-4 py-2 bg-gray-200 rounded-lg text-xl hover:bg-gray-300"
-                            onclick="decreaseTickets()">−</button>
-                        <input type="number" name="tickets" id="tickets" value="1" min="1"
-                            class="w-20 text-center px-2 py-2 border rounded-lg text-lg" onchange="updateTotalCost()">
-                        <button type="button" class="px-4 py-2 bg-gray-200 rounded-lg text-xl hover:bg-gray-300"
-                            onclick="increaseTickets()">+</button>
+                            </option>
+                        </select>
                     </div>
-                    <p class="text-sm text-gray-600 mt-2 text-center font-semibold">
-                        Total: $<span id="totalCost">0.00</span>
-                    </p>
-                </div>
-
-                <!-- Confirm / Cancel -->
-                <div class="flex justify-center gap-4">
+            
+                <!-- Ticket selector - Only for restricted events -->
+                    <div th:if="${event.restricted}">
+                        <label for="tickets" class="block font-semibold mb-2">Number of Tickets *</label>
+                        <div class="flex justify-center items-center gap-2">
+                            <button type="button" class="px-4 py-2 bg-gray-200 rounded-lg text-xl hover:bg-gray-300"
+                                onclick="decreaseTickets()">−</button>
+                            <input type="number" name="tickets" id="tickets" value="1" min="1"
+                                class="w-20 text-center px-2 py-2 border rounded-lg text-lg" onchange="updateTotalCost()">
+                            <button type="button" class="px-4 py-2 bg-gray-200 rounded-lg text-xl hover:bg-gray-300"
+                                onclick="increaseTickets()">+</button>
+                        </div>
+                        <p class="text-sm text-gray-600 mt-2 text-center font-semibold">
+                            Total: $<span id="totalCost">0.00</span>
+                        </p>
+                    </div>
+            
+                    <!-- Confirm / Cancel -->
+                    <div class="flex justify-center gap-4">
                     <button type="submit"
                         class="bg-yellow-500 hover:bg-yellow-600 text-white px-6 py-2 rounded font-semibold"
-                        th:text="${rsvp != null ? 'Update RSVP' : (event.restricted ? 'Proceed to Payment' : 'Confirm')}">
-                        Confirm
-                    </button>
-                    <a th:href="@{'/events/' + ${event.id}}"
-                        class="bg-gray-300 hover:bg-gray-400 px-6 py-2 rounded font-semibold">
-                        Cancel
-                    </a>
-                </div>
-            </form>
+                            th:text="${rsvp != null ? 'Update RSVP' : (event.restricted ? 'Proceed to Payment' : 'Confirm')}">
+                            Confirm
+                        </button>
+                        <a th:href="@{'/events/' + ${event.id}}"
+                            class="bg-gray-300 hover:bg-gray-400 px-6 py-2 rounded font-semibold">
+                            Cancel
+                        </a>
+                    </div>
+                </form>
         </div>
     </div>
 </body>
