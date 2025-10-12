@@ -1,65 +1,83 @@
 .event-header {
-    display: flex;
-    align-items: center;
-    gap: 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
 }
 
 .event-meta {
-    display: flex;
-    align-items: center;
-    gap: 15px;
-    color: #555;
-    margin-bottom: 1rem;
-}
-
-.event-meta i {
-    margin-right: 5px;
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  color: #555;
+  margin-bottom: 1rem;
+  flex-wrap: wrap;
 }
 
 .rsvp-form {
-    margin-top: 2rem;
-    text-align: center;
+  margin-top: 2rem;
+  text-align: center;
 }
 
 .ticket-selector {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    gap: 0;
-    margin-bottom: 1rem;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0;
+  margin-bottom: 1rem;
+  flex-wrap: wrap;
 }
 
 .ticket-btn {
-    background-color: #f0f0f0;
-    border: 1px solid #ccc;
-    font-size: 1.5rem;
-    width: 50px;
-    height: 50px;
-    border-radius: 8px;
-    cursor: pointer;
+  background-color: #f0f0f0;
+  border: 1px solid #ccc;
+  font-size: 1.5rem;
+  width: 50px;
+  height: 50px;
+  border-radius: 8px;
+  cursor: pointer;
 }
 
 .ticket-input {
-    text-align: center;
-    font-size: 1.5rem;
-    width: 80px;
-    border: 1px solid #ccc;
-    border-left: none;
-    border-right: none;
+  text-align: center;
+  font-size: 1.5rem;
+  width: 80px;
+  border: 1px solid #ccc;
+  border-left: none;
+  border-right: none;
 }
 
 .form-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 1rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
 }
 
 .form-group {
-    flex: 1;
+  flex: 1;
 }
 
 .ticket-selector {
-    display: flex;
-    align-items: center;
+  display: flex;
+  align-items: center;
 }
+
+@media (max-width: 768px) {
+  .ticket-btn {
+    font-size: 1.2rem;
+    width: 40px;
+    height: 40px;
+  }
+
+  .ticket-input {
+    font-size: 1.2rem;
+    width: 60px;
+  }
+
+  .form-row {
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+}
+

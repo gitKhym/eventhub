@@ -19,4 +19,6 @@ public interface UserRepository {
     User updateUserStatus(User user);
 
     List<User> findBannedUsers();
+    
+    void deleteByUsername(String username);
 }
