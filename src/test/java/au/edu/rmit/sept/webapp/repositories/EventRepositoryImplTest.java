@@ -411,7 +411,7 @@ public class EventRepositoryImplTest {
                                 repository.deleteEvent(1L);
                         });
 
-                        assertEquals("Error deleting event and associated feedback and rsvps", exception.getMessage());
+                        assertEquals("Error deleting event and associated data", exception.getMessage());
                         assertTrue(exception.getCause() instanceof SQLException);
                 } catch (SQLException e) {
                         fail("Setup failed");
@@ -432,11 +432,8 @@ public class EventRepositoryImplTest {
                 boolean deleted = eventRepository.deleteEvent(saved.getId());
                 assertTrue(deleted);
 
-                RuntimeException exception = assertThrows(RuntimeException.class, () -> {
-                        eventRepository.deleteEvent(saved.getId());
-                });
-
-                assertEquals("Error deleting event and associated feedback and rsvps", exception.getMessage());
+        RuntimeException exception = assertThrows(RuntimeException.class, () -> eventRepository.deleteEvent(saved.getId()));
+        assertEquals("Error deleting event and associated data", exception.getMessage());
                 assertTrue(exception.getCause() instanceof SQLException);
                 assertTrue(exception.getCause().getMessage().contains("Failed to delete event: " + saved.getId()));
         }
@@ -458,7 +455,7 @@ public class EventRepositoryImplTest {
                                 repository.updateEvent(event);
                         });
 
-                        assertEquals("Error updating event", exception.getMessage());
+                        assertEquals("Error getting connection for updating event", exception.getMessage());
                         assertTrue(exception.getCause() instanceof SQLException);
                 } catch (SQLException e) {
                         fail("Setup failed");
@@ -499,7 +496,7 @@ public class EventRepositoryImplTest {
                                 repository.saveEvent(event);
                         });
 
-                        assertEquals("Error saving event", exception.getMessage());
+                        assertEquals("Error getting connection for saving event", exception.getMessage());
                         assertTrue(exception.getCause() instanceof SQLException);
                 } catch (SQLException e) {
                         fail("Setup failed");

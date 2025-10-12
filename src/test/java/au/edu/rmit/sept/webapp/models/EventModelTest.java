@@ -3,6 +3,8 @@ package au.edu.rmit.sept.webapp.models;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.time.LocalDateTime;
+import java.util.HashSet;
+import java.util.Set;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -95,5 +97,16 @@ public class EventModelTest {
         assertEquals(1L, eventWithParams.getId());
         assertEquals("Test Event", eventWithParams.getTitle());
         assertEquals("Test Description", eventWithParams.getDescription());
+    }
+
+    @Test
+    void event_shouldStoreTags() {
+        Set<Tag> tags = new HashSet<>();
+        tags.add(new Tag("tag1"));
+        tags.add(new Tag("tag2"));
+        event.setTags(tags);
+
+        assertEquals(2, event.getTags().size());
+        assertTrue(event.getTags().contains(new Tag("tag1")));
     }
 }

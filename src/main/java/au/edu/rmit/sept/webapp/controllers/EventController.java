@@ -35,6 +35,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+
 import au.edu.rmit.sept.webapp.models.Ticket;
 import au.edu.rmit.sept.webapp.services.TicketServiceImpl;
 import au.edu.rmit.sept.webapp.utils.QrCodeGenerator;
@@ -44,7 +45,10 @@ import au.edu.rmit.sept.webapp.models.Event;
 import au.edu.rmit.sept.webapp.models.EventImage;
 import au.edu.rmit.sept.webapp.models.Feedback;
 import au.edu.rmit.sept.webapp.models.Rsvp;
+import au.edu.rmit.sept.webapp.models.Tag;
 import au.edu.rmit.sept.webapp.services.EventImageService;
+import java.util.Set;
+import java.util.HashSet;
 import au.edu.rmit.sept.webapp.models.RecommendedEvents;
 import au.edu.rmit.sept.webapp.services.EventService;
 import au.edu.rmit.sept.webapp.services.FeedbackService;
@@ -257,6 +261,7 @@ public class EventController {
 
     @PostMapping("/events/create")
     public String create(@ModelAttribute("event") Event event,
+            @RequestParam(name = "tags", required = false) String tagsString,
             BindingResult bindingResult,
             Model model,
             HttpSession session) {
@@ -267,6 +272,15 @@ public class EventController {
 
         if (bindingResult.hasErrors()) {
             return "events/create";
+        }
+
+        if (tagsString != null && !tagsString.isBlank()) {
+            String[] tagNames = tagsString.split(",");
+            Set<Tag> tags = new HashSet<>();
+            for (String tagName : tagNames) {
+                tags.add(new Tag(tagName.trim()));
+            }
+            event.setTags(tags);
         }
 
         String currentUser = (String) session.getAttribute("username");
@@ -314,6 +328,7 @@ public class EventController {
     @PostMapping("/events/{id}/edit")
     public String submitEditEvent(@PathVariable("id") Long id,
             @ModelAttribute("event") Event event,
+            @RequestParam(name = "tags", required = false) String tagsString,
             BindingResult bindingResult,
             Model model) {
 
@@ -323,6 +338,17 @@ public class EventController {
 
         if (bindingResult.hasErrors()) {
             return "events/editEvent";
+        }
+
+        if (tagsString != null && !tagsString.isBlank()) {
+            String[] tagNames = tagsString.split(",");
+            Set<Tag> tags = new HashSet<>();
+            for (String tagName : tagNames) {
+                tags.add(new Tag(tagName.trim()));
+            }
+            event.setTags(tags);
+        } else {
+            event.setTags(new HashSet<>());
         }
 
         event.setId(id);
@@ -461,7 +487,7 @@ public class EventController {
         }
 
         RecommendedEvents recommendedEvents = eventService.getRecommendedEvents(username);
-        model.addAttribute("recommendedEvents", recommendedEvents.getRecommendedEvents());
+        model.addAttribute("recommendedEvents", recommendedEvents.getEvents());
         model.addAttribute("categoryCounts", recommendedEvents.getCategoryCounts());
 
         return "events/recommendedEvents";

@@ -13,8 +13,11 @@ import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.HashSet;
 
 import org.springframework.jdbc.datasource.init.UncategorizedScriptException;
+import au.edu.rmit.sept.webapp.models.Tag;
 
 @Repository
 public class RsvpRepositoryImpl implements RsvpRepository {
@@ -403,7 +406,9 @@ public class RsvpRepositoryImpl implements RsvpRepository {
 
             try (ResultSet rs = statement.executeQuery()) {
                 while (rs.next()) {
-                    events.add(mapRow(rs));
+                    Event event = mapRow(rs);
+                    fetchTagsForEvent(connection, event);
+                    events.add(event);
                 }
             }
 
@@ -426,6 +431,28 @@ public class RsvpRepositoryImpl implements RsvpRepository {
         event.setPublished(rs.getBoolean("published"));
         event.setCreatedBy(rs.getString("created_by"));
         return event;
+    }
+
+    private void fetchTagsForEvent(Connection connection, Event event) throws SQLException {
+        String sql = """
+                    SELECT t.id, t.name
+                    FROM tags t
+                    INNER JOIN event_tags et ON t.id = et.tag_id
+                    WHERE et.event_id = ?
+                """;
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, event.getId());
+            try (ResultSet rs = statement.executeQuery()) {
+                Set<Tag> tags = new HashSet<>();
+                while (rs.next()) {
+                    Tag tag = new Tag();
+                    tag.setId(rs.getLong("id"));
+                    tag.setName(rs.getString("name"));
+                    tags.add(tag);
+                }
+                event.setTags(tags);
+            }
+        }
     }
 
     @Override
