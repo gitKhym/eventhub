@@ -1,7 +1,7 @@
 services:
   web:
     platform: "linux/amd64"
-    image: ghcr.io/joyhayek14/team-project-group-p04-04:latest
+    image: joyhayek14/eventhub:latest
     ports:
       - "8080:8080"
     environment:
