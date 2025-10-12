@@ -1018,4 +1018,106 @@ public class EventRepositoryImplTest {
                 return rsvp;
         }
 
+        // ====== New tests for findByCreator(String) and findByCategory(String) ======
+
+        @Test
+        void findByCreator_nullOrBlank_returnsEmptyListWithoutQuerying() {
+                // null
+                assertTrue(eventRepository.findByCreator(null).isEmpty());
+                // blank
+                assertTrue(eventRepository.findByCreator("   ").isEmpty());
+        }
+
+        @Test
+        void findByCreator_returnsSortedEventsForCreator() {
+                // create events for user1 and user2
+                Event a = createTestEvent("Alpha", "d", "c", "Social", "loc", LocalDateTime.now().plusDays(5), true,
+                                "user1");
+                Event b = createTestEvent("Beta", "d", "c", "Social", "loc", LocalDateTime.now().plusDays(1), true,
+                                "user1");
+                Event c = createTestEvent("Gamma", "d", "c", "Social", "loc", LocalDateTime.now().plusDays(3), true,
+                                "user2");
+                eventRepository.saveEvent(a);
+                eventRepository.saveEvent(b);
+                eventRepository.saveEvent(c);
+
+                // Should return only user1's events, ordered by EVENT_DATE ASC
+                var list = eventRepository.findByCreator("user1");
+                assertEquals(2, list.size());
+                assertEquals("Beta", list.get(0).getTitle()); // earlier date first
+                assertEquals("Alpha", list.get(1).getTitle());
+        }
+
+        @Test
+        void findByCreator_whenSqlException_wrapsRuntimeException() throws Exception {
+                // mock datasource to throw when preparing statement
+                DataSource broken = mock(DataSource.class);
+                Connection conn = mock(Connection.class);
+                when(broken.getConnection()).thenReturn(conn);
+                when(conn.prepareStatement(anyString())).thenThrow(new SQLException("boom"));
+
+                EventRepositoryImpl bad = new EventRepositoryImpl(broken);
+                RuntimeException ex = assertThrows(RuntimeException.class, () -> bad.findByCreator("user1"));
+                assertTrue(ex.getMessage().contains("Error fetching events for creator"));
+        }
+
+        @Test
+        void findByCategory_nullOrBlank_returnsAllPublishedOrdered() {
+                // Create mixed events (published/unpublished)
+                Event e1 = createTestEvent("M1", "d", "club", "music", "loc", LocalDateTime.now().plusDays(2), true,
+                                "user1");
+                Event e2 = createTestEvent("M2", "d", "club", "music", "loc", LocalDateTime.now().plusDays(1), true,
+                                "user1");
+                Event e3 = createTestEvent("U1", "d", "club", "sports", "loc", LocalDateTime.now().plusDays(3), false,
+                                "user2");
+                eventRepository.saveEvent(e1);
+                eventRepository.saveEvent(e2);
+                eventRepository.saveEvent(e3);
+
+                // null category -> should ignore filter and only include published, ordered by
+                // event_date
+                var list = eventRepository.findByCategory(null);
+                assertEquals(2, list.size());
+                assertEquals("M2", list.get(0).getTitle());
+                assertEquals("M1", list.get(1).getTitle());
+
+                // blank category -> same behavior
+                var list2 = eventRepository.findByCategory("   ");
+                assertEquals(2, list2.size());
+                assertEquals("M2", list2.get(0).getTitle());
+                assertEquals("M1", list2.get(1).getTitle());
+        }
+
+        @Test
+        void findByCategory_appliesLowercaseEqualityFilter_caseInsensitive() {
+                Event e1 = createTestEvent("Rock", "d", "club", "Music", "loc", LocalDateTime.now().plusDays(2), true,
+                                "user1");
+                Event e2 = createTestEvent("Jazz", "d", "club", "music", "loc", LocalDateTime.now().plusDays(1), true,
+                                "user1");
+                Event e3 = createTestEvent("Cricket", "d", "club", "sports", "loc", LocalDateTime.now().plusDays(3),
+                                true, "user2");
+                eventRepository.saveEvent(e1);
+                eventRepository.saveEvent(e2);
+                eventRepository.saveEvent(e3);
+
+                var list = eventRepository.findByCategory("MuSiC");
+                assertEquals(2, list.size());
+                // ordered by date ASC
+                assertEquals("Jazz", list.get(0).getTitle());
+                assertEquals("Rock", list.get(1).getTitle());
+        }
+
+        @Test
+        void findByCategory_whenSqlException_wrapsRuntimeException() throws Exception {
+                DataSource broken = mock(DataSource.class);
+                Connection conn = mock(Connection.class);
+                when(broken.getConnection()).thenReturn(conn);
+                when(conn.prepareStatement(anyString())).thenThrow(new SQLException("boom"));
+
+                EventRepositoryImpl bad = new EventRepositoryImpl(broken);
+                RuntimeException ex = assertThrows(RuntimeException.class, () -> bad.findByCategory("music"));
+                // method throws with "Error searching events"
+                assertTrue(ex.getMessage().contains("Error searching events"));
+        }
+
 }
