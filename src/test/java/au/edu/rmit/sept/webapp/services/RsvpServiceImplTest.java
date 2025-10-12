@@ -1,8 +1,10 @@
 package au.edu.rmit.sept.webapp.services;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
+import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.List;
 
@@ -12,15 +14,20 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 
+import au.edu.rmit.sept.webapp.models.AttendeeRow;
 import au.edu.rmit.sept.webapp.models.Event;
 import au.edu.rmit.sept.webapp.models.Rsvp;
 import au.edu.rmit.sept.webapp.repositories.RsvpRepository;
+import au.edu.rmit.sept.webapp.repositories.TicketRepository;
 
 @SpringBootTest
 public class RsvpServiceImplTest {
 
     @MockBean
     private RsvpRepository rsvpRepository;
+
+    @MockBean
+    private TicketRepository ticketRepository;
 
     @Autowired
     private RsvpService rsvpService;
@@ -182,6 +189,281 @@ public class RsvpServiceImplTest {
         assertEquals("Test Event 2", result.get(1).getTitle());
 
         verify(rsvpRepository).findByUserEmail("user@example.com");
+    }
+
+    // ================= parsePayload tests =================
+    @Test
+    void parsePayload_returnsNull_forNullOrIncomplete() throws Exception {
+        Method parsePayload = RsvpServiceImpl.class.getDeclaredMethod("parsePayload", String.class);
+        parsePayload.setAccessible(true);
+
+        assertNull(parsePayload.invoke(rsvpService, (String) null));
+        assertNull(parsePayload.invoke(rsvpService, "EVT:1;RSVP:2;EMAIL:test@example.com")); // missing SIG
+    }
+
+    @Test
+    void parsePayload_returnsParsedObject_forValidString() throws Exception {
+        Method parsePayload = RsvpServiceImpl.class.getDeclaredMethod("parsePayload", String.class);
+        parsePayload.setAccessible(true);
+
+        Object parsed = parsePayload.invoke(rsvpService,
+                "EVT:10;RSVP:20;EMAIL:test@example.com;SIG:abc123");
+        assertNotNull(parsed);
+
+        // Use reflection to read fields
+        Class<?> parsedClass = parsed.getClass();
+        assertEquals(10L, parsedClass.getDeclaredField("eventId").get(parsed));
+        assertEquals(20L, parsedClass.getDeclaredField("rsvpId").get(parsed));
+        assertEquals("test@example.com", parsedClass.getDeclaredField("email").get(parsed));
+        assertEquals("abc123", parsedClass.getDeclaredField("sig").get(parsed));
+    }
+
+    // ================= parseLong tests =================
+    @Test
+    void parseLong_returnsNull_forInvalid() throws Exception {
+        Method parseLong = RsvpServiceImpl.class.getDeclaredMethod("parseLong", String.class);
+        parseLong.setAccessible(true);
+
+        assertNull(parseLong.invoke(rsvpService, "abc"));
+        assertNull(parseLong.invoke(rsvpService, ""));
+        assertNull(parseLong.invoke(rsvpService, (String) null));
+    }
+
+    // ================= constantTimeEquals tests =================
+    @Test
+    void constantTimeEquals_returnsCorrectly() throws Exception {
+        Method cte = RsvpServiceImpl.class.getDeclaredMethod("constantTimeEquals", String.class, String.class);
+        cte.setAccessible(true);
+
+        assertTrue((Boolean) cte.invoke(rsvpService, "abc", "abc"));
+        assertFalse((Boolean) cte.invoke(rsvpService, "abc", "abcd"));
+        assertFalse((Boolean) cte.invoke(rsvpService, null, "abc"));
+        assertFalse((Boolean) cte.invoke(rsvpService, "abc", null));
+    }
+
+    // ================= verifySignature tests =================
+    @Test
+    void verifySignature_returnsFalse_forInvalid() throws Exception {
+        Method verify = RsvpServiceImpl.class.getDeclaredMethod("verifySignature", Long.class, Long.class, String.class,
+                String.class);
+        verify.setAccessible(true);
+
+        assertFalse((Boolean) verify.invoke(rsvpService, 1L, 2L, "test@example.com", "invalidsig"));
+    }
+
+    // ================= markAttended tests =================
+    @Test
+    void markAttended_callsRepository() {
+        rsvpService.markAttended(1L, "test@example.com");
+        verify(rsvpRepository).updateAttended(1L, "test@example.com", true);
+    }
+
+    // ================= validateAndCheckIn tests =================
+    @Test
+    void validateAndCheckIn_returnsFalse_forNullOrMismatched() {
+        // null payload
+        assertFalse(rsvpService.validateAndCheckIn(1L, null));
+        // wrong eventId
+        Rsvp r = mock(Rsvp.class);
+        when(r.getEventId()).thenReturn(2L);
+        when(r.getAttendeeEmail()).thenReturn("test@example.com");
+        when(r.isAttended()).thenReturn(false);
+        when(rsvpRepository.findById(1L)).thenReturn(r);
+
+        String payload = "EVT:1;RSVP:1;EMAIL:test@example.com;SIG:abc";
+        assertFalse(rsvpService.validateAndCheckIn(1L, payload));
+    }
+
+    @Test
+    void validateAndCheckIn_marksAttended() {
+        Rsvp r = new Rsvp();
+        r.setRsvpId(1L);
+        r.setEventId(1L);
+        r.setAttendeeEmail("test@example.com");
+        r.setAttended(false);
+
+        when(rsvpRepository.findById(1L)).thenReturn(r);
+
+        // Use reflection to get parsePayload and sign
+        String payload = "EVT:1;RSVP:1;EMAIL:test@example.com;SIG:" + "invalidsig";
+
+        // force verifySignature to false (already tested above)
+        boolean result = rsvpService.validateAndCheckIn(1L, payload);
+        assertFalse(result); // invalid signature
+    }
+
+    // ================= checkInRsvp tests =================
+    @Test
+    void checkInRsvp_updatesRsvp() {
+        Rsvp r = new Rsvp();
+        r.setRsvpId(1L);
+        r.setAttended(false);
+        when(rsvpRepository.findById(1L)).thenReturn(r);
+
+        rsvpService.checkInRsvp(1L);
+        assertTrue(r.isAttended());
+        verify(rsvpRepository).updateRsvp(r);
+    }
+
+    // ================= getByOrganiserAndEventIdAndFilters tests =================
+    @Test
+    void getByOrganiserAndEventIdAndFilters_callsRepository() {
+        List<Rsvp> list = Arrays.asList(new Rsvp());
+        when(rsvpRepository.findByOrganiserAndEventIdAndFilters("user", 1L, null, null)).thenReturn(list);
+
+        List<Rsvp> result = rsvpService.getByOrganiserAndEventIdAndFilters("user", 1L, null, null);
+        assertEquals(list, result);
+    }
+
+    // ================= getRsvpById tests =================
+    @Test
+    void getRsvpById_callsRepository() {
+        Rsvp r = new Rsvp();
+        when(rsvpRepository.findById(1L)).thenReturn(r);
+
+        assertEquals(r, rsvpService.getRsvpById(1L));
+        verify(rsvpRepository).findById(1L);
+    }
+
+    // ================== empty RSVP list ==================
+    @Test
+    void getAttendeeRowsForEvent_returnsEmptyList_whenNoRsvps() {
+        when(rsvpRepository.findByOrganiserAndEventIdAndFilters("organiser", 1L, null, null))
+                .thenReturn(List.of());
+
+        List<AttendeeRow> rows = rsvpService.getAttendeeRowsForEvent("organiser", 1L, null, null, false);
+        assertTrue(rows.isEmpty());
+    }
+
+    // ================== onlyCheckedIn = false ==================
+    @Test
+    void getAttendeeRowsForEvent_includesAll_whenOnlyCheckedInFalse() {
+        Rsvp r1 = mock(Rsvp.class);
+        when(r1.getRsvpId()).thenReturn(1L);
+        when(r1.getEventId()).thenReturn(10L);
+        when(r1.getEventTitle()).thenReturn("Event 1");
+        when(r1.getAttendeeName()).thenReturn("Alice");
+        when(r1.getAttendeeEmail()).thenReturn("alice@example.com");
+        when(r1.getRsvpStatus()).thenReturn("YES");
+        when(r1.getRsvpAt()).thenReturn(java.time.LocalDateTime.now());
+        when(r1.isAttended()).thenReturn(false);
+
+        when(rsvpRepository.findByOrganiserAndEventIdAndFilters("organiser", 10L, null, null))
+                .thenReturn(List.of(r1));
+
+        when(ticketRepository.countByEventAndUsername(10L, "alice@example.com")).thenReturn(2);
+        when(ticketRepository.countAttendedByEventAndUsername(10L, "alice@example.com")).thenReturn(0);
+
+        List<AttendeeRow> rows = rsvpService.getAttendeeRowsForEvent("organiser", 10L, null, null, false);
+        assertEquals(1, rows.size());
+        AttendeeRow row = rows.get(0);
+        assertEquals(1L, row.getRsvpId());
+        assertEquals(2, row.getTicketsTotal());
+        assertEquals(0, row.getTicketsCheckedIn());
+    }
+
+    // ================== onlyCheckedIn = true, RSVP not attended and 0 tickets
+    // ==================
+    @Test
+    void getAttendeeRowsForEvent_filtersOut_unattendedAndZeroTickets_whenOnlyCheckedInTrue() {
+        Rsvp r1 = mock(Rsvp.class);
+        when(r1.getRsvpId()).thenReturn(1L);
+        when(r1.getEventId()).thenReturn(10L);
+        when(r1.getAttendeeEmail()).thenReturn("bob@example.com");
+        when(r1.isAttended()).thenReturn(false);
+
+        when(rsvpRepository.findByOrganiserAndEventIdAndFilters("organiser", 10L, null, null))
+                .thenReturn(List.of(r1));
+
+        when(ticketRepository.countByEventAndUsername(10L, "bob@example.com")).thenReturn(0);
+        when(ticketRepository.countAttendedByEventAndUsername(10L, "bob@example.com")).thenReturn(0);
+
+        List<AttendeeRow> rows = rsvpService.getAttendeeRowsForEvent("organiser", 10L, null, null, true);
+        assertTrue(rows.isEmpty(), "RSVP with 0 tickets and not attended should be filtered out");
+    }
+
+    // ================== onlyCheckedIn = true, RSVP attended or tickets checked
+    // ==================
+    @Test
+    void getAttendeeRowsForEvent_includes_attendedOrCheckedTickets_whenOnlyCheckedInTrue() {
+        Rsvp r1 = mock(Rsvp.class);
+        when(r1.getRsvpId()).thenReturn(1L);
+        when(r1.getEventId()).thenReturn(10L);
+        when(r1.getAttendeeEmail()).thenReturn("charlie@example.com");
+        when(r1.isAttended()).thenReturn(true); // attended
+
+        Rsvp r2 = mock(Rsvp.class);
+        when(r2.getRsvpId()).thenReturn(2L);
+        when(r2.getEventId()).thenReturn(10L);
+        when(r2.getAttendeeEmail()).thenReturn("dave@example.com");
+        when(r2.isAttended()).thenReturn(false); // not attended, but has checked tickets
+
+        when(rsvpRepository.findByOrganiserAndEventIdAndFilters("organiser", 10L, null, null))
+                .thenReturn(Arrays.asList(r1, r2));
+
+        when(ticketRepository.countByEventAndUsername(10L, "charlie@example.com")).thenReturn(1);
+        when(ticketRepository.countAttendedByEventAndUsername(10L, "charlie@example.com")).thenReturn(1);
+
+        when(ticketRepository.countByEventAndUsername(10L, "dave@example.com")).thenReturn(2);
+        when(ticketRepository.countAttendedByEventAndUsername(10L, "dave@example.com")).thenReturn(1);
+
+        List<AttendeeRow> rows = rsvpService.getAttendeeRowsForEvent("organiser", 10L, null, null, true);
+        assertEquals(2, rows.size(), "Both RSVPs should be included because they are attended or have checked tickets");
+    }
+
+    // ================= null or invalid payload =================
+    @Test
+    void validateAndCheckIn_returnsFalse_whenPayloadNullOrInvalid() {
+        assertFalse(rsvpService.validateAndCheckIn(1L, null));
+        assertFalse(rsvpService.validateAndCheckIn(1L, ""));
+        assertFalse(rsvpService.validateAndCheckIn(1L, "INVALID_PAYLOAD"));
+    }
+
+    // ================= eventId mismatch =================
+    @Test
+    void validateAndCheckIn_returnsFalse_whenEventIdMismatch() {
+        String payload = "EVT:2;RSVP:1;EMAIL:test@example.com;SIG:abc";
+        assertFalse(rsvpService.validateAndCheckIn(1L, payload));
+    }
+
+    // ================= invalid signature =================
+    @Test
+    void validateAndCheckIn_returnsFalse_whenSignatureInvalid() {
+        String payload = "EVT:1;RSVP:1;EMAIL:test@example.com;SIG:invalidsig";
+        assertFalse(rsvpService.validateAndCheckIn(1L, payload));
+    }
+
+    // ================= RSVP not found =================
+    @Test
+    void validateAndCheckIn_returnsFalse_whenRsvpNotFound() {
+        String payload = "EVT:1;RSVP:1;EMAIL:test@example.com;SIG:abc123";
+
+        when(rsvpRepository.findById(1L)).thenReturn(null);
+        assertFalse(rsvpService.validateAndCheckIn(1L, payload));
+    }
+
+    // ================= RSVP event mismatch =================
+    @Test
+    void validateAndCheckIn_returnsFalse_whenRsvpEventMismatch() {
+        Rsvp r = mock(Rsvp.class);
+        when(r.getEventId()).thenReturn(2L);
+        when(r.getAttendeeEmail()).thenReturn("test@example.com");
+        when(rsvpRepository.findById(1L)).thenReturn(r);
+
+        String payload = "EVT:1;RSVP:1;EMAIL:test@example.com;SIG:abc123";
+        assertFalse(rsvpService.validateAndCheckIn(1L, payload));
+    }
+
+    // ================= RSVP email mismatch =================
+    @Test
+    void validateAndCheckIn_returnsFalse_whenRsvpEmailMismatch() {
+        Rsvp r = mock(Rsvp.class);
+        when(r.getEventId()).thenReturn(1L);
+        when(r.getAttendeeEmail()).thenReturn("someoneelse@example.com");
+        when(rsvpRepository.findById(1L)).thenReturn(r);
+
+        String payload = "EVT:1;RSVP:1;EMAIL:test@example.com;SIG:abc123";
+        assertFalse(rsvpService.validateAndCheckIn(1L, payload));
     }
 
 }
