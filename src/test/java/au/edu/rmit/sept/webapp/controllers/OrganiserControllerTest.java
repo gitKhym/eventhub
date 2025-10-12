@@ -417,6 +417,7 @@ class OrganiserControllerTest {
         // ---------- /organiser/events/{id}/attendees (page) ----------
         @Test
         void attendeesPage_authenticated_usesOnlyCheckedInTrue_andComputesCounts() throws Exception {
+                // rows for the table (onlyCheckedIn is always true now)
                 AttendeeRow r1 = mock(AttendeeRow.class);
                 when(r1.isAttended()).thenReturn(true);
                 when(r1.getTicketsCheckedIn()).thenReturn(0);
@@ -434,20 +435,28 @@ class OrganiserControllerTest {
                 when(rsvpService.getAttendeeRowsForEvent(eq(ORG), eq(55L), eq("q1"), eq("GOING"), eq(true)))
                                 .thenReturn(List.of(r1, r2));
 
+                // NEW: stub the RSVP list used for totals
+                Rsvp rv1 = new Rsvp();
+                rv1.setAttended(true);
+                Rsvp rv2 = new Rsvp();
+                rv2.setAttended(false);
+                when(rsvpService.getByOrganiserAndEventIdAndFilters(eq(ORG), eq(55L), eq("q1"), eq("GOING")))
+                                .thenReturn(List.of(rv1, rv2));
+
                 mvc.perform(get("/organiser/events/{id}/attendees", 55L)
                                 .sessionAttr("username", ORG)
                                 .param("q", "q1")
                                 .param("status", "GOING")
-                                .param("onlyCheckedIn", "true")) // <-- ensure controller sees true
+                                .param("onlyCheckedIn", "true"))
                                 .andExpect(status().isOk())
                                 .andExpect(view().name("organiser/attendees"))
                                 .andExpect(model().attribute("eventId", 55L))
                                 .andExpect(model().attribute("onlyCheckedIn", true))
-                                .andExpect(model().attribute("totalRsvps", 2))
-                                .andExpect(model().attribute("attendedCount", org.hamcrest.Matchers.equalTo(2L)));
-                // r1 attended + r2 tickets>0
+                                .andExpect(model().attribute("totalRsvps", 2)) // size of RSVP list
+                                .andExpect(model().attribute("attendedCount", 1)); // only RSVPs with attended=true
 
                 verify(rsvpService).getAttendeeRowsForEvent(ORG, 55L, "q1", "GOING", true);
+                verify(rsvpService).getByOrganiserAndEventIdAndFilters(ORG, 55L, "q1", "GOING");
         }
 
         @Test
@@ -602,20 +611,25 @@ class OrganiserControllerTest {
                 when(r1.getAttendeeEmail()).thenReturn("x@x.com");
                 when(r1.getRsvpStatus()).thenReturn("INTERESTED");
 
-                // when onlyCheckedIn is absent, controller default branch is exercised
-                when(rsvpService.getAttendeeRowsForEvent(eq(ORG), eq(101L), isNull(), isNull(), anyBoolean()))
+                when(rsvpService.getAttendeeRowsForEvent(eq(ORG), eq(101L), isNull(), isNull(), eq(true)))
                                 .thenReturn(List.of(r1));
+
+                // NEW: stub RSVP list used for totals (one RSVP, not attended)
+                Rsvp rv = new Rsvp();
+                rv.setAttended(false);
+                when(rsvpService.getByOrganiserAndEventIdAndFilters(eq(ORG), eq(101L), isNull(), isNull()))
+                                .thenReturn(List.of(rv));
 
                 mvc.perform(get("/organiser/events/{id}/attendees", 101L)
                                 .sessionAttr("username", ORG))
                                 .andExpect(status().isOk())
                                 .andExpect(view().name("organiser/attendees"))
                                 .andExpect(model().attribute("eventId", 101L))
-                                .andExpect(model().attribute("totalRsvps", 1))
-                                .andExpect(model().attribute("attendedCount", 0L)); // none attended and
-                                                                                    // ticketsCheckedIn=0
+                                .andExpect(model().attribute("totalRsvps", 1)) // from RSVP list size
+                                .andExpect(model().attribute("attendedCount", 0)); // none attended
 
-                verify(rsvpService).getAttendeeRowsForEvent(eq(ORG), eq(101L), isNull(), isNull(), anyBoolean());
+                verify(rsvpService).getAttendeeRowsForEvent(ORG, 101L, null, null, true);
+                verify(rsvpService).getByOrganiserAndEventIdAndFilters(ORG, 101L, null, null);
         }
 
         @Test
