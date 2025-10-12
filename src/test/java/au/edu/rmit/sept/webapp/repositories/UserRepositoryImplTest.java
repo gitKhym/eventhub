@@ -781,19 +781,19 @@ public class UserRepositoryImplTest {
         assertEquals("test reason", user.getBannedReason());
     }
 
-    // @Test
-    // void deleteByUsername_removesUserFromDatabase() {
-    //     // Confirm user exists before deletion
-    //     User existingUser = userRepository.findByUsername("testuser");
-    //     assertNotNull(existingUser, "User should exist before deletion");
+    @Test
+    void deleteByUsername_removesUserFromDatabase() {
+        // Confirm user exists before deletion
+        User existingUser = userRepository.findByUsername("testuser");
+        assertNotNull(existingUser, "User should exist before deletion");
 
-    //     // Call the method under test
-    //     userRepository.deleteByUsername("testuser");
+        // Call the method under test
+        userRepository.deleteByUsername("testuser");
 
-    //     // Confirm user no longer exists
-    //     User deletedUser = userRepository.findByUsername("testuser");
-    //     assertNull(deletedUser, "User should be deleted from the database");
-    // }
+        // Confirm user no longer exists
+        User deletedUser = userRepository.findByUsername("testuser");
+        assertNull(deletedUser, "User should be deleted from the database");
+    }
 
     @Test
     void deleteByUsername_throwsRuntimeException_onSQLException() throws Exception {
