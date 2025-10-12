@@ -272,100 +272,135 @@ public class TicketRepositoryImplTest {
     }
 
     @Test
-void save_whenExecuteUpdateReturnsZero_rows_shouldThrow() throws Exception {
-    // Build a mock chain to make executeUpdate() return 0
-    DataSource ds = mock(DataSource.class);
-    Connection c = mock(Connection.class);
-    PreparedStatement ps = mock(PreparedStatement.class);
+    void save_whenExecuteUpdateReturnsZero_rows_shouldThrow() throws Exception {
+        // Build a mock chain to make executeUpdate() return 0
+        DataSource ds = mock(DataSource.class);
+        Connection c = mock(Connection.class);
+        PreparedStatement ps = mock(PreparedStatement.class);
 
-    when(ds.getConnection()).thenReturn(c);
-    when(c.prepareStatement(anyString(), anyInt())).thenReturn(ps);
-    when(ps.executeUpdate()).thenReturn(0); // trigger the branch
+        when(ds.getConnection()).thenReturn(c);
+        when(c.prepareStatement(anyString(), anyInt())).thenReturn(ps);
+        when(ps.executeUpdate()).thenReturn(0); // trigger the branch
 
-    TicketRepositoryImpl bad = new TicketRepositoryImpl(ds);
+        TicketRepositoryImpl bad = new TicketRepositoryImpl(ds);
 
-    Ticket t = new Ticket();
-    t.setEventId(1L);
-    t.setUsername("x");
-    t.setQrCode(null);
-    t.setAttended(false);
+        Ticket t = new Ticket();
+        t.setEventId(1L);
+        t.setUsername("x");
+        t.setQrCode(null);
+        t.setAttended(false);
 
-    RuntimeException ex = assertThrows(RuntimeException.class, () -> bad.save(t));
-    // The repository wraps the specific SQLException with a RuntimeException
-    assertTrue(ex.getMessage().toLowerCase().contains("error saving ticket"));
-    assertNotNull(ex.getCause());
-    assertTrue(ex.getCause().getMessage().toLowerCase().contains("failed to create ticket"));
-}
+        RuntimeException ex = assertThrows(RuntimeException.class, () -> bad.save(t));
+        // The repository wraps the specific SQLException with a RuntimeException
+        assertTrue(ex.getMessage().toLowerCase().contains("error saving ticket"));
+        assertNotNull(ex.getCause());
+        assertTrue(ex.getCause().getMessage().toLowerCase().contains("failed to create ticket"));
+    }
 
-@Test
-void countByEvent_whenResultSetIsEmpty_returnsZero_viaFallbackReturn() throws Exception {
-    DataSource ds = mock(DataSource.class);
-    Connection c = mock(Connection.class);
-    PreparedStatement ps = mock(PreparedStatement.class);
-    ResultSet rs = mock(ResultSet.class);
+    @Test
+    void countByEvent_whenResultSetIsEmpty_returnsZero_viaFallbackReturn() throws Exception {
+        DataSource ds = mock(DataSource.class);
+        Connection c = mock(Connection.class);
+        PreparedStatement ps = mock(PreparedStatement.class);
+        ResultSet rs = mock(ResultSet.class);
 
-    when(ds.getConnection()).thenReturn(c);
-    when(c.prepareStatement(startsWith("SELECT COUNT(*) FROM tickets WHERE event_id"))).thenReturn(ps);
-    when(ps.executeQuery()).thenReturn(rs);
-    when(rs.next()).thenReturn(false); // force the unreachable branch
+        when(ds.getConnection()).thenReturn(c);
+        when(c.prepareStatement(startsWith("SELECT COUNT(*) FROM tickets WHERE event_id"))).thenReturn(ps);
+        when(ps.executeQuery()).thenReturn(rs);
+        when(rs.next()).thenReturn(false); // force the unreachable branch
 
-    TicketRepositoryImpl repo = new TicketRepositoryImpl(ds);
-    int count = repo.countByEvent(123L);
-    assertEquals(0, count);
-}
+        TicketRepositoryImpl repo = new TicketRepositoryImpl(ds);
+        int count = repo.countByEvent(123L);
+        assertEquals(0, count);
+    }
 
-@Test
-void countAttendedByEvent_whenResultSetIsEmpty_returnsZero_viaFallbackReturn() throws Exception {
-    DataSource ds = mock(DataSource.class);
-    Connection c = mock(Connection.class);
-    PreparedStatement ps = mock(PreparedStatement.class);
-    ResultSet rs = mock(ResultSet.class);
+    @Test
+    void countAttendedByEvent_whenResultSetIsEmpty_returnsZero_viaFallbackReturn() throws Exception {
+        DataSource ds = mock(DataSource.class);
+        Connection c = mock(Connection.class);
+        PreparedStatement ps = mock(PreparedStatement.class);
+        ResultSet rs = mock(ResultSet.class);
 
-    when(ds.getConnection()).thenReturn(c);
-    when(c.prepareStatement(startsWith("SELECT COUNT(*) FROM tickets WHERE event_id = ? AND attended = TRUE")))
-            .thenReturn(ps);
-    when(ps.executeQuery()).thenReturn(rs);
-    when(rs.next()).thenReturn(false); // force the unreachable branch
+        when(ds.getConnection()).thenReturn(c);
+        when(c.prepareStatement(startsWith("SELECT COUNT(*) FROM tickets WHERE event_id = ? AND attended = TRUE")))
+                .thenReturn(ps);
+        when(ps.executeQuery()).thenReturn(rs);
+        when(rs.next()).thenReturn(false); // force the unreachable branch
 
-    TicketRepositoryImpl repo = new TicketRepositoryImpl(ds);
-    int count = repo.countAttendedByEvent(123L);
-    assertEquals(0, count);
-}
+        TicketRepositoryImpl repo = new TicketRepositoryImpl(ds);
+        int count = repo.countAttendedByEvent(123L);
+        assertEquals(0, count);
+    }
 
-@Test
-void countByEventAndUsername_whenExecuteQueryThrows_wrapsRuntimeException() throws Exception {
-    DataSource ds = mock(DataSource.class);
-    Connection c = mock(Connection.class);
-    PreparedStatement ps = mock(PreparedStatement.class);
+    @Test
+    void countByEventAndUsername_whenExecuteQueryThrows_wrapsRuntimeException() throws Exception {
+        DataSource ds = mock(DataSource.class);
+        Connection c = mock(Connection.class);
+        PreparedStatement ps = mock(PreparedStatement.class);
 
-    when(ds.getConnection()).thenReturn(c);
-    when(c.prepareStatement(startsWith("SELECT COUNT(*) FROM tickets WHERE event_id = ? AND username = ?")))
-            .thenReturn(ps);
-    when(ps.executeQuery()).thenThrow(new SQLException("boom"));
+        when(ds.getConnection()).thenReturn(c);
+        when(c.prepareStatement(startsWith("SELECT COUNT(*) FROM tickets WHERE event_id = ? AND username = ?")))
+                .thenReturn(ps);
+        when(ps.executeQuery()).thenThrow(new SQLException("boom"));
 
-    TicketRepositoryImpl repo = new TicketRepositoryImpl(ds);
-    RuntimeException ex = assertThrows(RuntimeException.class,
-            () -> repo.countByEventAndUsername(1L, "u"));
-    assertTrue(ex.getMessage().contains("Error counting tickets for event"));
-}
+        TicketRepositoryImpl repo = new TicketRepositoryImpl(ds);
+        RuntimeException ex = assertThrows(RuntimeException.class,
+                () -> repo.countByEventAndUsername(1L, "u"));
+        assertTrue(ex.getMessage().contains("Error counting tickets for event"));
+    }
 
-@Test
-void countAttendedByEventAndUsername_whenExecuteQueryThrows_wrapsRuntimeException() throws Exception {
-    DataSource ds = mock(DataSource.class);
-    Connection c = mock(Connection.class);
-    PreparedStatement ps = mock(PreparedStatement.class);
+    @Test
+    void countAttendedByEventAndUsername_whenExecuteQueryThrows_wrapsRuntimeException() throws Exception {
+        DataSource ds = mock(DataSource.class);
+        Connection c = mock(Connection.class);
+        PreparedStatement ps = mock(PreparedStatement.class);
 
-    when(ds.getConnection()).thenReturn(c);
-    when(c.prepareStatement(startsWith("SELECT COUNT(*) FROM tickets WHERE event_id = ? AND username = ? AND attended = TRUE")))
-            .thenReturn(ps);
-    when(ps.executeQuery()).thenThrow(new SQLException("boom"));
+        when(ds.getConnection()).thenReturn(c);
+        when(c.prepareStatement(startsWith("SELECT COUNT(*) FROM tickets WHERE event_id = ? AND username = ? AND attended = TRUE")))
+                .thenReturn(ps);
+        when(ps.executeQuery()).thenThrow(new SQLException("boom"));
 
-    TicketRepositoryImpl repo = new TicketRepositoryImpl(ds);
-    RuntimeException ex = assertThrows(RuntimeException.class,
-            () -> repo.countAttendedByEventAndUsername(1L, "u"));
-    assertTrue(ex.getMessage().contains("Error counting attended tickets for event"));
-}
+        TicketRepositoryImpl repo = new TicketRepositoryImpl(ds);
+        RuntimeException ex = assertThrows(RuntimeException.class,
+                () -> repo.countAttendedByEventAndUsername(1L, "u"));
+        assertTrue(ex.getMessage().contains("Error counting attended tickets for event"));
+    }
 
+    @Test
+    void countByEventAndUsername_returnsZero_whenNoResult() throws Exception {
+        DataSource mockSource = mock(DataSource.class);
+        Connection mockConnection = mock(Connection.class);
+        PreparedStatement mockStatement = mock(PreparedStatement.class);
+        ResultSet mockResultSet = mock(ResultSet.class);
 
+        when(mockSource.getConnection()).thenReturn(mockConnection);
+        when(mockConnection.prepareStatement(anyString())).thenReturn(mockStatement);
+        when(mockStatement.executeQuery()).thenReturn(mockResultSet);
+        when(mockResultSet.next()).thenReturn(false); // No results
 
+        TicketRepositoryImpl repo = new TicketRepositoryImpl(mockSource);
+
+        int count = repo.countByEventAndUsername(1L, "user@example.com");
+
+        assertEquals(0, count);
+    }
+
+    @Test
+    void countAttendedByEventAndUsername_returnsZero_whenNoResult() throws Exception {
+        DataSource mockSource = mock(DataSource.class);
+        Connection mockConnection = mock(Connection.class);
+        PreparedStatement mockStatement = mock(PreparedStatement.class);
+        ResultSet mockResultSet = mock(ResultSet.class);
+
+        when(mockSource.getConnection()).thenReturn(mockConnection);
+        when(mockConnection.prepareStatement(anyString())).thenReturn(mockStatement);
+        when(mockStatement.executeQuery()).thenReturn(mockResultSet);
+        when(mockResultSet.next()).thenReturn(false); // simulate no rows
+
+        TicketRepositoryImpl repo = new TicketRepositoryImpl(mockSource);
+
+        int result = repo.countAttendedByEventAndUsername(1L, "user@example.com");
+
+        assertEquals(0, result); // expected zero since no rows found
+    }
 }

@@ -6,21 +6,26 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
 
+import java.io.IOException;
 import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.MockedStatic;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
+
+import com.google.zxing.WriterException;
 
 import au.edu.rmit.sept.webapp.models.AttendeeRow;
 import au.edu.rmit.sept.webapp.models.Event;
 import au.edu.rmit.sept.webapp.models.Rsvp;
 import au.edu.rmit.sept.webapp.repositories.RsvpRepository;
 import au.edu.rmit.sept.webapp.repositories.TicketRepository;
+import au.edu.rmit.sept.webapp.utils.QrCodeGenerator;
 
 @SpringBootTest
 public class RsvpServiceImplTest {
@@ -574,63 +579,117 @@ public class RsvpServiceImplTest {
 
     // ---------- extra coverage: validateAndCheckIn ----------
 
-@Test
-void validateAndCheckIn_returnsFalse_whenRsvpNotFound_evenWithValidSig() throws Exception {
-    long evt = 1L, rid = 111L; String email = "u@ex.com";
-    String sig = callSign(evt, rid, email);
-    String payload = "EVT:" + evt + ";RSVP:" + rid + ";EMAIL:" + email + ";SIG:" + sig;
+    @Test
+    void validateAndCheckIn_returnsFalse_whenRsvpNotFound_evenWithValidSig() throws Exception {
+        long evt = 1L, rid = 111L; String email = "u@ex.com";
+        String sig = callSign(evt, rid, email);
+        String payload = "EVT:" + evt + ";RSVP:" + rid + ";EMAIL:" + email + ";SIG:" + sig;
 
-    when(rsvpRepository.findById(rid)).thenReturn(null); 
+        when(rsvpRepository.findById(rid)).thenReturn(null); 
 
-    assertFalse(rsvpService.validateAndCheckIn(evt, payload));
-    verify(rsvpRepository).findById(rid);
-}
+        assertFalse(rsvpService.validateAndCheckIn(evt, payload));
+        verify(rsvpRepository).findById(rid);
+    }
 
-@Test
-void validateAndCheckIn_returnsFalse_whenRsvpEventMismatch_withValidSig() throws Exception {
-    long evt = 1L, rid = 222L; String email = "u@ex.com";
-    String sig = callSign(evt, rid, email);
-    String payload = "EVT:" + evt + ";RSVP:" + rid + ";EMAIL:" + email + ";SIG:" + sig;
+    @Test
+    void validateAndCheckIn_returnsFalse_whenRsvpEventMismatch_withValidSig() throws Exception {
+        long evt = 1L, rid = 222L; String email = "u@ex.com";
+        String sig = callSign(evt, rid, email);
+        String payload = "EVT:" + evt + ";RSVP:" + rid + ";EMAIL:" + email + ";SIG:" + sig;
 
-    Rsvp r = new Rsvp();
-    r.setRsvpId(rid);
-    r.setEventId(999L);                
-    r.setAttendeeEmail(email);
-    when(rsvpRepository.findById(rid)).thenReturn(r);
+        Rsvp r = new Rsvp();
+        r.setRsvpId(rid);
+        r.setEventId(999L);                
+        r.setAttendeeEmail(email);
+        when(rsvpRepository.findById(rid)).thenReturn(r);
 
-    assertFalse(rsvpService.validateAndCheckIn(evt, payload));
-}
+        assertFalse(rsvpService.validateAndCheckIn(evt, payload));
+    }
 
-@Test
-void validateAndCheckIn_returnsFalse_whenEmailMismatch_withValidSig() throws Exception {
-    long evt = 1L, rid = 333L; String email = "u@ex.com";
-    String sig = callSign(evt, rid, email);
-    String payload = "EVT:" + evt + ";RSVP:" + rid + ";EMAIL:" + email + ";SIG:" + sig;
+    @Test
+    void validateAndCheckIn_returnsFalse_whenEmailMismatch_withValidSig() throws Exception {
+        long evt = 1L, rid = 333L; String email = "u@ex.com";
+        String sig = callSign(evt, rid, email);
+        String payload = "EVT:" + evt + ";RSVP:" + rid + ";EMAIL:" + email + ";SIG:" + sig;
 
-    Rsvp r = new Rsvp();
-    r.setRsvpId(rid);
-    r.setEventId(evt);
-    r.setAttendeeEmail("someoneelse@ex.com"); // <- mismatch
-    when(rsvpRepository.findById(rid)).thenReturn(r);
+        Rsvp r = new Rsvp();
+        r.setRsvpId(rid);
+        r.setEventId(evt);
+        r.setAttendeeEmail("someoneelse@ex.com"); // <- mismatch
+        when(rsvpRepository.findById(rid)).thenReturn(r);
 
-    assertFalse(rsvpService.validateAndCheckIn(evt, payload));
-}
+        assertFalse(rsvpService.validateAndCheckIn(evt, payload));
+    }
 
-@Test
-void validateAndCheckIn_acceptsCaseInsensitiveEmail_withValidSig() throws Exception {
-    long evt = 5L, rid = 444L;
-    String emailUpper = "USER@EX.COM";
-    String sig = callSign(evt, rid, emailUpper);
-    String payload = "EVT:" + evt + ";RSVP:" + rid + ";EMAIL:" + emailUpper + ";SIG:" + sig;
+    @Test
+    void validateAndCheckIn_acceptsCaseInsensitiveEmail_withValidSig() throws Exception {
+        long evt = 5L, rid = 444L;
+        String emailUpper = "USER@EX.COM";
+        String sig = callSign(evt, rid, emailUpper);
+        String payload = "EVT:" + evt + ";RSVP:" + rid + ";EMAIL:" + emailUpper + ";SIG:" + sig;
 
-    Rsvp r = new Rsvp();
-    r.setRsvpId(rid);
-    r.setEventId(evt);
-    r.setAttendeeEmail("user@ex.com");     
-    r.setAttended(false);
-    when(rsvpRepository.findById(rid)).thenReturn(r);
+        Rsvp r = new Rsvp();
+        r.setRsvpId(rid);
+        r.setEventId(evt);
+        r.setAttendeeEmail("user@ex.com");     
+        r.setAttended(false);
+        when(rsvpRepository.findById(rid)).thenReturn(r);
 
-    assertTrue(rsvpService.validateAndCheckIn(evt, payload));
-    verify(rsvpRepository).updateRsvp(r);
-}
+        assertTrue(rsvpService.validateAndCheckIn(evt, payload));
+        verify(rsvpRepository).updateRsvp(r);
+    }
+
+    @Test
+    void saveRsvp_shouldCatchWriterException() throws Exception {
+        try (MockedStatic<QrCodeGenerator> mockedQr = mockStatic(QrCodeGenerator.class)) {
+            when(rsvpRepository.saveRsvp(any(Rsvp.class))).thenReturn(testRsvp);
+
+            mockedQr.when(() -> QrCodeGenerator.generateQRCodeImage(anyString(), anyInt(), anyInt()))
+                    .thenThrow(new WriterException("Simulated WriterException"));
+
+            assertDoesNotThrow(() -> rsvpService.saveRsvp(testRsvp));
+
+            verify(rsvpRepository, never()).updateRsvp(any(Rsvp.class));
+        }
+    }
+
+    @Test
+    void saveRsvp_shouldCatchIOException() throws Exception {
+        try (MockedStatic<QrCodeGenerator> mockedQr = mockStatic(QrCodeGenerator.class)) {
+            when(rsvpRepository.saveRsvp(any(Rsvp.class))).thenReturn(testRsvp);
+
+            mockedQr.when(() -> QrCodeGenerator.generateQRCodeImage(anyString(), anyInt(), anyInt()))
+                    .thenThrow(new IOException("Simulated IOException"));
+
+            assertDoesNotThrow(() -> rsvpService.saveRsvp(testRsvp));
+
+            verify(rsvpRepository, never()).updateRsvp(any(Rsvp.class));
+        }
+    }
+
+    @Test
+    void shouldCatchWriterExceptionAndPrintStackTrace() throws Exception {
+        try (MockedStatic<QrCodeGenerator> mockedQr = mockStatic(QrCodeGenerator.class)) {
+            when(rsvpRepository.saveRsvp(any(Rsvp.class))).thenReturn(testRsvp);
+            mockedQr.when(() -> QrCodeGenerator.generateQRCodeImage(anyString(), anyInt(), anyInt()))
+                    .thenThrow(new WriterException("QR generation failed"));
+
+            assertDoesNotThrow(() -> rsvpService.saveRsvp(testRsvp));
+
+            verify(rsvpRepository, never()).updateRsvp(any(Rsvp.class));
+        }
+    }
+
+    @Test
+    void shouldCatchIOExceptionAndPrintStackTrace() throws Exception {
+        try (MockedStatic<QrCodeGenerator> mockedQr = mockStatic(QrCodeGenerator.class)) {
+            when(rsvpRepository.saveRsvp(any(Rsvp.class))).thenReturn(testRsvp);
+            mockedQr.when(() -> QrCodeGenerator.generateQRCodeImage(anyString(), anyInt(), anyInt()))
+                    .thenThrow(new IOException("File I/O failed"));
+
+            assertDoesNotThrow(() -> rsvpService.saveRsvp(testRsvp));
+
+            verify(rsvpRepository, never()).updateRsvp(any(Rsvp.class));
+        }
+    }
 }
