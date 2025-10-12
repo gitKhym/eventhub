@@ -394,4 +394,77 @@ public class UserRepositoryImplTest {
         assertEquals("newpass", updated.getPassword());
         assertEquals(Role.USER, updated.getRole());
     }
+
+    @Test
+    void deleteByUsername_shouldDeleteUser() throws SQLException {
+        // Given a user to delete
+        String usernameToDelete = "user1";
+        
+        // Ensure the user exists first
+        User u = userRepository.findByUsername(usernameToDelete);
+        assertNotNull(u, "User should exist before deletion");
+        
+        // Perform delete
+        userRepository.deleteByUsername(usernameToDelete);
+        
+        // Assert that the user no longer exists
+        User deletedUser = userRepository.findByUsername(usernameToDelete);
+        assertNull(deletedUser, "User should be deleted");
+    }
+
+
+    @Test
+    void updateUserStatus_shouldWorkWhenNoChangesMade() throws SQLException {
+        // Retrieve the user and make no changes
+        User u = userRepository.findByUsername("user1");
+        assertNotNull(u);
+        
+        // Save the original values
+        String originalEmail = u.getEmail();
+        String originalPassword = u.getPassword();
+        
+        // Update user with the same values
+        userRepository.updateUserStatus(u);
+        
+        // Ensure no fields were changed
+        User updatedUser = userRepository.findByUsername("user1");
+        assertNotNull(updatedUser);
+        assertEquals(originalEmail, updatedUser.getEmail());
+        assertEquals(originalPassword, updatedUser.getPassword());
+    }
+
+    @Test
+    void findBannedUsers_shouldReturnOnlyBannedUsers() throws SQLException {
+        // First, mark one user as banned
+        try (Connection conn = dataSource.getConnection();
+            PreparedStatement stmt = conn.prepareStatement(
+                    "UPDATE users SET banned = TRUE WHERE username = ?")) {
+            stmt.setString(1, "user1");
+            stmt.executeUpdate();
+        }
+        
+        // Call the method to get banned users
+        List<User> bannedUsers = userRepository.findBannedUsers();
+        
+        // Assert that only the banned user is returned
+        assertTrue(bannedUsers.stream().anyMatch(u -> "user1".equals(u.getUsername())));
+        assertFalse(bannedUsers.stream().anyMatch(u -> "user2".equals(u.getUsername())));
+    }
+
+    @Test
+    void save_shouldThrowExceptionIfRequiredFieldIsNull() {
+        // Create a user with a null username
+        User invalidUser = new User(null, "invalid@example.com", "password", Role.USER);
+        
+        // Assert that saving this user throws an exception
+        RuntimeException exception = assertThrows(RuntimeException.class, () -> {
+            userRepository.save(invalidUser);
+        });
+
+        assertEquals("Error saving user", exception.getMessage());
+        assertTrue(exception.getCause() instanceof SQLException);
+    }
+
+
+
 }
