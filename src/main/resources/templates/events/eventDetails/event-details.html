@@ -77,8 +77,9 @@
       <div th:if="${hasRsvped}" class="d-flex gap-2">
         <!-- Only show Edit/Cancel RSVP buttons if event hasn't passed -->
         <div th:if="${!eventHasPassed}">
-          <button class="btn btn-warning" th:onclick="'window.location.href=\'/events/' + ${event.id} + '/rsvp\''">
-            Edit RSVP
+<button class="btn btn-warning" th:if="${!event.restricted}"
+  th:onclick="'window.location.href=\'/events/' + ${event.id} + '/rsvp\''">
+              Edit RSVP
           </button>
 
           <form th:action="@{'/events/' + ${event.id} + '/rsvp/cancel'}" method="post" style="display: inline">
@@ -155,6 +156,10 @@
         <i class="bi bi-download"></i>
         <span>Export RSVP list</span>
       </a>
+    </div>
+    <!-- Friendly note for paid events -->
+    <div th:if="${event.restricted}" class="text-muted small">
+      This is a paid event. You can cancel your RSVP, but you can’t edit it after purchase.
     </div>
 
     <!-- Feedback form - appears below all buttons -->

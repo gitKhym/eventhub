@@ -15,7 +15,7 @@
             <div class="d-flex align-items-center justify-content-between mb-4">
                 <div>
                     <h1 class="h3 mb-1">My Events</h1>
-                    <p class="text-muted mb-0">All events you’ve organised.</p>
+                    <p class="text-muted mb-0">All events you've organised.</p>
                 </div>
                 <div class="d-none d-md-block">
                     <a th:href="@{/events/create}" class="btn btn-warning fw-semibold">Create Event</a>
@@ -32,42 +32,54 @@
             <!-- Grid (2 per row on md+; 1 per row on xs/sm), max 6 on a page -->
             <div th:if="${total > 0}" class="row g-4">
                 <div class="col-md-6" th:each="e : ${events}">
-                    <div class="card h-100 shadow-sm">
+                    <div class="card h-100 shadow-sm" th:classappend="${e.deleted} ? ' text-muted opacity-50'">
                         <div class="card-body d-flex flex-column">
+
                             <!-- Title -->
                             <h5 class="card-title mb-1" th:text="${e.title}">Event title</h5>
 
-                            <!-- Location (if present) -->
-                            <p class="mb-1 d-flex align-items-center text-muted" th:if="${e.location} != null">
-                                <i class="bi bi-geo-alt me-2"></i><span th:text="${e.location}">Location</span>
+                            <!-- Admin-deleted message -->
+                            <p class="text-danger mb-3" th:if="${e.deleted}">
+                                This event has been deleted by an admin.
                             </p>
 
-                            <!-- Date/Time (if present) -->
-                            <p class="mb-3 d-flex align-items-center text-muted" th:if="${e.date} != null">
-                                <i class="bi bi-calendar-event me-2"></i>
-                                <span>
-                                    <span th:text="${#temporals.format(e.date, 'dd MMM yyyy')}">25 Oct 2025</span>
-                                    &nbsp;•&nbsp;
-                                    <span th:text="${#temporals.format(e.date, 'h:mm a')}">5:59 pm</span>
-                                </span>
-                            </p>
+                            <!-- Normal details if not deleted -->
+                            <div th:if="${!e.deleted}">
+                                <!-- Location -->
+                                <p class="mb-1 d-flex align-items-center text-muted" th:if="${e.location} != null">
+                                    <i class="bi bi-geo-alt me-2"></i><span th:text="${e.location}">Location</span>
+                                </p>
 
-                            <!-- Primary (full-width like Events page) -->
-                            <a class="btn btn-warning fw-semibold mt-auto" th:href="@{'/events/' + ${e.id}}">
-                                View Details
-                            </a>
+                                <!-- Date/Time -->
+                                <p class="mb-3 d-flex align-items-center text-muted" th:if="${e.date} != null">
+                                    <i class="bi bi-calendar-event me-2"></i>
+                                    <span>
+                                        <span th:text="${#temporals.format(e.date, 'dd MMM yyyy')}">25 Oct 2025</span>
+                                        &nbsp;•&nbsp;
+                                        <span th:text="${#temporals.format(e.date, 'h:mm a')}">5:59 pm</span>
+                                    </span>
+                                </p>
 
-                            <!-- Organiser tools -->
-                            <div class="d-flex gap-2 mt-3">
-                                <a class="btn btn-outline-secondary"
-                                    th:href="@{/organiser/rsvps-dashboard(eventId=${e.id})}">
-                                    RSVPs
+                                <!-- Buttons -->
+                                <a class="btn btn-warning fw-semibold mt-auto" th:href="@{'/events/' + ${e.id}}">
+                                    View Details
                                 </a>
-                                <a class="btn btn-outline-secondary"
-                                    th:href="@{'/organiser/events/' + ${e.id} + '/attendees?onlyCheckedIn=true'}">
-                                    Attendees
-                                </a>
+
+                                <div class="d-flex gap-2 mt-3">
+                                    <a class="btn btn-outline-secondary"
+                                       th:href="@{/organiser/rsvps-dashboard(eventId=${e.id})}">RSVPs</a>
+                                    <a class="btn btn-outline-secondary"
+                                       th:href="@{'/organiser/events/' + ${e.id} + '/attendees?onlyCheckedIn=true'}">Attendees</a>
+                                </div>
                             </div>
+
+                            <!-- Disabled buttons if deleted -->
+                            <div th:if="${e.deleted}" class="mt-auto d-flex gap-2">
+                                <button class="btn btn-warning fw-semibold" disabled>View Details</button>
+                                <button class="btn btn-outline-secondary" disabled>RSVPs</button>
+                                <button class="btn btn-outline-secondary" disabled>Attendees</button>
+                            </div>
+
                         </div>
                     </div>
                 </div>

@@ -33,6 +33,7 @@ public interface RsvpRepository {
 
     int countByEventIdAndAttended(Long eventId, boolean attended);
 
+    int countTotalRsvpsByOrganiser(String organiserUsername);
     void updateAttended(Long eventId, String attendeeEmail, boolean attended);
     
 
