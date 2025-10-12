@@ -217,4 +217,76 @@ class UserServiceImplTest {
         verify(userRepository).findAll();
     }
 
+    @Test
+    void findByUsername_shouldReturnUser_whenExists() {
+        // Arrange
+        when(userRepository.findByUsername("john")).thenReturn(user);
+
+        // Act
+        User result = userService.findByUsername("john");
+
+        // Assert
+        assertNotNull(result);
+        assertEquals("john", result.getUsername());
+        assertEquals("john@example.com", result.getEmail());
+        verify(userRepository).findByUsername("john");
+    }
+
+    @Test
+    void findByUsername_shouldReturnNull_whenNotExists() {
+        // Arrange
+        when(userRepository.findByUsername("missing")).thenReturn(null);
+
+        // Act
+        User result = userService.findByUsername("missing");
+
+        // Assert
+        assertNull(result);
+        verify(userRepository).findByUsername("missing");
+    }
+
+    @Test
+    void findByEmail_shouldReturnUser_whenExists() {
+        // Arrange
+        when(userRepository.findByEmail("john@example.com")).thenReturn(user);
+
+        // Act
+        User result = userService.findByEmail("john@example.com");
+
+        // Assert
+        assertNotNull(result);
+        assertEquals("john", result.getUsername());
+        assertEquals("john@example.com", result.getEmail());
+        verify(userRepository).findByEmail("john@example.com");
+    }
+
+    @Test
+    void findByEmail_shouldReturnNull_whenNotExists() {
+        // Arrange
+        when(userRepository.findByEmail("missing@example.com")).thenReturn(null);
+
+        // Act
+        User result = userService.findByEmail("missing@example.com");
+
+        // Assert
+        assertNull(result);
+        verify(userRepository).findByEmail("missing@example.com");
+    }
+
+    @Test
+    void save_shouldReturnSavedUser() {
+        // Arrange
+        User newUser = new User("alice", "alice@example.com", "password", Role.USER);
+        when(userRepository.save(newUser)).thenReturn(newUser);
+
+        // Act
+        User result = userService.save(newUser);
+
+        // Assert
+        assertNotNull(result);
+        assertEquals("alice", result.getUsername());
+        assertEquals("alice@example.com", result.getEmail());
+        verify(userRepository).save(newUser);
+    }
+
 }
