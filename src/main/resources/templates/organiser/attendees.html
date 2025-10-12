@@ -21,10 +21,10 @@
             <div class="d-flex gap-2">
                 <!-- Header buttons -->
                 <div class="d-flex gap-2">
-                    <a class="btn btn-outline-secondary"
-                        th:href="@{/organiser/events/{id}/attendees.csv(id=${eventId}, q=${q}, status=${status}, onlyCheckedIn=${true})}">
-                        <i class="bi bi-download"></i> Export table
-                    </a>
+                <a class="btn btn-outline-secondary"
+                    th:href="@{/organiser/events/{id}/attendees.csv(id=${eventId}, q=${q}, onlyCheckedIn=${true})}">
+                    <i class="bi bi-download"></i> Export table
+                </a>
                 </div>
 
             </div>
@@ -35,16 +35,10 @@
             <div class="card-header bg-light p-3">
                 <form th:action="@{/organiser/events/{id}/attendees(id=${eventId})}" method="get" class="d-flex gap-2">
                     <input type="text" name="q" class="form-control" placeholder="Search name or email…" th:value="${q}">
-                    <select name="status" class="form-select w-auto">
-                        <option th:value="${''}" th:selected="${status == null or status == ''}">All statuses</option>
-                        <option th:value="Going" th:selected="${status == 'Going'}">Going</option>
-                        <option th:value="Interested" th:selected="${status == 'Interested'}">Interested</option>
-                    </select>
-            
                     <input type="hidden" name="onlyCheckedIn" value="true" />
-            
                     <button type="submit" class="btn btn-primary text-white">Filter</button>
                 </form>
+
             </div>
 
 
@@ -55,7 +49,6 @@
                             <tr class="align-middle">
                                 <th class="p-3 small text-muted text-uppercase">Full Name</th>
                                 <th class="p-3 small text-muted text-uppercase">Email</th>
-                                <th class="p-3 small text-muted text-uppercase">RSVP Status</th>
                                 <th class="p-3 small text-muted text-uppercase text-center">RSVP Time</th>
                                 <th class="p-3 small text-muted text-uppercase text-center">Tickets</th>
                                 <th class="p-3 small text-muted text-uppercase text-center">Attended</th>
@@ -65,31 +58,23 @@
                             <tr th:each="row : ${rows}" class="align-middle">
                                 <td class="p-3" th:text="${row.attendeeName}">Name</td>
                                 <td class="p-3 text-muted" th:text="${row.attendeeEmail}">email@example.com</td>
-                                <td class="p-3">
-                                    <span class="badge rounded-pill" th:classappend="${row.attended} ? 'bg-success text-white' : (
-                       ${row.rsvpStatus} == 'Going' ? 'bg-success text-white' :
-                       (${row.rsvpStatus} == 'Interested' ? 'bg-warning text-dark' : 'bg-secondary text-white'))"
-                                        th:text="${row.attended} ? 'Attended' : ${row.rsvpStatus}">
-                                    </span>
-                                </td>
+                        
                                 <td class="p-3 text-muted text-center">
-                                    <div
-                                        th:text="${row.rsvpAt != null ? #temporals.format(row.rsvpAt, 'dd MMM yyyy') : ''}">
-                                        —</div>
-                                    <div th:text="${row.rsvpAt != null ? #temporals.format(row.rsvpAt, 'h:mm a') : ''}">
-                                    </div>
+                                    <div th:text="${row.rsvpAt != null ? #temporals.format(row.rsvpAt, 'dd MMM yyyy') : ''}">—</div>
+                                    <div th:text="${row.rsvpAt != null ? #temporals.format(row.rsvpAt, 'h:mm a') : ''}"></div>
                                 </td>
+                        
                                 <td class="p-3 text-center">
                                     <span th:text="${row.ticketsTotal}">0</span>
                                     <span class="text-muted">/</span>
                                     <span th:text="${row.ticketsCheckedIn}">0</span>
                                 </td>
-                                <td class="p-3 text-center"
-                                    th:text="${row.attended or row.ticketsCheckedIn > 0 ? 'Yes' : 'No'}">No</td>
+                        
+                                <td class="p-3 text-center" th:text="${row.attended or row.ticketsCheckedIn > 0 ? 'Yes' : 'No'}">No</td>
                             </tr>
-
+                        
                             <tr th:if="${rows == null or #lists.isEmpty(rows)}">
-                                <td class="text-center p-5 text-muted" colspan="6">
+                                <td class="text-center p-5 text-muted" colspan="5">
                                     <i class="bi bi-people fs-2"></i>
                                     <p class="mb-0 mt-2">No attendees found.</p>
                                 </td>
