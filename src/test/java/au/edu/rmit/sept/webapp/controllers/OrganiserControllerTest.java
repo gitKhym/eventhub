@@ -702,4 +702,173 @@ class OrganiserControllerTest {
                                                 "Normal Event\nThis event has been deleted by an admin."))));
         }
 
+
+
+        @Test
+        void attendeesPage_redirectsToLogin_whenNoSessionUser() throws Exception {
+                mvc.perform(get("/organiser/events/{id}/attendees", 55L))
+                                .andExpect(status().is3xxRedirection())
+                                .andExpect(redirectedUrl("/login"));
+        }
+
+        @Test
+        void attendeesPage_restrictedEvent_usesTicketCounts() throws Exception {
+                AttendeeRow r1 = mock(AttendeeRow.class);
+                when(r1.isAttended()).thenReturn(true);
+                when(r1.getTicketsCheckedIn()).thenReturn(1);
+                when(r1.getAttendeeName()).thenReturn("A");
+                when(r1.getAttendeeEmail()).thenReturn("a@x.com");
+                when(r1.getRsvpStatus()).thenReturn("GOING");
+
+                List<Rsvp> rsvps = List.of(
+                                rsvp(1, 55, "T", "A", "a@x.com", "GOING"),
+                                rsvp(2, 55, "T", "B", "b@x.com", "INTERESTED"));
+
+                when(rsvpService.getAttendeeRowsForEvent(eq(ORG), eq(55L), any(), any(), eq(true)))
+                                .thenReturn(List.of(r1));
+                when(rsvpService.getByOrganiserAndEventIdAndFilters(eq(ORG), eq(55L), any(), any()))
+                                .thenReturn(rsvps);
+
+                Event restricted = new Event();
+                restricted.setId(55L);
+                restricted.setRestricted(true);
+                when(eventService.getEventById(55L)).thenReturn(restricted);
+
+                when(ticketService.countByEvent(55L)).thenReturn(10);
+                when(ticketService.countAttendedByEvent(55L)).thenReturn(7);
+
+                mvc.perform(get("/organiser/events/{id}/attendees", 55L)
+                                .sessionAttr("username", ORG))
+                                .andExpect(status().isOk())
+                                .andExpect(view().name("organiser/attendees"))
+                                .andExpect(model().attribute("totalRsvps", 10))
+                                .andExpect(model().attribute("attendedCount", 7));
+
+                verify(ticketService).countByEvent(55L);
+                verify(ticketService).countAttendedByEvent(55L);
+        }
+
+
+        @Test
+        void rsvpDashboard_redirectsToLogin_whenNoSessionUser() throws Exception {
+                mvc.perform(get("/organiser/rsvps-dashboard").param("eventId", "77"))
+                                .andExpect(status().is3xxRedirection())
+                                .andExpect(redirectedUrl("/login"));
+        }
+
+        @Test
+        void rsvpDashboard_restrictedEvent_countsFromTickets() throws Exception {
+                List<Rsvp> rsvps = List.of(
+                                rsvp(1, 77, "E", "A", "a@x.com", "GOING"),
+                                rsvp(2, 77, "E", "B", "b@x.com", "INTERESTED"));
+
+                when(rsvpService.getByOrganiserAndEventIdAndFilters(eq(ORG), eq(77L), any(), any()))
+                                .thenReturn(rsvps);
+
+                Event restricted = new Event();
+                restricted.setId(77L);
+                restricted.setRestricted(true);
+                when(eventService.getEventById(77L)).thenReturn(restricted);
+
+                when(ticketService.countByEvent(77L)).thenReturn(12);
+                when(ticketService.countAttendedByEvent(77L)).thenReturn(5);
+
+                mvc.perform(get("/organiser/rsvps-dashboard")
+                                .param("eventId", "77")
+                                .sessionAttr("username", ORG))
+                                .andExpect(status().isOk())
+                                .andExpect(view().name("organiser/rsvps-dashboard"))
+                                .andExpect(model().attribute("totalRsvps", 12))
+                                .andExpect(model().attribute("attendedCount", 5));
+
+                verify(ticketService).countByEvent(77L);
+                verify(ticketService).countAttendedByEvent(77L);
+        }
+
+        @Test
+        void rsvpDashboard_notRestricted_countsFromRsvps() throws Exception {
+                Rsvp a = rsvp(1, 88, "E", "A", "a@x.com", "GOING");
+                a.setAttended(true);
+                Rsvp b = rsvp(2, 88, "E", "B", "b@x.com", "INTERESTED");
+                b.setAttended(false);
+                List<Rsvp> rsvps = List.of(a, b);
+
+                when(rsvpService.getByOrganiserAndEventIdAndFilters(eq(ORG), eq(88L), any(), any()))
+                                .thenReturn(rsvps);
+
+                Event open = new Event();
+                open.setId(88L);
+                open.setRestricted(false);
+                when(eventService.getEventById(88L)).thenReturn(open);
+
+                mvc.perform(get("/organiser/rsvps-dashboard")
+                                .param("eventId", "88")
+                                .sessionAttr("username", ORG))
+                                .andExpect(status().isOk())
+                                .andExpect(view().name("organiser/rsvps-dashboard"))
+                                .andExpect(model().attribute("totalRsvps", 2))
+                                .andExpect(model().attribute("attendedCount", 1));
+        }
+
+
+        @Test
+        void myEvents_redirectsToLogin_whenNoSessionUser() throws Exception {
+                mvc.perform(get("/organiser/my-events"))
+                                .andExpect(status().is3xxRedirection())
+                                .andExpect(redirectedUrl("/login"));
+        }
+
+        @Test
+        void myEvents_emptyList_setsSliceEmptyAndNoPrevNext() throws Exception {
+                when(eventService.getEventsByCreator(ORG)).thenReturn(List.of());
+
+                mvc.perform(get("/organiser/my-events")
+                                .param("page", "1")
+                                .sessionAttr("username", ORG))
+                                .andExpect(status().isOk())
+                                .andExpect(view().name("organiser/my-events"))
+                                .andExpect(model().attribute("events", hasSize(0)))
+                                .andExpect(model().attribute("total", 0))
+                                .andExpect(model().attribute("page", 1))
+                                .andExpect(model().attribute("hasPrev", false))
+                                .andExpect(model().attribute("hasNext", false));
+        }
+
+
+        @Test
+        void csv_null_plain_comma_quote_newline_cases() throws Exception {
+                java.lang.reflect.Method m = OrganiserController.class
+                                .getDeclaredMethod("csv", String.class);
+                m.setAccessible(true);
+
+                String sNull = (String) m.invoke(null, new Object[] { null });
+                String sPlain = (String) m.invoke(null, "hello");
+                String sComma = (String) m.invoke(null, "a,b");
+                String sQuote = (String) m.invoke(null, "a\"b");
+                String sNewline = (String) m.invoke(null, "a\nb");
+
+                org.junit.jupiter.api.Assertions.assertEquals("", sNull);
+                org.junit.jupiter.api.Assertions.assertEquals("hello", sPlain);
+                org.junit.jupiter.api.Assertions.assertEquals("\"a,b\"", sComma);
+                org.junit.jupiter.api.Assertions.assertEquals("\"a\"\"b\"", sQuote);
+                org.junit.jupiter.api.Assertions.assertEquals("\"a\nb\"", sNewline);
+        }
+
+        @Test
+        void myEvents_nullFromService_treatedAsEmpty_andClampsPage() throws Exception {
+                when(eventService.getEventsByCreator(ORG)).thenReturn(null);
+
+                mvc.perform(get("/organiser/my-events")
+                                .sessionAttr("username", ORG)
+                                .param("page", "7")) 
+                                .andExpect(status().isOk())
+                                .andExpect(view().name("organiser/my-events"))
+                                .andExpect(model().attribute("events", hasSize(0)))
+                                .andExpect(model().attribute("total", 0))
+                                .andExpect(model().attribute("totalPages", 1))
+                                .andExpect(model().attribute("page", 1))
+                                .andExpect(model().attribute("hasPrev", false))
+                                .andExpect(model().attribute("hasNext", false));
+        }
+
 }
