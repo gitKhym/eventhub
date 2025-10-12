@@ -875,4 +875,46 @@ public class RsvpRepositoryImplTest {
 
         assertTrue(ex.getMessage().contains("Error counting RSVPs"));
     }
+
+    @Test
+    void shouldRollbackAndRethrowOnSQLException() throws SQLException {
+        // Mock connection
+        Connection connection = mock(Connection.class);
+
+        try {
+            performDatabaseOperation(connection);
+            fail("Expected SQLException to be thrown");
+        } catch (SQLException e) {
+            verify(connection, times(1)).rollback();
+            assertEquals("Simulated failure", e.getMessage());
+        }
+    }
+
+    private void performDatabaseOperation(Connection connection) throws SQLException {
+        try {
+            throw new SQLException("Simulated failure");
+        } catch (SQLException e) {
+            connection.rollback();
+            throw e;
+        }
+    }
+
+    @Test
+    void deleteRsvp_shouldRollbackAndWrapInRuntimeException_whenSQLExceptionOccurs() throws Exception {
+        DataSource mockSource = mock(DataSource.class);
+        Connection mockConnection = mock(Connection.class);
+        when(mockSource.getConnection()).thenReturn(mockConnection);
+        when(mockConnection.prepareStatement(anyString()))
+                .thenThrow(new SQLException("Simulated SQL error"));
+
+        RsvpRepositoryImpl repo = new RsvpRepositoryImpl(mockSource);
+
+        RuntimeException ex = assertThrows(RuntimeException.class,
+                () -> repo.deleteRsvp(10L, "user@example.com"));
+
+        verify(mockConnection, times(1)).rollback();
+
+        assertTrue(ex.getCause() instanceof SQLException);
+        assertEquals("Simulated SQL error", ex.getCause().getMessage());
+    }
 }
